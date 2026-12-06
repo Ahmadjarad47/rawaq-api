@@ -2,8 +2,12 @@ using System.Globalization;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Rawaq.Application.Abstractions.MasterData;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Application.Behaviors;
 using Rawaq.Application.Common.Usage;
+using Rawaq.Application.Features.Catalog.Boms.Common;
+using Rawaq.Application.Features.Catalog.Products.Common;
 using Rawaq.Application.Features.MasterData.Lookups.Common;
 using Rawaq.Application.Features.MasterData.Public.Common;
 using Rawaq.Application.Features.Identity.Sessions.Common;
@@ -43,6 +47,11 @@ public static class DependencyInjection
         services.AddScoped<IMasterDataReader, MasterDataReader>();
         services.AddLookupUsageCounter<CheckItemUsageCounter>();
         services.AddLookupUsageCounter<SiteProjectUsageCounter>();
+
+        // Catalog (part 03): products count as users of door types, families and colours; the stock reader is replaced by part 07.
+        services.AddLookupUsageCounter<ProductUsageCounter>();
+        services.TryAddSingleton<IStockItemReader, UnavailableStockItemReader>();
+        services.AddScoped<BomCosting>();
 
         return services;
     }

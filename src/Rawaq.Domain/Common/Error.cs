@@ -10,6 +10,7 @@ public enum ErrorType
     Forbidden = 4,
     PreconditionFailed = 5,
     Unauthorized = 6,
+    PreconditionRequired = 7,
 }
 
 /// <summary>
@@ -38,8 +39,15 @@ public sealed record Error(string Code, string Description, ErrorType Type, IRea
 
     public static Error Unauthorized(string code, string description) => new(code, description, ErrorType.Unauthorized);
 
+    public static Error PreconditionRequired(string code, string description) => new(code, description, ErrorType.PreconditionRequired);
+
     /// <summary>The record was saved by someone else since the caller read it (stale ETag / version).</summary>
     public static readonly Error StaleVersion = PreconditionFailed(
         "Concurrency.Stale",
         "تم تعديل هذا السجل من مستخدم آخر. حدّث البيانات وأعد المحاولة.");
+
+    /// <summary>An update that needs <c>If-Match</c> came without one (428), for upserts where the endpoint cannot tell in advance.</summary>
+    public static readonly Error MissingVersion = PreconditionRequired(
+        "Concurrency.PreconditionRequired",
+        "أرسل رقم نسخة السجل في الترويسة If-Match (قيمة ETag التي وصلتك عند قراءة السجل).");
 }

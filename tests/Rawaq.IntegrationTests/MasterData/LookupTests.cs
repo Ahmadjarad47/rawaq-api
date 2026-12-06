@@ -121,10 +121,11 @@ public sealed class LookupTests(ApiFactory factory) : IAsyncLifetime
         var categories = await owner.GetFromJsonAsync<JsonElement>("/api/v1/lookups/usage?kind=defect-category");
         var bad = await owner.GetAsync("/api/v1/lookups/usage?kind=nope");
 
-        var walnut = Assert.Single(colors.GetProperty("walnut").EnumerateArray());
-        Assert.Equal("site-projects", walnut.GetProperty("source").GetString());
-        Assert.Equal(1, walnut.GetProperty("n").GetInt32());
-        Assert.DoesNotContain(colors.GetProperty("black").EnumerateArray(), u => u.GetProperty("source").GetString() != "site-projects");
+        var walnut = colors.GetProperty("walnut").EnumerateArray().ToDictionary(u => u.GetProperty("source").GetString()!, u => u.GetProperty("n").GetInt32());
+        Assert.Equal(1, walnut["site-projects"]);
+        Assert.Equal(5, walnut["products"]);
+        Assert.Equal(2, walnut.Count);
+        Assert.DoesNotContain(colors.GetProperty("lightgrey").EnumerateArray(), u => u.GetProperty("source").GetString() == "check-items");
         Assert.Equal(6, colors.EnumerateObject().Count());
         Assert.Equal(3, categories.GetProperty("surface").EnumerateArray().Single().GetProperty("n").GetInt32());
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
@@ -173,7 +174,7 @@ public sealed class LookupTests(ApiFactory factory) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, last.StatusCode);
         Assert.Equal("Lookup.LastActive", await IdentityApi.CodeAsync(last));
-        Assert.Equal("Lookup.LastActive", await IdentityApi.CodeAsync(delete));
+        Assert.Equal("Lookup.InUse", await IdentityApi.CodeAsync(delete));
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM masterdata.lookups WHERE kind = 'door-type' AND active"));
     }
 

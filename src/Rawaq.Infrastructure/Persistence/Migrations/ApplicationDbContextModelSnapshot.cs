@@ -120,6 +120,328 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Bom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("AssemblyMin")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)")
+                        .HasColumnName("assembly_min");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("CuttingMin")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)")
+                        .HasColumnName("cutting_min");
+
+                    b.Property<decimal>("FinishingMin")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)")
+                        .HasColumnName("finishing_min");
+
+                    b.Property<decimal>("PackingMin")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)")
+                        .HasColumnName("packing_min");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_boms");
+
+                    b.ToTable("boms", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_boms_minutes", "cutting_min >= 0 AND assembly_min >= 0 AND finishing_min >= 0 AND packing_min >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.BomLine", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("QtyPerDoor")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("qty_per_door");
+
+                    b.Property<Guid>("StockItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_item_id");
+
+                    b.Property<decimal>("WastePct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("waste_pct");
+
+                    b.HasKey("ProductId", "LineNo")
+                        .HasName("pk_bom_lines");
+
+                    b.HasIndex("StockItemId")
+                        .HasDatabaseName("ix_bom_lines_stock_item_id");
+
+                    b.HasIndex("ProductId", "StockItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bom_lines_product_id_stock_item_id");
+
+                    b.ToTable("bom_lines", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_bom_lines_qty", "qty_per_door > 0");
+
+                            t.HasCheckConstraint("ck_bom_lines_waste", "waste_pct BETWEEN 0 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.CostProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("LaborCost")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("labor_cost");
+
+                    b.Property<decimal>("MaterialCost")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("material_cost");
+
+                    b.Property<decimal>("OverheadPct")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("overhead_pct");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cost_profiles");
+
+                    b.ToTable("cost_profiles", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_cost_profiles_costs", "material_cost >= 0 AND labor_cost >= 0");
+
+                            t.HasCheckConstraint("ck_cost_profiles_overhead", "overhead_pct BETWEEN 0 AND 500");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Product", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Family")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("family");
+
+                    b.Property<string>("FamilyKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("door-family")
+                        .HasColumnName("family_kind");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_en");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("price");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("TypeKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("door-type")
+                        .HasColumnName("type_kind");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_products");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_products_slug");
+
+                    b.HasIndex("Active", "Family")
+                        .HasDatabaseName("ix_products_active_family");
+
+                    b.HasIndex("FamilyKind", "Family")
+                        .HasDatabaseName("ix_products_family_kind_family");
+
+                    b.HasIndex("TypeKind", "Type")
+                        .HasDatabaseName("ix_products_type_kind_type");
+
+                    b.ToTable("products", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_products_description", "description IS NULL OR char_length(description) <= 1000");
+
+                            t.HasCheckConstraint("ck_products_family_kind", "family_kind = 'door-family'");
+
+                            t.HasCheckConstraint("ck_products_height", "height BETWEEN 180 AND 260");
+
+                            t.HasCheckConstraint("ck_products_names", "char_length(name) BETWEEN 1 AND 120 AND char_length(name_en) BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("ck_products_price", "price > 0");
+
+                            t.HasCheckConstraint("ck_products_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 80");
+
+                            t.HasCheckConstraint("ck_products_type_kind", "type_kind = 'door-type'");
+
+                            t.HasCheckConstraint("ck_products_width", "width BETWEEN 60 AND 150");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.ProductColor", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("color");
+
+                    b.Property<string>("ColorKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("door-color")
+                        .HasColumnName("color_kind");
+
+                    b.Property<short>("SortOrder")
+                        .HasColumnType("smallint")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("ProductId", "Color")
+                        .HasName("pk_product_colors");
+
+                    b.HasIndex("ColorKind", "Color")
+                        .HasDatabaseName("ix_product_colors_color_kind_color");
+
+                    b.ToTable("product_colors", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_product_colors_color_kind", "color_kind = 'door-color'");
+
+                            t.HasCheckConstraint("ck_product_colors_sort_order", "sort_order >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1040,6 +1362,73 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Bom", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Catalog.Product", null)
+                        .WithOne()
+                        .HasForeignKey("Rawaq.Domain.Catalog.Bom", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_boms_products_product_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.BomLine", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Catalog.Bom", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_lines_boms_product_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.CostProfile", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Catalog.Product", null)
+                        .WithOne()
+                        .HasForeignKey("Rawaq.Domain.Catalog.CostProfile", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cost_profiles_products_product_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Product", b =>
+                {
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("FamilyKind", "Family")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_products_lookups_family_kind_family");
+
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("TypeKind", "Type")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_products_lookups_type_kind_type");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.ProductColor", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Catalog.Product", null)
+                        .WithMany("Colors")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_colors_products_product_id");
+
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("ColorKind", "Color")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_colors_lookups_color_kind_color");
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Identity.RefreshToken", b =>
                 {
                     b.HasOne("Rawaq.Domain.Identity.Session", null)
@@ -1127,6 +1516,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_site_projects_lookups_sector_kind_sector");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Bom", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Product", b =>
+                {
+                    b.Navigation("Colors");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Identity.Role", b =>

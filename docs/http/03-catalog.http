@@ -1,0 +1,129 @@
+### الجزء 03: الكتالوج (المنتجات، ملفات التكلفة، قوائم المواد، القراءة العامة)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الأول سجّل الدخول (01-identity.http) وانسخ @token. قراءة المنتجات لأي مستخدم مسجّل، والكتابة: catalog.create/edit/delete.
+### التكلفة: accounting.view/edit/delete. قوائم المواد: bom.view/edit/delete (والأول بدو bom.create كمان).
+### التعديل والحذف بيطلبوا If-Match بقيمة ETag. ملف التكلفة وقائمة المواد "حفظ" (upsert): الأول 201 بدون If-Match، بعده 200 مع If-Match.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### ============================ القراءة العامة (مجهول) ============================
+
+### 1) المنتجات الفعّالة بألوانها، مرتبة بالنوع ثم العائلة ثم السعر. type و family اختياريان (أكواد القوائم)
+### الرد: [{id, slug, type, family, name, nameEn, width, height, price, colors[], description}] مع ETag من المحتوى و304 مع If-None-Match
+# @name publicProducts
+GET {{api}}/public/products
+
+###
+GET {{api}}/public/products?type=WPVC&family=luxury
+
+### 2) منتج واحد بالـ slug أو بالمعرّف. المعطّل أو غير الموجود: 404
+# @name publicOne
+GET {{api}}/public/products/wpc-luxury-door
+
+### نفس الطلب مع If-None-Match = ETag اللي فوق: 304 بدون جسم
+GET {{api}}/public/products/wpc-luxury-door
+If-None-Match: {{publicOne.response.headers.ETag}}
+
+### ============================ المنتجات ============================
+
+### 3) قائمة المنتجات (صفحات). active, type, family, q (الاسم والرابط، بدون كاش), sort: name|price|type|family أو -field، page, pageSize
+GET {{api}}/products?page=1&pageSize=50&sort=-price
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/products?type=WPVC&active=true&q=luxury
+Authorization: Bearer {{token}}
+
+### 4) منتج واحد مع ألوانه وETag (غيّر الـ id من القائمة)
+# @name product
+GET {{api}}/products/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 5) إضافة منتج (catalog.create): العرض 60 إلى 150 سم، الارتفاع 180 إلى 260، السعر > 0، لون واحد على الأقل بدون تكرار.
+### type و family و colors أكواد موجودة وفعّالة (البيانات الأساسية 02). بدون slug بيتولّد من nameEn (pvc-plain-door-2 عند التعارض). 201 + ETag
+POST {{api}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "type": "WPVC", "family": "modern", "name": "باب WPC عصري", "nameEn": "WPC Smart Door", "width": 90, "height": 210, "price": 95.5, "colors": ["white", "oak"], "active": true, "description": "وصف اختياري" }
+
+### 6) تعديل (catalog.edit، If-Match). التعطيل بـ active=false (بيختفي من القراءة العامة). عائلة أو لون انعطّل بعدين: مسموح إذا ما تغيّر
+PUT {{api}}/products/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: "123"
+Content-Type: application/json
+
+{ "type": "WPVC", "family": "modern", "name": "باب WPC عصري", "nameEn": "WPC Smart Door", "width": 90, "height": 210, "price": 99, "colors": ["white", "oak", "black"], "active": true, "description": null, "slug": "wpc-smart-door" }
+
+### 7) حذف (catalog.delete، If-Match). المستعمل (طلبات): 409 Product.InUse مع usage:[{source, n}] والبديل التعطيل.
+### غير المستعمل: 204 وبيحذف معه ألوانه وملف تكلفته وقائمة مواده بنفس المعاملة
+DELETE {{api}}/products/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: "123"
+
+### ============================ ملفات التكلفة (accounting) ============================
+
+### 8) صف لكل منتج (حتى بدون ملف: hasProfile=false والأرقام أصفار و version=null). active اختياري
+### unitCost = (material + labor) x (1 + overhead/100)، profit، marginPct، lowMargin (الهامش < 25)، bomMaterialCost من قائمة المواد
+GET {{api}}/cost-profiles
+Authorization: Bearer {{token}}
+
+### 9) ملف تكلفة منتج مع ETag. 404 إذا ما في ملف (الشاشة بتعرض أصفار)
+# @name cost
+GET {{api}}/cost-profiles/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 10) حفظ ملف التكلفة (accounting.edit). غير موجود: 201 بدون If-Match. موجود: 200 مع If-Match (بدونه 428، قديم 412)
+### 400 CostProfile.Invalid مع failedRules: material, labor, overhead
+PUT {{api}}/cost-profiles/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{cost.response.headers.ETag}}
+Content-Type: application/json
+
+{ "materialCost": 15.96, "laborCost": 6.08, "overheadPct": 8 }
+
+### 11) حذف ملف تكلفة (accounting.delete، If-Match). 204
+DELETE {{api}}/cost-profiles/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{cost.response.headers.ETag}}
+
+### ============================ قوائم المواد (bom) ============================
+
+### 12) صف لكل منتج عنده قائمة: عدد البنود، دقائق المراحل، processTotal، materialCost (فاضي و costAvailable=false طالما المخزون 07 مش موجود)
+GET {{api}}/boms
+Authorization: Bearer {{token}}
+
+### 13) قائمة مواد منتج مع ETag: البنود (lineNo, itemId, itemName, unit, qtyPerDoor, wastePct, qtyWithWaste, unitCost, lineCost)، processMinutes، processTotal. 404 إذا ما في قائمة
+# @name bom
+GET {{api}}/boms/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 14) حفظ قائمة المواد (bom.edit). البنود بتنستبدل كاملة ورقم البند = ترتيبها. الأول: 201 بدون If-Match وبيحتاج bom.create كمان (403 Auth.Forbidden). بعده: 200 مع If-Match
+### 400: Bom.DuplicateItem (مادة مكررة) / Bom.QtyInvalid (الكمية > 0) / Bom.WasteInvalid (الهدر 0 إلى 100) / Bom.LineItemRequired / Bom.TooManyLines (100) / Bom.MinutesInvalid (0 إلى 9999)
+### 422 Bom.UnknownStockItem لمادة مش موجودة (بيتفحص لما المخزون 07 يكون موجود)
+PUT {{api}}/boms/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{bom.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "lines": [
+    { "itemId": "00000000-0000-0000-0000-000000000001", "qtyPerDoor": 9.4, "wastePct": 5 },
+    { "itemId": "00000000-0000-0000-0000-000000000002", "qtyPerDoor": 3, "wastePct": 0 }
+  ],
+  "processMinutes": { "cutting": 18, "assembly": 30, "finishing": 10, "packing": 6 }
+}
+
+### 15) حذف قائمة مواد (bom.delete، If-Match). 204
+DELETE {{api}}/boms/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{bom.response.headers.ETag}}

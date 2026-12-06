@@ -27,6 +27,7 @@ public static class ResultExtensions
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
             ErrorType.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
             ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            ErrorType.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
             _ => StatusCodes.Status422UnprocessableEntity,
         };
 

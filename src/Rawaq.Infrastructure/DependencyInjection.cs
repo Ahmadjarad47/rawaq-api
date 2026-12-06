@@ -12,6 +12,7 @@ using Rawaq.Infrastructure.Authentication;
 using Rawaq.Infrastructure.Caching;
 using Rawaq.Infrastructure.Events;
 using Rawaq.Infrastructure.Health;
+using Rawaq.Infrastructure.Catalog;
 using Rawaq.Infrastructure.Identity;
 using Rawaq.Infrastructure.MasterData;
 using Rawaq.Infrastructure.Seeding;
@@ -46,6 +47,7 @@ public static class DependencyInjection
         AddEvents(services, configuration);
         AddIdentity(services);
         AddMasterData(services);
+        AddCatalog(services);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -112,6 +114,13 @@ public static class DependencyInjection
     {
         services.AddSingleton<IChangeMap, MasterDataChangeMap>();
         services.AddScoped<MasterDataSeeder>();
+    }
+
+    /// <summary>Part 03: the ChangeMap (topics products, cost-profiles, boms) and the idempotent seeder.</summary>
+    private static void AddCatalog(IServiceCollection services)
+    {
+        services.AddSingleton<IChangeMap, CatalogChangeMap>();
+        services.AddScoped<CatalogSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

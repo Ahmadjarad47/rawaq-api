@@ -10,6 +10,9 @@ using Npgsql;
 using Rawaq.Api.Endpoints;
 using Rawaq.Application.Abstractions.Authentication;
 using Rawaq.Application.Abstractions.Caching;
+using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Inventory;
+using Rawaq.Domain.Catalog;
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Infrastructure.Outbox;
 using Rawaq.Infrastructure.Persistence;
@@ -58,6 +61,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Counts every SQL command the API sends (see <see cref="SqlCounter"/>).</summary>
     public SqlCounter Sql { get; } = new();
 
+    /// <summary>The stand-in for the inventory part (see <see cref="FakeStockItemReader"/>).</summary>
+    public FakeStockItemReader StockReader => Services.GetRequiredService<FakeStockItemReader>();
+
+    /// <summary>The stand-in product usage counter (see <see cref="FakeProductUsage"/>).</summary>
+    public FakeProductUsage ProductUsage => Services.GetRequiredService<FakeProductUsage>();
+
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
@@ -76,6 +85,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         await Services.SeedIdentityAsync();
         await Services.SeedMasterDataAsync();
+        await Services.SeedCatalogAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -160,15 +170,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>
-    /// Wipes the master data tables (and, by cascade, every table that points at them), seeds the master data again, clears its cache
+    /// Wipes the master data tables (and, by cascade, every table that points at them: the catalog too), seeds master data and catalog again, clears their cache
     /// entries, the audit, outbox and the event stream, so a part 02 test starts from the documented seed.
     /// </summary>
     public async Task ResetMasterDataAsync()
     {
         await ExecuteAsync("TRUNCATE masterdata.site_projects, masterdata.lookups, masterdata.settings CASCADE;");
         await Services.SeedMasterDataAsync();
+        await Services.SeedCatalogAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta"]);
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports"]);
+        StockReader.Reset();
+        ProductUsage.Count = 0;
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -218,6 +231,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.ConfigureDbContext<ApplicationDbContext>(options =>
                 options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>().AddInterceptors(Sql));
             services.AddSingleton<IChangeMap, ProbeChangeMap>();
+
+            services.RemoveAll<IStockItemReader>();
+            services.AddSingleton<FakeStockItemReader>();
+            services.AddSingleton<IStockItemReader>(sp => sp.GetRequiredService<FakeStockItemReader>());
+            services.AddSingleton<FakeProductUsage>();
+            services.AddSingleton<IUsageCounter<Product>>(sp => sp.GetRequiredService<FakeProductUsage>());
             services.AddTransient<IEndpoint, ProbeEndpoints>();
 
             services.AddSingleton<RedisStreamPublisher>();

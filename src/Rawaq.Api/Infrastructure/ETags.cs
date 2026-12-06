@@ -44,6 +44,16 @@ public static class ETags
         return null;
     }
 
+    /// <summary>
+    /// For an upsert: no <c>If-Match</c> at all is fine (null with no problem; the handler asks for one only when the record exists),
+    /// a malformed one is a 400 in <paramref name="problem"/>.
+    /// </summary>
+    public static uint? ReadOptionalIfMatch(this HttpRequest request, out IResult? problem)
+    {
+        problem = null;
+        return string.IsNullOrWhiteSpace(request.Headers.IfMatch.ToString()) ? null : request.ReadIfMatch(out problem);
+    }
+
     private static IResult Problem(int status, string code, string detail) =>
         Results.Problem(detail: detail, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code });
 }

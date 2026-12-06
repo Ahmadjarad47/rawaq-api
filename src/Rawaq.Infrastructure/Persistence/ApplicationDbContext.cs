@@ -1,4 +1,5 @@
 using Rawaq.Domain.Auditing;
+using Rawaq.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Domain.Common;
@@ -39,6 +40,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<AppSettings> AppSettings => Set<AppSettings>();
 
     public DbSet<SiteProject> SiteProjects => Set<SiteProject>();
+
+    public DbSet<Product> Products => Set<Product>();
+
+    public DbSet<CostProfile> CostProfiles => Set<CostProfile>();
+
+    public DbSet<Bom> Boms => Set<Bom>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
