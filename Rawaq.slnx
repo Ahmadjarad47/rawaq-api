@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Rawaq.Api/Rawaq.Api.csproj" />
+    <Project Path="src/Rawaq.Application/Rawaq.Application.csproj" />
+    <Project Path="src/Rawaq.Domain/Rawaq.Domain.csproj" />
+    <Project Path="src/Rawaq.Infrastructure/Rawaq.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Rawaq.ArchitectureTests/Rawaq.ArchitectureTests.csproj" />
+    <Project Path="tests/Rawaq.Domain.UnitTests/Rawaq.Domain.UnitTests.csproj" />
+    <Project Path="tests/Rawaq.IntegrationTests/Rawaq.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
