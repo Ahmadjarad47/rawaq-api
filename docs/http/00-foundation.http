@@ -1,11 +1,17 @@
 ### الجزء 00: الأساس
 ### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio.
-### @host: 8080 للـ API داخل docker compose، أو 5150 مع dotnet run.
+### @host: 5055 للـ API مع dotnet run ومع docker compose.
+### الدخول الحقيقي بالجزء 01. هلأ ولّد توكن تجريبي (HS256، المفتاح Jwt:SigningKey من appsettings.Development،
+### المُصدر والجمهور rawaq) بمطالبات sub (guid) و sid (guid) و name، وحطه بـ @token.
 
-@host = http://localhost:8080
+@host = http://localhost:5055
+@token = ضع_توكن_تجريبي_هنا
 
-### صحة النظام: 200 Healthy إذا Postgres وRedis شغالين، وإلا 503 Unhealthy
+### صحة النظام: 200 Healthy (أو Degraded إذا تأخر الـ outbox أكتر من 60 ث)، و503 إذا Postgres أو Redis واقفين
 GET {{host}}/health
+
+### حيّ دايماً: 200 طالما العملية شغالة
+GET {{host}}/health/live
 
 ### وصف كل الروابط (OpenAPI)
 GET {{host}}/openapi/v1.json
@@ -13,20 +19,28 @@ GET {{host}}/openapi/v1.json
 ### صفحة التوثيق (افتحها بالمتصفح): {{host}}/docs
 GET {{host}}/docs/
 
-### رابط غير موجود ← 404 problem+json بالعربي
+### رابط غير موجود ← 404 problem+json بالعربي مع code=General.NotFound و traceId
 GET {{host}}/api/v1/does-not-exist
 
-### ─────────────────────────────────────────────
-### نمط التعديل في كل الأجزاء الجاية (مثال، مش رابط حقيقي):
-###
-### 1) القراءة بترجّع ETag:
-###    GET {{host}}/api/v1/<part>/<id>
-###    ← ETag: "1234"
-###
-### 2) التعديل والحذف لازم يرجّعوا نفس القيمة:
-###    PUT {{host}}/api/v1/<part>/<id>
-###    If-Match: "1234"
-###
-###    بدون If-Match       ← 428 Concurrency.IfMatchRequired
-###    قيمة مش ETag صالح  ← 400 Concurrency.IfMatchInvalid
-###    حدا عدّل قبلك       ← 412 Concurrency.StaleVersion
+### تذكرة بث لمرة واحدة (60 ث). الجسم اختياري: scope = events (افتراضي) أو analytics
+# @name ticket
+POST {{host}}/api/v1/events/ticket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "scope": "events" }
+
+### بث الأحداث الحية (SSE). التذكرة تنستهلك مرة وحدة؛ استعمالها مرتين ← 401 Sse.TicketInvalid.
+### الأحداث: change / activity / session-revoked / reset / ping (كل 15 ث). أول رسالة فيها retry: 3000.
+@ticketValue = {{ticket.response.body.$.ticket}}
+GET {{host}}/api/v1/events/stream?ticket={{ticketValue}}
+Accept: text/event-stream
+
+### إعادة الاتصال بعد انقطاع: Last-Event-ID (ترويسة) أو lastEventId (معامل) ← يُعاد اللي فات بالترتيب،
+### أو event: reset إذا المعرّف مقصوص/مشوّه/فاتك أكتر من 1000 حدث. خذ تذكرة جديدة لكل اتصال.
+GET {{host}}/api/v1/events/stream?ticket={{ticketValue}}&lastEventId=1733500000000-0
+Accept: text/event-stream
+
+### تذكرة مفقودة ← 401 problem+json (Sse.TicketInvalid)
+GET {{host}}/api/v1/events/stream
+Accept: text/event-stream

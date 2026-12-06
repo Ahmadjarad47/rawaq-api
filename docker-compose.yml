@@ -1,6 +1,6 @@
 # Local development stack: PostgreSQL, Redis, Seq and the API itself.
-#   docker compose up -d --build   → API on http://localhost:8080 (/health, /docs)
-#   docker compose up -d postgres redis seq   → dependencies only, then `dotnet run` the API (port 5150)
+#   docker compose up -d --build   -> API on http://localhost:5055 (/health, /docs)
+#   docker compose up -d postgres redis seq   -> dependencies only, then `dotnet run` the API (also port 5055)
 # Credentials here are for local development; production uses environment variables.
 services:
   postgres:
@@ -16,17 +16,20 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rawaq -d rawaq"]
       interval: 5s
+      timeout: 3s
       retries: 10
 
   redis:
     image: redis:7
     container_name: rawaq-redis
+    # appendonly: the event stream (rawaq:events) survives a Redis restart.
     command: redis-server --appendonly yes
     ports: ["6379:6379"]
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
+      timeout: 3s
       retries: 10
 
   seq:
@@ -34,8 +37,13 @@ services:
     container_name: rawaq-seq
     environment:
       ACCEPT_EULA: "Y"
-    ports: ["5341:80"]
+    ports: ["5341:5341", "8081:80"]
     volumes: [seqdata:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/api >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   api:
     build: .
@@ -45,14 +53,21 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=rawaq;Username=rawaq;Password=rawaq_dev;Gss Encryption Mode=Disable
       ConnectionStrings__Cache: redis:6379
-      Serilog__WriteTo__1__Args__serverUrl: http://seq
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:5341
       Database__MigrateOnStartup: "true"
       OpenApi__Enabled: "true"
-    ports: ["8080:8080"]
+    ports: ["5055:8080"]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       seq: { condition: service_started }
+    healthcheck:
+      # The runtime image has bash but no curl: a raw HTTP request over /dev/tcp.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.0\r\nHost: x\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     restart: unless-stopped
 
 volumes:

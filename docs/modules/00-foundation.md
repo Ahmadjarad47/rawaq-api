@@ -14,12 +14,12 @@
 | المسار | المحتوى |
 |---|---|
 | `src/Rawaq.Domain` | `Entity` (UUIDv7 + `Version`=xmin)، `AuditableEntity`، `Result`/`Error`، `IDomainEvent`، الكيانات حسب المجال `<Module>/` |
-| `src/Rawaq.Application` | عقود CQRS، السلوكيات، `ICacheService`، `ICachedQuery`، `ITransactionalCommand`، `IUnitOfWork`، `IDbLocks`، `INumberSequence`، `IAuditTrail`، `IEventPublisher`، `IClock`، `IUsageCounter<T>`، `PagedList<T>`، `CursorPage<T>`، `Features/<Module>/<Resource>/{Commands,Queries,Common}` |
-| `src/Rawaq.Infrastructure` | `ApplicationDbContext` (pooled)، الإعدادات حسب المجال، الـ interceptors، FusionCache، Outbox، `EventStreamBroker`، Redis، الأمان، الـ seed، المهام الخلفية |
+| `src/Rawaq.Application` | عقود CQRS، السلوكيات، `ICacheService`، `ICachedQuery`، `ITransactionalCommand`، `IUnitOfWork`، `IDbLocks`، `INumberAllocator`، `IAuditTrail`، `IEventPublisher`، `IClock`، `IUsageCounter<T>`، `PagedList<T>`، `CursorPage<T>`، `Features/<Module>/<Resource>/{Commands,Queries,Common}` |
+| `src/Rawaq.Infrastructure` | `ApplicationDbContext` (scoped، مش pooled: انظر القرارات)، الإعدادات حسب المجال، الـ interceptors، FusionCache، Outbox، `EventStreamBroker`، Redis، الأمان، الـ seed، المهام الخلفية |
 | `src/Rawaq.Api` | Minimal API (`IEndpoint` تحت `/api/v1`)، `Result`→problem+json عربي، ETag، Rate limiting، Brotli، Scalar على `/docs` |
 | `tests/Rawaq.{Domain.UnitTests,ArchitectureTests,IntegrationTests}` | قواعد المجال، اتجاه الطبقات + اتفاقية المجلدات، تكامل على Testcontainers (Postgres 17، Redis 7) |
 | `tests/perf` | سكربتات k6 (القراءات المكاشة، قائمة الطلبات، تفرّع SSE) |
-| `docker-compose.yml` | `postgres:17-alpine` (55432)، `redis:7-alpine` (6379، `appendonly yes` حتى الـ stream يضل بعد إعادة التشغيل)، `seq` (5341/8081)، `api` (`5055:8080`) |
+| `docker-compose.yml` | `postgres:17` (55432)، `redis:7` (6379، `appendonly yes` حتى الـ stream يضل بعد إعادة التشغيل)، `seq` (5341/8081)، `api` (`5055:8080`) |
 
 - المنفذ بالتطوير **`http://localhost:5055`** (مع `dotnet run` ومع compose) حتى `proxy.conf.json` بالواجهة يشتغل بدون تعديل.
 - `Schemas.cs`: `identity`، `public` (audit_log)، `outbox`، `numbering`، `masterdata`، `catalog`، `crm`، `sales`، `inventory`، `operations`، `analytics`. أسماء snake_case (EFCore.NamingConventions).
@@ -164,7 +164,7 @@
   البثّين بياخدوا التذكرة بـ `?ticket=`؛ تذكرة مفقودة/منتهية/مستعملة **أو scope ما بيطابق البث** → `Sse.TicketInvalid` 401.
 
 ### 4.6 القراءة والأداء
-- `AddDbContextPool` (256)، الـ interceptors singleton بلا حالة، `IUserContext` عبر `IHttpContextAccessor`. `NpgsqlDataSource` بحد 100 اتصال.
+- `AddDbContext` (scoped، مش pool)، الـ interceptors scoped (فيها حالة لكل حفظ)، `IUserContext` عبر `IHttpContextAccessor`. `NpgsqlDataSource` بحد 100 اتصال.
 - الاستعلامات `AsNoTracking` + `Select` لـ DTO مباشرة؛ `AsSplitQuery` للمجموعات؛ `EF.CompileAsyncQuery` للمسارات الساخنة.
 - **الترقيم بالصفحات** `PagedList<T> {items,page,pageSize,total}`: `page` من 1، `pageSize` افتراضي 50 ومقصوص لـ 200، `sort=field,-field` من قائمة بيضاء لكل استعلام.
 - **الترقيم بالمؤشر** `CursorPage<T> {items, nextCursor, hasMore}` للسجلات المتزايدة: `?after=<cursor>&limit=` (50، حد 200).
@@ -203,7 +203,7 @@
 | R10 | غير مسجّل / بلا صلاحية | `Auth.Unauthorized` 401 / `Auth.Forbidden` 403 |
 | R11 | رابط غير موجود / سجل غير موجود | `General.NotFound` / `<X>.NotFound` 404 |
 | R12 | خطأ غير متوقع | `General.Unexpected` 500 (بدون تفاصيل داخلية) |
-| R13 | `INumberSequence` خارج معاملة | استثناء برمجي (خطأ مطوّر، 500) |
+| R13 | `INumberAllocator` خارج معاملة | استثناء برمجي (خطأ مطوّر، 500) |
 كل خطأ `application/problem+json`: `title` و`detail` بالعربي، `code` ثابت، `traceId`، و`status`. الأخطاء بـ `static class <X>Errors` مع `/// <summary>R#.</summary>`.
 
 **الحذف المحمي (آلية وحدة لكل الأجزاء):** `IUsageCounter<T>` (العقد هون، أول استعمال بالجزء 02): `string Source; Task<int> CountAsync(key, ct)`،
@@ -242,7 +242,7 @@
 17. **S00.17** التذكرة: بتنجح مرة؛ إعادة استعمالها ← 401؛ بعد 60 ث ← 401؛ بدون تذكرة ← 401.
 18. **S00.18** اتصال ساكت 16 ث ← وصل `ping` واحد على الأقل؛ الترويسات `no-cache` و`X-Accel-Buffering: no`؛ الرد غير مضغوط.
 19. **S00.19** عميل ما بيقرا (قناة ممتلية) ← عميل تاني بيستلم الأحداث بدون تأخير، والبطيء بيخسر الأقدم فقط.
-20. **S00.20** 50 طلب متوازي على `INumberSequence("quote")` ← 50 رقم فريد ومتتالي بدون فجوات؛ rollback لواحد ما بيترك فجوة.
+20. **S00.20** 50 طلب متوازي على `INumberAllocator("quote")` ← 50 رقم فريد ومتتالي بدون فجوات؛ rollback لواحد ما بيترك فجوة.
 21. **S00.21** 11 محاولة دخول بدقيقة من نفس IP ← الـ 11 = 429 عربي مع `Retry-After`.
 22. **S00.22** GET عام مع `Accept-Encoding: br` ← `Content-Encoding: br`؛ تكرار مع `If-None-Match` ← 304 بدون جسم.
 23. **S00.23** مؤشر keyset: صفحتين متتاليتين مع إدخال صفوف جديدة بينهم ← ما في تكرار ولا ضياع؛ مؤشر تالف ← 400.
@@ -261,6 +261,25 @@
 - **البحث الحر ما بينكاش.** **page size فوق 200 بينقص** بدل ما يرجع 400.
 - `/auth/*` و SSE مستثنين من الضغط. `actor_name` لقطة بالتدقيق حتى يضل السجل مقروء بعد أرشفة مستخدم.
 - `docs/MODULE-PIPELINE.md` صار بجدول أجزاء رواق 00–10، والفهرس والعقود المشتركة بـ `docs/modules/README.md`.
+
+**انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07):**
+- **`ApplicationDbContext` scoped وليس pooled.** الـ interceptors بتحمل حالة لكل حفظ (قائمة الـ tags المعلّقة، تغييرات الـ outbox، صفوف التدقيق)؛ مع الـ pool لازم تكون singleton بلا حالة والحالة تنتقل لـ `IResettableService`.
+  الـ scoped أبسط وأضمن، وكلفة إنشاء الـ context صغيرة قدام رحلات Redis/Postgres. `NpgsqlDataSource` واحد مشترك (حد 100 اتصال) للـ EF والـ outbox والصحة.
+- **الاسم `INumberAllocator`** (`NextAsync(scope, year = 0)`) بدل `INumberSequence`، و**`IDbLocks.AcquireAsync(key)`** (`pg_advisory_xact_lock(hashtext(key))`). كلاهما بيرمي استثناء برمجي خارج معاملة (R13).
+- **`ITransactionalCommand`** علامة (marker) على الأمر؛ `TransactionBehavior` بيمرّره عبر `IUnitOfWork.InTransactionAsync` (ExecutionStrategy، لو في معاملة محيطة بينضم إليها).
+  `SaveChangesAsync` المباشر بيفتح معاملته لو ما في (فالـ outbox دايماً بنفس معاملة الحفظ)، و`SaveChanges` المتزامن غير مدعوم.
+- **كاش الاستعلام الفاشل:** `QueryCachingBehavior` بيخزّن `QueryOutcome<T>`؛ النتيجة الفاشلة بترجع للمستدعي وما بتنحفظ (`CacheResult.Store = false` → تخطّي الكتابة على L1/L2)،
+  حتى ما يرجّع الـ fail-safe قيمة قديمة بعد حذف السجل.
+- **`IEventPublisher`** (`PublishActivityAsync`، `PublishSessionRevokedAsync`) بيكتب صف الـ outbox فوراً على المعاملة المفتوحة (لازم تكون `ITransactionalCommand`)، مش بقائمة معلّقة.
+- **الحزم:** FusionCache 2.10.0 بتتطلب `StackExchange.Redis` ≥ 3.4.35 فالمشروع على 3.5.0. اتصال الـ broker بيشتغل بـ RESP2 (رد `XREAD` الخام مصفوفات متداخلة؛ RESP3 بيرجّع map).
+  L2 والـ backplane كل واحد باتصاله الخاص.
+- **صور Docker:** `postgres:17` و`redis:7` (مش alpine) عشان تتطابق مع اللي عند المطوّر ومع Testcontainers.
+- **SSE:** أول رسالة دايماً `ping` فيها `retry: 3000` (بتفتح الترويسات فوراً). `lastEventId` مشوّه أو الـ stream فاضي أو المعرّف أقدم من أول مدخل → `reset`.
+  `IPermissionResolver` الافتراضي بيرفض كل صلاحية (الجزء 01 بيسجّل الحقيقي)؛ topic بلا صلاحية (أي مسجّل) ما بيسأل المحلّل. حد الاتصالات لكل مستخدم/نسخة والبافر قابلين للضبط بـ `Events:*`.
+- **المصادقة بالجزء 00 مصغّرة:** JWT Bearer مبني على `Jwt:Issuer|Audience|SigningKey` (مطالبات `sub`، `sid`، `name`، بدون ربط المطالبات الواردة)؛ تسجيل الدخول والجلسات بالجزء 01.
+- **تحديد المعدل:** السياسات الأربع معرّفة (`RateLimitPolicies`) وبتتركّب على الروابط من الأجزاء اللاحقة؛ `/events/ticket` على `public-read`. القيم من `RateLimiting:*`.
+- **تغطية الاختبارات:** الكيان التجريبي والروابط (`/api/v1/probe/*`) داخل مشروع الاختبارات فقط. المضيف الرئيسي بالاختبارات بدون `OutboxProcessor` (النشر بـ `DrainOutboxAsync` حتى تكون حتمية)؛ المعالج نفسه
+  (LISTEN/NOTIFY + إعادة التشغيل) بيتجرّب على مضيف ثاني. انقطاع Redis (S00.2 و S00.11) بيتغطى بفحص صحة على اتصال مغلق وبناشر قابل للإيقاف بدل إيقاف حاوية Redis المشتركة.
 
 ## 11. خارج النطاق
 الدخول والصلاحيات (01)، أي جدول عمل، CI والنشر على سيرفر، تقسيم `audit_log` (partitioning)، SignalR (مستبدل بـ SSE)، OutputCache (FusionCache بيكفي).
