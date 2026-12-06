@@ -17,7 +17,7 @@ public sealed class LayerDependencyTests
     private const string InfrastructureNs = "Rawaq.Infrastructure";
     private const string ApiNs = "Rawaq.Api";
 
-    /// <summary>ASP.NET Core namespaces that mean HTTP. <c>Microsoft.AspNetCore.Identity</c> is deliberately not here.</summary>
+    /// <summary>ASP.NET Core namespaces that mean HTTP.</summary>
     private static readonly string[] WebNamespaces =
     [
         "Microsoft.AspNetCore.Http",
@@ -44,8 +44,6 @@ public sealed class LayerDependencyTests
     [Fact]
     public void Application_does_not_depend_on_Infrastructure_or_Api()
     {
-        // Microsoft.AspNetCore.Identity is allowed: Employee is the Identity user and handlers use UserManager
-        // (package Microsoft.Extensions.Identity.Core, no HTTP). Everything web-related stays out.
         var result = Types.InAssembly(Application)
             .ShouldNot()
             .HaveDependencyOnAny([InfrastructureNs, ApiNs, "Npgsql", .. WebNamespaces])
@@ -80,6 +78,32 @@ public sealed class LayerDependencyTests
             .GetResult();
 
         Assert.True(result.IsSuccessful, Failures(result));
+    }
+
+    [Fact]
+    public void Handlers_are_internal()
+    {
+        var result = Types.InAssembly(Application)
+            .That()
+            .AreClasses().And().ImplementInterface(typeof(Mediator.ICommandHandler<,>))
+            .Or()
+            .AreClasses().And().ImplementInterface(typeof(Mediator.IQueryHandler<,>))
+            .Should()
+            .NotBePublic()
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Failures(result));
+    }
+
+    [Fact]
+    public void Domain_and_Application_do_not_use_the_cache_or_redis_libraries_directly()
+    {
+        // Caching goes through ICacheService / IAfterCommit; only Infrastructure knows FusionCache and Redis.
+        var domain = Types.InAssembly(Domain).ShouldNot().HaveDependencyOnAny(["ZiggyCreatures", "StackExchange.Redis"]).GetResult();
+        var application = Types.InAssembly(Application).ShouldNot().HaveDependencyOnAny(["ZiggyCreatures", "StackExchange.Redis"]).GetResult();
+
+        Assert.True(domain.IsSuccessful, Failures(domain));
+        Assert.True(application.IsSuccessful, Failures(application));
     }
 
     private static string Failures(TestResult result) =>

@@ -1,56 +1,67 @@
+using Microsoft.AspNetCore.TestHost;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using Rawaq.Api.Endpoints;
-using Rawaq.Infrastructure;
-using Rawaq.Infrastructure.Persistence;
-using Rawaq.IntegrationTests.Probe;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Rawaq.Api.Endpoints;
+using Rawaq.Application.Abstractions.Authentication;
+using Rawaq.Application.Abstractions.Events;
+using Rawaq.Infrastructure.Outbox;
+using Rawaq.Infrastructure.Persistence;
+using Rawaq.IntegrationTests.Foundation.Probe;
+using StackExchange.Redis;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
 namespace Rawaq.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Starts PostgreSQL and Redis containers once per test run and hosts the real API against them,
-/// seeded with the demo organization (spec 01 §7). The foundation part adds a test-only "probe" table and
-/// endpoints (see <see cref="ProbeItem"/>) to exercise audit, ETag and error handling.
+/// Starts PostgreSQL and Redis containers once per test run (same images as docker-compose.yml) and hosts the real API against them.
+/// The main host does not run the outbox processor: tests publish with <see cref="DrainOutboxAsync"/> so they are deterministic;
+/// the processor itself is tested on hosts created with <see cref="CreateHost"/>. Test-only probe tables, endpoints and a
+/// ChangeMap stand in for a business entity until part 01+ adds real ones.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    public const string AdminEmail = "admin@factory.example";
-    public const string AdminPassword = "Admin12345";
-    public const string DemoPassword = "Demo12345";
-
-    // Same images as docker-compose.yml.
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17")
         .WithDatabase("rawaq_tests")
         .Build();
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
 
+    private readonly FakePermissionResolver _permissions = new();
+
     public string DatabaseConnectionString => _postgres.GetConnectionString();
+
+    public string RedisConnectionString => _redis.GetConnectionString();
+
+    public FakePermissionResolver Permissions => _permissions;
 
     /// <summary>A second, empty database on the same server, for migration tests.</summary>
     public string EmptyDatabaseConnectionString =>
-        new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionString) { Database = "rawaq_migrations" }.ConnectionString;
+        new NpgsqlConnectionStringBuilder(DatabaseConnectionString) { Database = "rawaq_migrations" }.ConnectionString;
+
+    public SwitchableStreamPublisher Publisher => Services.GetRequiredService<SwitchableStreamPublisher>();
 
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
         await _postgres.ExecScriptAsync("CREATE DATABASE rawaq_migrations;");
 
-        // The probe table is not part of the migrations, so the test database is created from the model.
-        await using (var scope = Services.CreateAsyncScope())
+        // Real migrations first (before the host exists, so no background service sees a missing table), then the probe tables.
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(DatabaseConnectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", "public"))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        await using (var migrator = new ApplicationDbContext(options))
         {
-            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreatedAsync();
+            await migrator.Database.MigrateAsync();
+            await migrator.Database.ExecuteSqlRawAsync(ProbeSql);
         }
-
-        await Services.SeedDatabaseAsync(Services.GetRequiredService<IConfiguration>());
     }
 
     public new async Task DisposeAsync()
@@ -59,54 +70,111 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
     }
 
-    /// <summary>Empties the probe and audit tables so a test starts from a known state.</summary>
-    public async Task ResetDatabaseAsync()
+    /// <summary>A client signed in as the given user (Bearer access token).</summary>
+    public HttpClient ClientFor(Guid userId, WebApplicationFactory<Program>? host = null)
     {
-        await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE test.probe_items, public.audit_log;");
-    }
-
-    /// <summary>A client signed in as the given employee (Bearer access token).</summary>
-    public async Task<HttpClient> SignedInClientAsync(string email, string password)
-    {
-        var client = CreateClient();
-        var response = await client.PostAsJsonAsync(new Uri("/api/v1/auth/login", UriKind.Relative), new { email, password });
-        response.EnsureSuccessStatusCode();
-
-        var session = await response.Content.ReadFromJsonAsync<SessionDto>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.AccessToken);
+        var client = (host ?? this).CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(userId));
         return client;
     }
 
-    public Task<HttpClient> AdminClientAsync() => SignedInClientAsync(AdminEmail, AdminPassword);
+    /// <summary>
+    /// A second API instance on the same Postgres and Redis (its own memory cache). <paramref name="processorEnabled"/> switches its
+    /// outbox processor on; <paramref name="configure"/> may replace services or settings.
+    /// </summary>
+    public WebApplicationFactory<Program> CreateHost(bool processorEnabled = false, Action<IWebHostBuilder>? configure = null) =>
+        WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Events:ProcessorEnabled", processorEnabled ? "true" : "false");
+            configure?.Invoke(builder);
+        });
+
+    /// <summary>Publishes every pending outbox row to the stream now (what the processor does on its own).</summary>
+    public async Task DrainOutboxAsync(WebApplicationFactory<Program>? host = null)
+    {
+        var processor = (host ?? this).Services.GetRequiredService<OutboxBatchProcessor>();
+        BatchResult result;
+        do
+        {
+            result = await processor.ProcessBatchAsync(CancellationToken.None);
+        }
+        while (result.Published > 0);
+    }
+
+    /// <summary>Empties the probe, audit, outbox and numbering tables and the event stream so a test starts from a known state.</summary>
+    public async Task ResetAsync()
+    {
+        await using var connection = new NpgsqlConnection(DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "TRUNCATE test.probe_items, test.probe_restricted, public.audit_log, outbox.messages, numbering.counters;", connection);
+        await command.ExecuteNonQueryAsync();
+
+        var redis = Services.GetRequiredService<IConnectionMultiplexer>();
+        await redis.GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
+    public async Task<long> CountAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public async Task<string> ScalarAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        return Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture)!;
+    }
+
+    public async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Database", DatabaseConnectionString);
-        builder.UseSetting("ConnectionStrings:Cache", _redis.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:Cache", RedisConnectionString);
         builder.UseSetting("OpenApi:Enabled", "true");
         builder.UseSetting("Database:MigrateOnStartup", "false");
-        builder.UseSetting("Seed:OnStartup", "false");
-        builder.UseSetting("Seed:Demo", "true");
-        builder.UseSetting("Seed:AdminEmail", AdminEmail);
-        builder.UseSetting("Seed:AdminPassword", AdminPassword);
-        builder.UseSetting("Seed:DemoPassword", DemoPassword);
-        builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-0123456789-abcdef");
-        builder.UseSetting("RateLimiting:AuthPerMinute", "1000");
+        builder.UseSetting("Jwt:SigningKey", TestTokens.SigningKey);
+        builder.UseSetting("Events:ProcessorEnabled", "false");
         builder.UseSetting("Serilog:WriteTo:1:Args:serverUrl", "http://localhost:1");
 
-        builder.ConfigureServices(services =>
+        builder.ConfigureTestServices(services =>
         {
             services.ConfigureDbContext<ApplicationDbContext>(options =>
                 options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>());
+            services.AddSingleton<IChangeMap, ProbeChangeMap>();
             services.AddTransient<IEndpoint, ProbeEndpoints>();
+
+            services.RemoveAll<IPermissionResolver>();
+            services.AddSingleton<IPermissionResolver>(_permissions);
+
+            services.AddSingleton<RedisStreamPublisher>();
+            services.AddSingleton<SwitchableStreamPublisher>();
+            services.RemoveAll<IStreamPublisher>();
+            services.AddSingleton<IStreamPublisher>(sp => sp.GetRequiredService<SwitchableStreamPublisher>());
         });
     }
-}
 
-public sealed record SessionDto(string AccessToken, DateTimeOffset ExpiresAt, bool MustChangePassword);
+    private const string ProbeSql = """
+        CREATE SCHEMA IF NOT EXISTS test;
+        CREATE TABLE IF NOT EXISTS test.probe_items (
+            id uuid PRIMARY KEY, name text NOT NULL, secret text NOT NULL,
+            created_at timestamptz NOT NULL, created_by uuid NULL, updated_at timestamptz NULL, updated_by uuid NULL);
+        CREATE TABLE IF NOT EXISTS test.probe_restricted (id uuid PRIMARY KEY, name text NOT NULL);
+        """;
+}
 
 [CollectionDefinition(Name)]
 public sealed class ApiCollection : ICollectionFixture<ApiFactory>
