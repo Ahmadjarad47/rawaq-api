@@ -281,5 +281,7 @@
 - **تغطية الاختبارات:** الكيان التجريبي والروابط (`/api/v1/probe/*`) داخل مشروع الاختبارات فقط. المضيف الرئيسي بالاختبارات بدون `OutboxProcessor` (النشر بـ `DrainOutboxAsync` حتى تكون حتمية)؛ المعالج نفسه
   (LISTEN/NOTIFY + إعادة التشغيل) بيتجرّب على مضيف ثاني. انقطاع Redis (S00.2 و S00.11) بيتغطى بفحص صحة على اتصال مغلق وبناشر قابل للإيقاف بدل إيقاف حاوية Redis المشتركة.
 
+- **تعديلات من الجزء 01 على الأساس:** `ICacheService.GetOrSetStrictAsync` (قراءة أمان بدون fail-safe/soft-timeout/eager refresh)؛ `Error.Extensions` + `WithExtension` (حقول إضافية بـ problem+json)؛ `AuditLogEntry` انتقل لـ `Rawaq.Domain.Auditing`؛ `IApplicationDbContext` صار فيه `Users` و`Roles` و`Sessions` و`RefreshTokens` و`AuditLog`؛ `DenyAllPermissionResolver` انحذف (الحقيقي `AccessPermissionResolver`)؛ المصادقة المصغّرة استُبدلت بالكاملة (جلسة + حالة المستخدم بكل طلب)؛ `ApiFactory.ClientFor`/`Permissions.Grant` بتكتب مستخدماً حقيقياً بدل رمز مفبرك؛ S00.21 على مضيف خاص بالحد 10.
+
 ## 11. خارج النطاق
 الدخول والصلاحيات (01)، أي جدول عمل، CI والنشر على سيرفر، تقسيم `audit_log` (partitioning)، SignalR (مستبدل بـ SSE)، OutputCache (FusionCache بيكفي).

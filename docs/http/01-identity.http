@@ -1,0 +1,252 @@
+### الجزء 01: الهوية والدخول والصلاحيات
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055 (dotnet run أو docker compose).
+### بالتطوير (Seed:Demo=true) في 12 مستخدم تجريبي بكلمة السر Rawaq#Dev2026 (من Seed:DemoPassword).
+### الأول دايماً الدخول: بعده كل الطلبات بتاخد @token تلقائياً. الـ refresh token بيجي بـ cookie اسمه rawaq_rt
+### (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, 7 أيام) وما بيطلع بالجسم أبداً.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+### ============================ الدخول والجلسة ============================
+
+### 1) تسجيل الدخول: 200 {accessToken, expiresIn: 900, user} + cookie rawaq_rt
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+@myId = {{login.response.body.$.user.id}}
+@mySession = {{login.response.body.$.user.sessionId}}
+
+### بريد مجهول أو كلمة سر غلط: نفس الرد 401 Auth.InvalidCredentials. الخامسة الغلط: 403 Auth.AccountLocked
+### (بعد 10 محاولات بالدقيقة من نفس العنوان: 429 RateLimit.Exceeded)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "dana@rawaq.example", "password": "wrong" }
+
+### الدخول بحساب موقوف (hamad): 403 Auth.AccountSuspended. بحساب مدعو (lulwa): بينجح ويصير فعّال مع mustChangePassword=true
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "hamad@rawaq.example", "password": "Rawaq#Dev2026" }
+
+### 2) تجديد الجلسة: الـ cookie rawaq_rt بيروح لحاله (REST Client بيحفظه). رمز جديد ورمز وصول جديد.
+### استعمال رمز قديم بعد 10 ثواني من أول استعمال = سرقة: بتنلغي الجلسة (401 Auth.RefreshInvalid)
+POST {{api}}/auth/refresh
+
+### 3) المستخدم الحالي: الملف والدور (system=true للمالك) وقائمة الصلاحيات الفعّالة كاملة (102 للمالك)
+GET {{api}}/auth/me
+Authorization: Bearer {{token}}
+
+### 4) جلساتي النشطة (الحالية فيها current: true)
+GET {{api}}/auth/sessions
+Authorization: Bearer {{token}}
+
+### 5) تغيير كلمة السر: 204. الضعيفة 400 User.WeakPassword مع failedRules. الحالية الغلط 400 User.WrongPassword. بيلغي باقي جلساتك.
+### طول ما mustChangePassword=true كل الروابط بترفض (403 Auth.PasswordChangeRequired) إلا me / change-password / logout / refresh / sessions
+POST {{api}}/auth/change-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "currentPassword": "Rawaq#Dev2026", "newPassword": "N3w!Passw0rd2026" }
+
+### 6) تسجيل الخروج: 204 وبيمسح الـ cookie. رمز الوصول بيتوقف فوراً (مش بعد 15 دقيقة)
+POST {{api}}/auth/logout
+Authorization: Bearer {{token}}
+
+### 7) كتالوج الصلاحيات: 17 وحدة x 6 إجراءات بترتيب الواجهة (المفتاح module.action)
+GET {{api}}/permissions
+Authorization: Bearer {{token}}
+
+### ============================ المستخدمون ============================
+
+### قائمة المستخدمين: q (اسم/بريد/وظيفة/قسم/أرقام الهاتف)، roleId، status (active|invited|suspended|locked)، department،
+### sort (name|role|status|lastLogin|createdAt أو -field للتنازلي)، page، pageSize (≤ 200). كل عنصر فيه version.
+# @name users
+GET {{api}}/users?status=locked&sort=-createdAt&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### البحث الحر ما بينكاش
+GET {{api}}/users?q=kandari
+Authorization: Bearer {{token}}
+
+### أقسام المستخدمين (للفلتر)
+GET {{api}}/users/departments
+Authorization: Bearer {{token}}
+
+### مستخدم واحد: يحتاج users.view أو ملفك أنت. الرد فيه overrides و effectivePermissions وترويسة ETag
+# @name user
+GET {{api}}/users/{{users.response.body.$.items[0].id}}
+Authorization: Bearer {{token}}
+
+@userId = {{user.response.body.$.id}}
+@userTag = {{user.response.headers.ETag}}
+
+### إنشاء مستخدم: 201 {user, tempPassword} (كلمة السر المؤقتة بتظهر مرة وحدة). invite=true يعني حالة invited.
+### R3 البريد فريد (بدون حساسية أحرف): 409 User.EmailTaken. R11 الدور لازم ضمن صلاحياتك: 403 Identity.BeyondOwnPermissions
+# @name created
+POST {{api}}/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "سعد المطيري", "nameEn": "Saad Al-Mutairi", "email": "saad@rawaq.example", "phone": "+965 5000 1234",
+  "department": "المبيعات", "jobTitle": "مندوب", "roleId": "{{roles.response.body.$[2].id}}", "notes": "", "avatarColor": "#2f8a62", "invite": false }
+
+@newUserId = {{created.response.body.$.user.id}}
+@newUserTag = {{created.response.headers.ETag}}
+
+### تعديل مستخدم (If-Match = ETag القراءة). تغيير الدور يحتاج كمان users.approve (ومش لنفسك، ومش لآخر مالك)
+PUT {{api}}/users/{{newUserId}}
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+Content-Type: application/json
+
+{ "name": "سعد المطيري", "nameEn": "Saad Al-Mutairi", "email": "saad@rawaq.example", "phone": "+965 5000 1234",
+  "department": "المبيعات", "jobTitle": "مندوب أول", "roleId": "{{roles.response.body.$[2].id}}", "notes": "ترقية", "avatarColor": "#2f8a62" }
+
+### إيقاف بسبب (1 إلى 200 حرف): بيلغي كل جلساته وبيوصل session-revoked بالبث. آخر مالك نشط أو نفسك: 422
+# @name suspend
+POST {{api}}/users/{{newUserId}}/suspend
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+Content-Type: application/json
+
+{ "reason": "مخالفة سياسة الاستخدام" }
+
+### تفعيل (من موقوف أو مقفول أو مدعو)
+POST {{api}}/users/{{newUserId}}/activate
+Authorization: Bearer {{token}}
+If-Match: {{suspend.response.headers.ETag}}
+
+### فك قفل (بس لحساب مقفول، مثلاً turki): غير هيك 422 User.NotLocked
+POST {{api}}/users/{{newUserId}}/unlock
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+
+### إعادة تعيين كلمة السر: 200 {tempPassword, version}. بيلغي كل جلسات الهدف ويفك القفل ويجبر التغيير
+POST {{api}}/users/{{newUserId}}/reset-password
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+
+### إجبار تغيير كلمة السر عند الدخول
+PUT {{api}}/users/{{newUserId}}/force-password-change
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+Content-Type: application/json
+
+{ "value": true }
+
+### التحقق بخطوتين (علم فقط، بدون TOTP)
+PUT {{api}}/users/{{newUserId}}/mfa
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+Content-Type: application/json
+
+{ "enabled": true }
+
+### استثناء صلاحية (users.approve): state = inherit | allow | deny. ما بيتخزن إلا إذا خالف الدور.
+### ما حدا بيعطي صلاحية مش معه (403)، ومستخدم دوره دور النظام ما بياخد استثناءات (422)
+PUT {{api}}/users/{{newUserId}}/permission-overrides
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+Content-Type: application/json
+
+{ "perm": "orders.delete", "state": "allow" }
+
+### أرشفة (If-Match): بتختفي من القوائم وما بتدخل والبريد بيرجع متاح
+DELETE {{api}}/users/{{newUserId}}
+Authorization: Bearer {{token}}
+If-Match: {{newUserTag}}
+
+### تصدير CSV (users.export): UTF-8 مع BOM، نفس فلاتر القائمة
+GET {{api}}/users/export?status=active
+Authorization: Bearer {{token}}
+
+### ============================ الجلسات ============================
+
+### كل الجلسات النشطة (أو لمستخدم بـ userId) مع اسم المستخدم
+GET {{api}}/sessions?userId={{userId}}
+Authorization: Bearer {{token}}
+
+### إلغاء جلسة (users.edit): جلستك الحالية 422 Session.CannotRevokeCurrent (استعمل logout)
+DELETE {{api}}/sessions/{{mySession}}
+Authorization: Bearer {{token}}
+
+### إلغاء كل جلسات مستخدم (ما عدا جلستك الحالية): 200 {revoked: n}
+POST {{api}}/users/{{userId}}/sessions/revoke-all
+Authorization: Bearer {{token}}
+
+### ============================ الأدوار ============================
+
+### كل الأدوار مع permissions[] و memberCount و version (مكاشة، بتتحدث فوراً مع أي تعديل)
+# @name roles
+GET {{api}}/roles
+Authorization: Bearer {{token}}
+
+@roleId = {{roles.response.body.$[2].id}}
+
+### دور واحد (ETag)
+# @name role
+GET {{api}}/roles/{{roleId}}
+Authorization: Bearer {{token}}
+
+@roleTag = {{role.response.headers.ETag}}
+
+### إنشاء دور (users.approve): الرمز بيطلع من nameEn. الاسم فريد (409 Role.NameTaken). الصلاحيات ضمن صلاحياتك (403)
+# @name newRole
+POST {{api}}/roles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "مشرف المخزن", "nameEn": "Store Supervisor", "description": "إدارة المخزون", "color": "#d69a2d",
+  "permissions": ["stock.view", "stock.create", "stock.edit"] }
+
+@newRoleId = {{newRole.response.body.$.id}}
+@newRoleTag = {{newRole.response.headers.ETag}}
+
+### تعديل دور (If-Match). دور النظام: الاسم والوصف واللون فقط (422 Role.SystemRoleLocked). التغيير بيسري فوراً على كل المستخدمين
+PUT {{api}}/roles/{{newRoleId}}
+Authorization: Bearer {{token}}
+If-Match: {{newRoleTag}}
+Content-Type: application/json
+
+{ "name": "مشرف المخزن", "nameEn": "Store Supervisor", "description": "إدارة وتصدير", "color": "#d69a2d",
+  "permissions": ["stock.view", "stock.create", "stock.edit", "stock.export"] }
+
+### نسخ دور: الاسم + (نسخة)، وليس دور نظام
+POST {{api}}/roles/{{newRoleId}}/duplicate
+Authorization: Bearer {{token}}
+
+### حذف دور (If-Match): إذا عليه أعضاء لازم reassignTo (422 Role.ReassignRequired) وبينتقلوا بنفس المعاملة. دور النظام ما بينحذف
+DELETE {{api}}/roles/{{newRoleId}}?reassignTo={{roleId}}
+Authorization: Bearer {{token}}
+If-Match: {{newRoleTag}}
+
+### ============================ سجل التدقيق ============================
+
+### السجل بالمؤشر (الأحدث أولاً): category=security لتبويب الأمان، from/to أيام بتوقيت الكويت وشاملة،
+### actorId, action, entity, entityId, q (على target و details). الصفحة التالية: after=<nextCursor>
+# @name audit
+GET {{api}}/audit?category=security&limit=10&from=2026-01-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### الصفحة التالية
+GET {{api}}/audit?category=security&limit=10&after={{audit.response.body.$.nextCursor}}
+Authorization: Bearer {{token}}
+
+### تصدير السجل CSV (users.export): from و to إلزاميين، حد 10000 صف
+GET {{api}}/audit/export?from=2026-01-01&to=2026-12-31&category=security
+Authorization: Bearer {{token}}
+
+### ============================ البث الحي مع مستخدمين حقيقيين ============================
+
+### تذكرة بث (استعمال واحد، 60 ث) ثم افتح البث بالتذكرة. المستخدم بدون orders.view ما بيستلم أحداث orders،
+### وإيقافه بيوصله session-revoked (sessionId: null) وبيتسكّر اتصاله. التفاصيل بـ 00-foundation.http
+POST {{api}}/events/ticket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "scope": "events" }

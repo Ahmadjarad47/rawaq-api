@@ -1,6 +1,6 @@
 # الجزء 01: المستخدمين والدخول والصلاحيات — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُعتمدة مسبقاً (2026-12-06)**.
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُسلَّمة (2026-12-07)**، مُعتمدة مسبقاً (2026-12-06).
 > المرجع (للفهم): `rawaq-web/src/app/domain/users/user.ts`، `core/auth/{auth.service,auth.guard,users.stores}.ts`،
 > `features/admin/users/{users.facade,users.i18n,user-form,user-detail,audit-tab}.ts`، `data/mock/users.seed.ts`.
 > الاختبارات: `tests/Rawaq.Domain.UnitTests/Identity`، `tests/Rawaq.IntegrationTests/Identity`. الأمثلة: `docs/http/01-identity.http`.
@@ -187,6 +187,27 @@
 - **R11 (ما حدا بيعطي أكتر من اللي معه)** منقول من مراجعة erp101 الأمنية. تغيير دور مستخدم بيحتاج `users.approve`.
 - **`user.switch` (الانتحال) ما إله رابط بالخادم.** **MFA علم بس.** `location` فاضي (ما في geo-IP).
 - كلمة سر الديمو `rawaq123` بالواجهة **ما بتطابق السياسة**؛ زر "اختيار حساب تجريبي" بنسخة الديمو بس، وبنسخة الـ API بيستعمل `Rawaq#Dev2026` بالتطوير.
+
+
+**انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07):**
+- **البريد بيتخزّن lower-case** (مع CHECK `email = lower(email)`) والفهرس الفريد على `email WHERE deleted_at IS NULL`؛ بدل فهرس تعبير `lower(email)`. نفس النتيجة (فريد بدون حساسية أحرف). اسم الدور: عمود مُولَّد `name_key = lower(name)` عليه الفريد، `phone_digits` عمود مُولَّد (ظل property).
+- **مفتاح عدّاد الصلاحيات:** الـ `INCR` على المفتاح الخام `rawaq:v1:counter:perm-generation` (ما ينفع نفس `rawaq:v1:perm:gen` لأنه FusionCache بيكتب تحت نفس البادئة)، والقيمة بتنكاش بالمفتاح `perm:gen` (L1 + backplane، دقيقة) وبتنمسح عند كل `INCR`. مفتاح المستخدم `perm:g{gen}:{userId}` بالـ tags `users:{id}` و`perm`، فأي تعديل على المستخدم (دور، استثناء، حالة، دخول) بيمسحه تلقائياً بالـ ChangeMap. Redis واقف: الـ gen = 0 مع تحذير.
+- **قراءة الأمان صارمة:** `ICacheService.GetOrSetStrictAsync` (جديدة بالجزء 00) بدون fail-safe ولا soft-timeout ولا eager refresh، لمفاتيح الصلاحيات والجلسة والـ gen، حتى ما ينرجع قيمة قديمة بعد الإبطال (سحب الصلاحية/الإلغاء فوري). باقي الكاش (قوائم، تفاصيل) بيضل بإعدادات الجزء 00.
+- **`AccessService` و`SessionValidator` singleton** بيقراوا من DB عبر scope خاص (فبيخدموا كمان broker الـ SSE). `AccessPermissionResolver` بيحلّ محل `DenyAllPermissionResolver` (انحذف). سياسات الصلاحية بالاسم (`.RequireAuthorization("users.view")`) عبر `PermissionPolicyProvider`.
+- **R16 كـ middleware** (`PasswordChangeGate`) بعد المصادقة وقبل التفويض: 403 `Auth.PasswordChangeRequired` على كل `/api/v1` ما عدا `auth/me|change-password|logout|refresh|sessions`.
+- **الدخول والتجديد مش `ITransactionalCommand`:** الرفض لازم ينحفظ (عدّاد الفشل، القفل، `login.failed`، إلغاء `reuse-detected`). كل محاولة بمعاملتها تحت قفل استشاري (`login:{email}` و`session:{id}`) وبتعمل commit دايماً، والنتيجة بتتحوّل لـ Result بعدها. صف التجديد بيتقرا بعد القفل (سباق تبويبين على نفس الرمز بينجحوا الاتنين).
+- **JWT فيه كمان المطالبة `name`** (للتدقيق، بتقراها `IUserContext`) غير `sub`/`sid`/`jti`/`iat`/`exp`؛ مفتاح بـ HS256 فقط (`ValidAlgorithms`).
+- **التدقيق:** `failed_logins` و`last_login_at` بالإضافة لـ `password_hash`/`security_stamp` مستثناة من صفوف `data` (الدخول بيتدقق صراحة بـ `login`/`login.failed`، وهيك دخول ناجح ما بيكتب صف `user.update`). صفوف `security` بتكتب `actor_id` الفعلي، و`login.failed` لبريد مجهول `actor_id=NULL` و`target`=البريد (لمعروف: `target`=الاسم).
+- **الـ ChangeMap بيخرّط الجذور بس** (`User`، `Role`، `Session`)؛ صفوف الأبناء ما بتنخرّط لأن إضافة ابن كانت بتطلع حدث `created` للأب. بدالها `Role.Touch`/`User.Touch` (بيحدّث `updated_at` فيتغيّر الـ xmin/ETag والتدقيق والحدث `updated`). حدث `sessions` بيطلع كمان مع إنشاء الجلسة وتدويرها (بدون صلاحية إلا `users.view`).
+- **R11:** تعديل دور بيفحص **الصلاحيات المضافة** بس (الشيل دايماً مسموح)؛ إسناد دور/نسخ دور/نقل أعضاء بحذف دور بيفحص **كل** صلاحيات الدور المستهدف. تغيير دور المستخدم بيحتاج `users.approve` داخل المعالج (فوق سياسة `users.edit`).
+- **حذف دور:** بينقل **كل** من عليه الدور (بما فيهم المؤرشفين، لأن الـ FK RESTRICT) وبيطلب `reassignTo` إذا في أي حامل. `Role.ReassignInvalid` (422) للدور البديل غير الموجود أو نفسه.
+- **ردود الكتابة:** `PUT /users/{id}` وإيقاف/تفعيل/فك قفل/إجبار/MFA/استثناء بيرجّعوا `UserDetail` + ETag جديد؛ `reset-password` بيرجّع `{tempPassword, version}` + ETag؛ `POST /users` يرجّع `{user, tempPassword}` + ETag و`Location`؛ `GET /roles` مصفوفة (مش `PagedList`). `GET /users/{id}`: فحص (`users.view` أو نفسه) بالمعالج **قبل** الكاش.
+- **رابط `POST /users/{id}/sessions/revoke-all` تحت مجلد `Sessions`**، و`GET /permissions` تحت المورد `PermissionCatalog` (اسم `Permissions` بيتعارض مع الكلاس).
+- **`Error` بالجزء 00 صار فيه `Extensions`** (`failedRules` لـ `User.WeakPassword`، `permissions` لـ `Identity.BeyondOwnPermissions`) بيطلعوا بـ problem+json. `AuditLogEntry` انتقل لـ `Rawaq.Domain.Auditing` حتى يقراه التطبيق (استعلام التدقيق).
+- **البحث** بـ `lower(x) LIKE` (مش ILIKE: طبقة التطبيق ما بتعرف Npgsql)؛ أرقام الهاتف بعمود `phone_digits` لما q فيها أكتر من رقمين.
+- **البذر:** `IdentitySeeder` بيشتغل بنفس شرط `Database:MigrateOnStartup`؛ `Seed:Demo` ممنوع بالإنتاج (استثناء)؛ استثناء `salem: stock.delete=deny` بيتخزّن حرفياً بالبذر (حتى لو R22 ما بتخزّنه بالـ API لأن دور المصنع أصلاً ما عنده `stock.delete`). `created_at` للديمو نسبي لليوم عبر `ExecuteUpdate` بعد الحفظ.
+- **تنظيف ليلي:** `SessionCleanupService` (03:00 الكويت، قفل استشاري، ناقل `Events:ProcessorEnabled`): رموز منتهية، وجلسات ملغاة/منتهية أقدم من 30 يوم.
+- **الاختبارات:** `TestTokens`/`FakePermissionResolver` انحذفوا. `ApiFactory.SignedInClientAsync(email)` بيدخل مستخدم مزروع بالـ API الحقيقي؛ `ClientFor(Guid)` بيكتب مستخدماً وجلسة (ودوراً بحسب `Permissions.Grant`) مباشرة بـ SQL ويصدر رمزاً حقيقياً لاختبارات الأساس. `ResetIdentityAsync` بيفرّغ ويعيد البذر ويمسح الكاش. المضيف المشترك سقف الدخول فيه 100000/د؛ اختبارات 429 (S00.21 و S01.21) على مضيف خاص بالحد 10. الكيان التجريبي `ProbeOrder` (topic `orders`) ورابط `GET /probe/quotes` (`quotes.view`) لاختبار البث والصلاحية.
 
 ## 12. خارج النطاق
 TOTP/MFA فعلي، إرسال بريد الدعوة، تسجيل ذاتي، استرجاع كلمة السر بالبريد، OAuth/SSO، geo-IP، تقسيم `audit_log`.

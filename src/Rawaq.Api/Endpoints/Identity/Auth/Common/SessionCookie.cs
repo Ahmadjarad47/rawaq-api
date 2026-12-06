@@ -25,7 +25,7 @@ public static class SessionCookie
 
         var session = result.Value;
         response.Cookies.Append(Name, session.RefreshToken, Options(TimeSpan.FromDays(7)));
-        return Results.Ok(new SessionResponse(session.AccessToken, session.ExpiresIn, session.User));
+        return Results.Ok(new SignInResponse(session.AccessToken, session.ExpiresIn, session.User));
     }
 
     public static void Delete(HttpResponse response) => response.Cookies.Delete(Name, Options(null));
