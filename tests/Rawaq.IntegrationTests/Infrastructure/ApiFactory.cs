@@ -55,6 +55,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public SwitchableStreamPublisher Publisher => Services.GetRequiredService<SwitchableStreamPublisher>();
 
+    /// <summary>Counts every SQL command the API sends (see <see cref="SqlCounter"/>).</summary>
+    public SqlCounter Sql { get; } = new();
+
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
@@ -72,6 +75,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         await Services.SeedIdentityAsync();
+        await Services.SeedMasterDataAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -155,6 +159,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Publisher.Fail = false;
     }
 
+    /// <summary>
+    /// Wipes the master data tables (and, by cascade, every table that points at them), seeds the master data again, clears its cache
+    /// entries, the audit, outbox and the event stream, so a part 02 test starts from the documented seed.
+    /// </summary>
+    public async Task ResetMasterDataAsync()
+    {
+        await ExecuteAsync("TRUNCATE masterdata.site_projects, masterdata.lookups, masterdata.settings CASCADE;");
+        await Services.SeedMasterDataAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta"]);
+        await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
     public async Task<long> CountAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(DatabaseConnectionString);
@@ -198,7 +216,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services =>
         {
             services.ConfigureDbContext<ApplicationDbContext>(options =>
-                options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>());
+                options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>().AddInterceptors(Sql));
             services.AddSingleton<IChangeMap, ProbeChangeMap>();
             services.AddTransient<IEndpoint, ProbeEndpoints>();
 

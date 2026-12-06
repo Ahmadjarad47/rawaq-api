@@ -1,0 +1,159 @@
+### الجزء 02: البيانات الأساسية (القوائم التسعة، الإعدادات، مشاريع الموقع، الحزمة العامة)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الأول سجّل الدخول (01-identity.http) وانسخ @token. الكتابة بدها setup.create / setup.edit / setup.delete، والقراءة لأي مستخدم مسجّل.
+### التعديل والحذف بيطلبوا If-Match بقيمة ETag اللي رجعت عند القراءة (أو version بالقائمة بين علامتي تنصيص). الإعدادات: نسخة واحدة للمستند كله.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### ============================ القراءة العامة (مجهول) ============================
+
+### 1) الحزمة العامة: lookups بمفاتيح kebab-case (door-type ... sector)، settings، المشاريع الفعّالة بس.
+### الرد فيه ETag من المحتوى ("h-...") و Cache-Control: public, max-age=60, stale-while-revalidate=600
+# @name bundle
+GET {{api}}/public/master-data
+
+### نفس الطلب مع If-None-Match = ETag اللي فوق: 304 بدون جسم (وبدون ما نلمس Postgres)
+GET {{api}}/public/master-data
+If-None-Match: {{bundle.response.headers.ETag}}
+
+### ============================ القوائم (lookups) ============================
+
+### 2) كل القوائم (أي مستخدم مسجّل). kind (kebab-case) و active اختياريين. مرتبة: kind، order، code
+GET {{api}}/lookups
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/lookups?kind=door-color&active=true
+Authorization: Bearer {{token}}
+
+### 3) عنصر واحد مع ETag. غيّر الـ id من الرد اللي فوق
+# @name oneLookup
+GET {{api}}/lookups/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 4) أين يُستعمل كل عنصر من نوع (setup.view): { الرمز: [{source, n}] } مثل check-items و site-projects
+GET {{api}}/lookups/usage?kind=defect-category
+Authorization: Bearer {{token}}
+
+### 5) إضافة لون (setup.create). بدون code بيتولّد من الاسم الإنجليزي (dark-oak، ثم dark-oak-2). 201 + ETag
+### hex غلط: 400 Lookup.HexInvalid. code مكرر بنفس النوع: 409 Lookup.CodeTaken
+POST {{api}}/lookups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "kind": "door-color", "nameAr": "بلوط داكن", "nameEn": "Dark Oak", "active": true, "order": 7, "hex": "#3b2a1a" }
+
+### إكسسوار: price و accKind (handle, lock, hinges, frame, glass, other) إلزاميين
+POST {{api}}/lookups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "kind": "accessory", "nameAr": "ماسك باب", "nameEn": "Door stopper", "active": true, "order": 6, "price": 2.5, "accKind": "other", "glassOnly": false, "defaultOn": false }
+
+### بند فحص: category لازم يكون كود defect-category موجود، و types أكواد door-type (فاضي = كل الأبواب). غيرهم: 422 Lookup.UnknownReference
+POST {{api}}/lookups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "kind": "check-item", "nameAr": "فحص الحواف", "nameEn": "Edge check", "active": true, "order": 11, "category": "finish", "types": ["PVC"] }
+
+### قطاع (sector): icon حتى 30 حرف، descAr و descEn حتى 300
+POST {{api}}/lookups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "kind": "sector", "nameAr": "المدارس", "nameEn": "Schools", "active": true, "order": 5, "icon": "school", "descAr": "أبواب متينة للمدارس", "descEn": "Durable doors for schools" }
+
+### 6) تعديل (setup.edit، If-Match). kind و code ما بيتغيّروا (وإذا ما بعثت code ما في مشكلة): 422 Lookup.CodeImmutable
+### تعطيل آخر عنصر فعّال من door-type/door-family/door-color: 422 Lookup.LastActive
+PUT {{api}}/lookups/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: "123"
+Content-Type: application/json
+
+{ "kind": "door-color", "code": "dark-oak", "nameAr": "بلوط داكن", "nameEn": "Dark Oak", "active": true, "order": 7, "hex": "#3a2a1a" }
+
+### 7) حذف (setup.delete، If-Match). المستعمل: 409 Lookup.InUse مع usage:[{source, n}] (والبديل التعطيل). غير المستعمل: 204
+DELETE {{api}}/lookups/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: "123"
+
+### 8) إعادة ترتيب نوع (setup.edit، بدون If-Match): الترتيب = ترتيب ids (1، 2، 3...). اللي ما انذكر بيلحق بالآخر. 204
+PUT {{api}}/lookups/reorder
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "kind": "door-color", "ids": ["00000000-0000-0000-0000-000000000000"] }
+
+### ============================ الإعدادات (مستند واحد) ============================
+
+### 9) المقاسات والمقاسات الجاهزة والتواصل وأيام وساعات العمل + version (ETag واحد للمستند كله)
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+@settingsEtag = {{settings.response.headers.ETag}}
+
+### 10) حدود المقاسات والمقاسات الجاهزة (setup.edit، If-Match بنسخة المستند)
+### 400 Settings.SizesInvalid مع failedRules: range (قيمة غير موجبة)، order (الأدنى ≥ الأعلى)، preset (مقاس جاهز برّا الحدود)، count (أكتر من 20)
+PUT {{api}}/settings/sizes
+Authorization: Bearer {{token}}
+If-Match: {{settingsEtag}}
+Content-Type: application/json
+
+{ "sizes": { "minW": 60, "maxW": 120, "minH": 180, "maxH": 260 }, "presets": [ { "w": 80, "h": 200 }, { "w": 90, "h": 210 } ] }
+
+### 11) التواصل: whatsapp أرقام بس (8 إلى 15). 400 Settings.ContactInvalid مع failedRules: phone, whatsapp, email
+PUT {{api}}/settings/contact
+Authorization: Bearer {{token}}
+If-Match: {{settingsEtag}}
+Content-Type: application/json
+
+{ "phone": "+965 2290 0000", "whatsapp": "96522900000", "email": "sales@rawaq-kuwait.example" }
+
+### 12) أيام وساعات العمل: workingDays من 0 (الأحد) إلى 6 (السبت) بدون تكرار ويوم على الأقل، hoursPerDay من 1 إلى 24.
+### 400 Settings.ProductionInvalid مع failedRules: days, hours. نجاحه بيبطّل tag eta (مواعيد التسليم)
+PUT {{api}}/settings/production
+Authorization: Bearer {{token}}
+If-Match: {{settingsEtag}}
+Content-Type: application/json
+
+{ "workingDays": [0, 1, 2, 3, 4], "hoursPerDay": 8 }
+
+### بعد أي تعديل الـ ETag القديم بيصير 412 Concurrency.Stale (حتى لو من صفحة تانية)، وبدون If-Match: 428
+
+### ============================ مشاريع الموقع ============================
+
+### 13) كل المشاريع (أي مستخدم مسجّل)، active اختياري. الحزمة العامة فيها الفعّال بس
+GET {{api}}/site-projects
+Authorization: Bearer {{token}}
+
+### 14) إضافة مشروع (setup.create): sector و family و color أكواد موجودة وفعّالة.
+### غير موجودة: 422 SiteProject.UnknownReference. معطّلة: 422 SiteProject.InactiveReference
+POST {{api}}/site-projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "sector": "villas", "nameAr": "فلل الجهراء", "nameEn": "Jahra Villas", "cityAr": "الجهراء", "cityEn": "Jahra", "doors": 40, "year": 2026, "family": "plain", "color": "white", "active": true, "order": 7 }
+
+### 15) تعديل (If-Match). تعطيل المشروع بيخفيه من الحزمة العامة وبيضل هون
+PUT {{api}}/site-projects/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: "123"
+Content-Type: application/json
+
+{ "sector": "villas", "nameAr": "فلل الجهراء", "nameEn": "Jahra Villas", "cityAr": "الجهراء", "cityEn": "Jahra", "doors": 40, "year": 2026, "family": "plain", "color": "white", "active": false, "order": 7 }
+
+### 16) حذف (setup.delete، If-Match). 204
+DELETE {{api}}/site-projects/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: "123"

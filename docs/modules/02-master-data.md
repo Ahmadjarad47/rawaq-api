@@ -173,3 +173,18 @@ settings: { sizes, presets, contact, production }, projects: [ {id, sector, ar, 
 
 ## 10. خارج النطاق
 ترجمات لغات تالتة، رفع صور للمشاريع (الموقع بيرسم الباب من العائلة واللون)، سجل تاريخ الإعدادات (التدقيق `data` بيكفي)، قوائم إضافية غير التسعة.
+
+**انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07):**
+- **كلاس الإعدادات `AppSettings`** (مش `Settings`) لأن اسم مجلد الـ Application `Settings` بيتعارض مع الكلاس. وهو يرث `AuditableEntity` بمعرّف ثابت `00000000-0000-7000-8000-000000000001` (عمود `id` uuid مع CHECK على القيمة) بدل `smallint id = 1`، حتى يمشي ETag/التدقيق/الـ ChangeMap على نفس الأساس. الـ ChangeMap على النوع `AppSettings` (topic `settings`، tags `master-data` و`eta`).
+- **عقد `IUsageCounter<TTarget>`**: `Source` و`CountAsync(TTarget target, ct)`، والمعطى هو الشي المحذوف نفسه (`LookupRef` للقوائم، الكيان للمنتج وغيره). عدّادات القوائم بتنفّذ `ILookupUsageCounter : IUsageCounter<LookupRef>` (بتزيد `CountByCodeAsync(kind)` استعلام `GROUP BY` واحد لشاشة الاستعمال)، وبتتسجّل بـ `AddLookupUsageCounter<T>()` (بتسجّلها تحت الواجهتين). حذف عنصر = مجموع كل `IUsageCounter<LookupRef>` المسجّلة. المسجّل هون: `CheckItemUsageCounter` (مصدر `check-items`) و`SiteProjectUsageCounter` (مصدر `site-projects`).
+- **`GET /lookups/usage`** بيرجّع كل رموز النوع (القائمة فاضية لغير المستعمل)، مش المستعمل بس.
+- **حقل بند الفحص بالـ API `types`** (مش `doorTypes`)، مثل الواجهة والحزمة العامة؛ العمود `door_types`.
+- **كل التحقق بالدومين** (`Lookup.Validate`، `AppSettings.Failed*Rules`، `SiteProject.Validate`) فالأكواد خاصة (`Lookup.HexInvalid`…) بدل `Validation` العام. أكواد زيادة: `Lookup.KindInvalid`، `Lookup.NameInvalid` (الاسم الإنجليزي > 80)، `Lookup.OrderInvalid`، `Lookup.ReorderInvalid` (400)، `Settings.ContactInvalid` (400، `failedRules`: `phone`/`whatsapp`/`email`)، و`SiteProject.NameRequired`/`CityRequired`/`DoorsInvalid`/`YearInvalid`/`OrderInvalid` (400). قاعدة `failedRules` للمقاسات زادت `count` (أكتر من 20 مقاس جاهز).
+- **R11:** `SiteProject.UnknownReference` (غير موجود) و`SiteProject.InactiveReference` (معطّل) كلاهما 422. عند التعديل بس القيمة **المتغيّرة** لازم تكون فعّالة (مشروع قائم بيحتفظ بلون انعطّل بعدين).
+- **`PUT /lookups/reorder`:** المعرّفات المذكورة بتاخد 1..n بترتيبها، واللي ما انذكر بيلحق بعدها بترتيبه الحالي؛ معرّف مجهول أو من نوع تاني ← 400 `Lookup.ReorderInvalid`. الأحداث: حدث `updated` لكل عنصر تغيّر ترتيبه.
+- **R7 (آخر عنصر فعّال)** بقفل استشاري لكل نوع (`lookups:last-active:{kind}`) والعدّ بعد القفل، فطلبين متوازيين يعطّلوا لونين مختلفين ما بينجحوا الاتنين. بينطبق على التعطيل بالتعديل وعلى الحذف.
+- **الحزمة العامة:** تُخزَّن كـ DTO (مفتاح `rawaq:v1:masterdata:bundle`، ساعة، tag `master-data`) والـ ETag بيتحسب من محتواها بـ`ToPublicCachedResult` (تسلسل وهاش صغير بالذاكرة)؛ الـ 304 ما بيلمس Postgres (مختبر بعدّاد SQL). `hex` بيتخزّن كما انبعت (بدون تحويل أحرف). مفاتيح الأنواع بترتيب `LookupKinds.All` حتى لو النوع فاضي.
+- **`IMasterDataReader`** (`GetBundleAsync`، `GetSettingsAsync`، `GetLookupsAsync(kind)`) فوق نفس الاستعلام المكاش (نفس الـ entry ونفس الـ tag).
+- **الـ seed:** بيحفظ الـ lookups على مرحلتين (الباقي ثم بنود الفحص) لأن FK بند الفحص → فئة العيب على نفس الجدول؛ يشتغل مع `Database:MigrateOnStartup` بعد seed الهوية، وبقفل استشاري `masterdata:seed`.
+- **أعمدة `*_kind` المثبّتة** shadow properties بـ `HasPinnedLookup` (`Persistence/Configurations/PinnedLookupExtensions.cs`) وCHECK لكل واحد؛ الجداول اللاحقة تستعملها (03 للمنتجات). لعمود `category_kind` بجدول lookups نفس النمط (FK ذاتي جزئي: بيتخطّى لما `category` NULL).
+- **الاختبارات:** `ApiFactory.ResetMasterDataAsync()` (يفرّغ `masterdata.*` بـ CASCADE ويعيد البذر)، و`SqlCounter` (يعدّ أوامر SQL).

@@ -68,6 +68,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 
     // Roles, the first owner (Seed:Owner) and, in development, the demo users (Seed:Demo). Idempotent.
     await app.Services.SeedIdentityAsync();
+    await app.Services.SeedMasterDataAsync();
 }
 
 if (behindProxy)

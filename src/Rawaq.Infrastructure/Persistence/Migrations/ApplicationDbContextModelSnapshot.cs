@@ -553,6 +553,416 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.MasterData.AppSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("contact_email");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("contact_phone");
+
+                    b.Property<string>("ContactWhatsapp")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("contact_whatsapp");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("HoursPerDay")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("hours_per_day");
+
+                    b.Property<int>("MaxH")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_h");
+
+                    b.Property<int>("MaxW")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_w");
+
+                    b.Property<int>("MinH")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_h");
+
+                    b.Property<int>("MinW")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_w");
+
+                    b.Property<string>("Presets")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("presets");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.PrimitiveCollection<short[]>("WorkingDays")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("working_days");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settings");
+
+                    b.ToTable("settings", "masterdata", t =>
+                        {
+                            t.HasCheckConstraint("ck_settings_contact_phone", "char_length(contact_phone) BETWEEN 5 AND 30");
+
+                            t.HasCheckConstraint("ck_settings_contact_whatsapp", "contact_whatsapp ~ '^[0-9]{8,15}$'");
+
+                            t.HasCheckConstraint("ck_settings_hours_per_day", "hours_per_day BETWEEN 1 AND 24");
+
+                            t.HasCheckConstraint("ck_settings_presets", "jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= 20");
+
+                            t.HasCheckConstraint("ck_settings_singleton", "id = '00000000-0000-7000-8000-000000000001'");
+
+                            t.HasCheckConstraint("ck_settings_sizes", "min_w > 0 AND min_h > 0 AND min_w < max_w AND min_h < max_h");
+
+                            t.HasCheckConstraint("ck_settings_working_days", "cardinality(working_days) BETWEEN 1 AND 7 AND working_days <@ ARRAY[0,1,2,3,4,5,6]::smallint[]");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.MasterData.Lookup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("acc_kind");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("CategoryKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("defect-category")
+                        .HasColumnName("category_kind");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool?>("DefaultOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("default_on");
+
+                    b.Property<string>("DescAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("desc_ar");
+
+                    b.Property<string>("DescEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("desc_en");
+
+                    b.PrimitiveCollection<string[]>("DoorTypes")
+                        .HasColumnType("text[]")
+                        .HasColumnName("door_types");
+
+                    b.Property<bool?>("GlassOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("glass_only");
+
+                    b.Property<string>("Hex")
+                        .HasColumnType("character(7)")
+                        .HasColumnName("hex");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("icon");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Material")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("material");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_en");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("price");
+
+                    b.Property<string>("Shape")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("shape");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lookups");
+
+                    b.HasAlternateKey("Kind", "Code")
+                        .HasName("ak_lookups_kind_code");
+
+                    b.HasIndex("CategoryKind", "Category")
+                        .HasDatabaseName("ix_lookups_category_kind_category")
+                        .HasFilter("kind = 'check-item'");
+
+                    b.ToTable("lookups", "masterdata", t =>
+                        {
+                            t.HasCheckConstraint("ck_lookups_acc_kind", "acc_kind IS NULL OR acc_kind IN ('handle','lock','hinges','frame','glass','other')");
+
+                            t.HasCheckConstraint("ck_lookups_accessory_fields", "kind <> 'accessory' OR (price IS NOT NULL AND acc_kind IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_lookups_category_kind", "category_kind = 'defect-category'");
+
+                            t.HasCheckConstraint("ck_lookups_check_item_category", "kind <> 'check-item' OR category IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_lookups_code", "code ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$' AND char_length(code) <= 40");
+
+                            t.HasCheckConstraint("ck_lookups_door_color_hex", "kind <> 'door-color' OR hex IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_lookups_door_family_shape", "kind <> 'door-family' OR shape IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_lookups_door_type_material", "kind <> 'door-type' OR material IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_lookups_hex", "hex IS NULL OR hex ~ '^#[0-9A-Fa-f]{6}$'");
+
+                            t.HasCheckConstraint("ck_lookups_kind", "kind IN ('door-type','door-family','door-color','accessory','customer-type','stock-category','defect-category','check-item','sector')");
+
+                            t.HasCheckConstraint("ck_lookups_material", "material IS NULL OR material IN ('PVC','WPVC')");
+
+                            t.HasCheckConstraint("ck_lookups_name_ar", "char_length(name_ar) BETWEEN 1 AND 80");
+
+                            t.HasCheckConstraint("ck_lookups_name_en", "char_length(name_en) <= 80");
+
+                            t.HasCheckConstraint("ck_lookups_price", "price IS NULL OR price >= 0");
+
+                            t.HasCheckConstraint("ck_lookups_shape", "shape IS NULL OR shape IN ('plain','engraved','modern','decorative','concealed','sliding','luxury','glass')");
+
+                            t.HasCheckConstraint("ck_lookups_sort_order", "sort_order >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.MasterData.SiteProject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("CityAr")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("city_ar");
+
+                    b.Property<string>("CityEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("city_en");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("color");
+
+                    b.Property<string>("ColorKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("door-color")
+                        .HasColumnName("color_kind");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Doors")
+                        .HasColumnType("integer")
+                        .HasColumnName("doors");
+
+                    b.Property<string>("Family")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("family");
+
+                    b.Property<string>("FamilyKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("door-family")
+                        .HasColumnName("family_kind");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("Sector")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("sector");
+
+                    b.Property<string>("SectorKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("sector")
+                        .HasColumnName("sector_kind");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<short>("Year")
+                        .HasColumnType("smallint")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_site_projects");
+
+                    b.HasIndex("ColorKind", "Color")
+                        .HasDatabaseName("ix_site_projects_color_kind_color");
+
+                    b.HasIndex("FamilyKind", "Family")
+                        .HasDatabaseName("ix_site_projects_family_kind_family");
+
+                    b.HasIndex("SectorKind", "Sector")
+                        .HasDatabaseName("ix_site_projects_sector_kind_sector");
+
+                    b.ToTable("site_projects", "masterdata", t =>
+                        {
+                            t.HasCheckConstraint("ck_site_projects_cities", "char_length(city_ar) BETWEEN 1 AND 120 AND char_length(city_en) BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("ck_site_projects_color_kind", "color_kind = 'door-color'");
+
+                            t.HasCheckConstraint("ck_site_projects_doors", "doors > 0");
+
+                            t.HasCheckConstraint("ck_site_projects_family_kind", "family_kind = 'door-family'");
+
+                            t.HasCheckConstraint("ck_site_projects_names", "char_length(name_ar) BETWEEN 1 AND 120 AND char_length(name_en) BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("ck_site_projects_sector_kind", "sector_kind = 'sector'");
+
+                            t.HasCheckConstraint("ck_site_projects_sort_order", "sort_order >= 0");
+
+                            t.HasCheckConstraint("ck_site_projects_year", "year BETWEEN 2000 AND 2100");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Infrastructure.Persistence.Numbering.NumberCounter", b =>
                 {
                     b.Property<string>("Scope")
@@ -680,6 +1090,43 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_permission_overrides_users_user_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.MasterData.Lookup", b =>
+                {
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryKind", "Category")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lookups_lookups_category_kind_category");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.MasterData.SiteProject", b =>
+                {
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("ColorKind", "Color")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_site_projects_lookups_color_kind_color");
+
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("FamilyKind", "Family")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_site_projects_lookups_family_kind_family");
+
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("SectorKind", "Sector")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_site_projects_lookups_sector_kind_sector");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Identity.Role", b =>

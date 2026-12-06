@@ -1,0 +1,11 @@
+using Rawaq.Domain.MasterData;
+
+namespace Rawaq.Application.Features.MasterData.Settings.Common;
+
+/// <summary>The settings document as the admin reads it. One <c>version</c> for the whole document (all three pages).</summary>
+public sealed record SettingsResponse(
+    SizeLimits Sizes,
+    IReadOnlyList<SizePreset> Presets,
+    ContactInfo Contact,
+    ProductionSettings Production,
+    uint Version);

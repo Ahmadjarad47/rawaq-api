@@ -13,6 +13,7 @@ using Rawaq.Infrastructure.Caching;
 using Rawaq.Infrastructure.Events;
 using Rawaq.Infrastructure.Health;
 using Rawaq.Infrastructure.Identity;
+using Rawaq.Infrastructure.MasterData;
 using Rawaq.Infrastructure.Seeding;
 using Rawaq.Infrastructure.Outbox;
 using Rawaq.Infrastructure.Persistence;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddRedisAndCaching(cache);
         AddEvents(services, configuration);
         AddIdentity(services);
+        AddMasterData(services);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -103,6 +105,13 @@ public static class DependencyInjection
         services.AddSingleton<SessionCleanupService>();
         services.AddHostedService(sp => sp.GetRequiredService<SessionCleanupService>());
         services.AddScoped<IdentitySeeder>();
+    }
+
+    /// <summary>Part 02: the ChangeMap (topics lookups, settings, site-projects) and the idempotent seeder.</summary>
+    private static void AddMasterData(IServiceCollection services)
+    {
+        services.AddSingleton<IChangeMap, MasterDataChangeMap>();
+        services.AddScoped<MasterDataSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

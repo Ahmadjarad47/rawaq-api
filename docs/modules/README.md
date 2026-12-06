@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | 00 | الأساس | [00-foundation.md](00-foundation.md) | `public` (audit)، `outbox`، `numbering` | مُسلَّم |
 | 01 | الهوية والدخول والصلاحيات | [01-identity.md](01-identity.md) | `identity` | مُسلَّم |
-| 02 | البيانات الأساسية | [02-master-data.md](02-master-data.md) | `masterdata` | مُخطط |
+| 02 | البيانات الأساسية | [02-master-data.md](02-master-data.md) | `masterdata` | مُسلَّم |
 | 03 | الكتالوج (منتجات، تكاليف، BOM) | [03-catalog.md](03-catalog.md) | `catalog` | مُخطط |
 | 04 | العملاء وجهات الاتصال والنشاط | [04-crm.md](04-crm.md) | `crm` | مُخطط |
 | 05 | عروض الأسعار | [05-quotes.md](05-quotes.md) | `sales` | مُخطط |

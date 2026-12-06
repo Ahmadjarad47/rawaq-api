@@ -15,6 +15,24 @@ public static class Permissions
     public const string UsersApprove = "users.approve";
     public const string UsersExport = "users.export";
 
+    public const string SetupView = "setup.view";
+    public const string SetupCreate = "setup.create";
+    public const string SetupEdit = "setup.edit";
+    public const string SetupDelete = "setup.delete";
+
+    public const string CatalogCreate = "catalog.create";
+    public const string CatalogEdit = "catalog.edit";
+    public const string CatalogDelete = "catalog.delete";
+
+    public const string AccountingView = "accounting.view";
+    public const string AccountingEdit = "accounting.edit";
+    public const string AccountingDelete = "accounting.delete";
+
+    public const string BomView = "bom.view";
+    public const string BomCreate = "bom.create";
+    public const string BomEdit = "bom.edit";
+    public const string BomDelete = "bom.delete";
+
     public static readonly IReadOnlyList<string> Modules =
     [
         "dashboard", "quotes", "orders", "customers", "catalog", "contacts", "stock", "bom",

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Identity;
+using Rawaq.Domain.MasterData;
 
 namespace Rawaq.Application.Abstractions.Data;
 
@@ -14,6 +15,12 @@ public interface IApplicationDbContext
     DbSet<Session> Sessions { get; }
 
     DbSet<RefreshToken> RefreshTokens { get; }
+
+    DbSet<Lookup> Lookups { get; }
+
+    DbSet<AppSettings> AppSettings { get; }
+
+    DbSet<SiteProject> SiteProjects { get; }
 
     /// <summary>Read only: the audit log is written by the server (interceptor and <c>IAuditTrail</c>), never by handlers.</summary>
     DbSet<AuditLogEntry> AuditLog { get; }

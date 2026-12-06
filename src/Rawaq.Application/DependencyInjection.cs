@@ -1,7 +1,11 @@
 using System.Globalization;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Rawaq.Application.Abstractions.MasterData;
 using Rawaq.Application.Behaviors;
+using Rawaq.Application.Common.Usage;
+using Rawaq.Application.Features.MasterData.Lookups.Common;
+using Rawaq.Application.Features.MasterData.Public.Common;
 using Rawaq.Application.Features.Identity.Sessions.Common;
 using Rawaq.Application.Features.Identity.Users.Common;
 
@@ -34,6 +38,11 @@ public static class DependencyInjection
         // Identity (part 01): shared guards and the session revoker used by several commands.
         services.AddScoped<UserGuards>();
         services.AddScoped<SessionRevoker>();
+
+        // Master data (part 02): the cached reader and the usage counters that guard lookup deletes. Later parts add their own counters.
+        services.AddScoped<IMasterDataReader, MasterDataReader>();
+        services.AddLookupUsageCounter<CheckItemUsageCounter>();
+        services.AddLookupUsageCounter<SiteProjectUsageCounter>();
 
         return services;
     }

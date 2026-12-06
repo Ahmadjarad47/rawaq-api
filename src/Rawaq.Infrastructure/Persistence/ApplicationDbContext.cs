@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Identity;
+using Rawaq.Domain.MasterData;
 using Rawaq.Infrastructure.Persistence.Auditing;
 using Rawaq.Infrastructure.Persistence.Interceptors;
 using Rawaq.Infrastructure.Persistence.Numbering;
@@ -32,6 +33,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Session> Sessions => Set<Session>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Lookup> Lookups => Set<Lookup>();
+
+    public DbSet<AppSettings> AppSettings => Set<AppSettings>();
+
+    public DbSet<SiteProject> SiteProjects => Set<SiteProject>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
