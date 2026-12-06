@@ -26,6 +26,18 @@ public static class ProblemDetailsSetup
         [StatusCodes.Status503ServiceUnavailable] = "الخدمة غير متاحة حالياً",
     };
 
+    private static readonly Dictionary<int, string> DefaultCodes = new()
+    {
+        [StatusCodes.Status400BadRequest] = "Request.Malformed",
+        [StatusCodes.Status401Unauthorized] = "Auth.Unauthorized",
+        [StatusCodes.Status403Forbidden] = "Auth.Forbidden",
+        [StatusCodes.Status404NotFound] = "General.NotFound",
+        [StatusCodes.Status405MethodNotAllowed] = "General.MethodNotAllowed",
+        [StatusCodes.Status429TooManyRequests] = "RateLimit.Exceeded",
+        [StatusCodes.Status500InternalServerError] = "General.Unexpected",
+        [StatusCodes.Status503ServiceUnavailable] = "General.Unavailable",
+    };
+
     public static IServiceCollection AddArabicProblemDetails(this IServiceCollection services) =>
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {
@@ -33,6 +45,11 @@ public static class ProblemDetailsSetup
             if (problem.Status is { } status && Titles.TryGetValue(status, out var title))
             {
                 problem.Title = title;
+            }
+
+            if (!problem.Extensions.ContainsKey("code") && problem.Status is { } code && DefaultCodes.TryGetValue(code, out var defaultCode))
+            {
+                problem.Extensions["code"] = defaultCode;
             }
 
             problem.Type = null;

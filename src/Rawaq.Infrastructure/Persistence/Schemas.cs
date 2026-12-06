@@ -1,16 +1,17 @@
 namespace Rawaq.Infrastructure.Persistence;
 
-/// <summary>
-/// PostgreSQL schema per business module (see docs/architecture/SYSTEM-DESIGN.md §4.1).
-/// Used as <c>builder.ToTable("projects", Schemas.Organization)</c> in entity configurations.
-/// </summary>
+/// <summary>PostgreSQL schema per module (spec 00 section 2). Use as <c>ToTable("x", Schemas.Crm)</c>.</summary>
 public static class Schemas
 {
-    public const string Organization = "org";
-    public const string Bom = "bom";
-    public const string Production = "production";
-    public const string Procurement = "procurement";
+    public const string Public = "public";
+    public const string Identity = "identity";
+    public const string Outbox = "outbox";
+    public const string Numbering = "numbering";
+    public const string MasterData = "masterdata";
+    public const string Catalog = "catalog";
+    public const string Crm = "crm";
+    public const string Sales = "sales";
     public const string Inventory = "inventory";
-    public const string People = "people";
-    public const string CustomFields = "custom";
+    public const string Operations = "operations";
+    public const string Analytics = "analytics";
 }

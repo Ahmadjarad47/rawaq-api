@@ -1,16 +1,25 @@
-using Rawaq.Application.Abstractions.Authentication;
-using Rawaq.Application.Abstractions.Caching;
-using Rawaq.Application.Abstractions.Data;
-using Rawaq.Infrastructure.Authentication;
-using Rawaq.Infrastructure.Caching;
-using Rawaq.Infrastructure.Events;
-using Rawaq.Infrastructure.Persistence;
-using Rawaq.Infrastructure.Persistence.Auditing;
-using Rawaq.Infrastructure.Persistence.Interceptors;
-using Rawaq.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Rawaq.Application.Abstractions.Auditing;
+using Rawaq.Application.Abstractions.Authentication;
+using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Events;
+using Rawaq.Application.Abstractions.Time;
+using Rawaq.Infrastructure.Authentication;
+using Rawaq.Infrastructure.Caching;
+using Rawaq.Infrastructure.Events;
+using Rawaq.Infrastructure.Health;
+using Rawaq.Infrastructure.Outbox;
+using Rawaq.Infrastructure.Persistence;
+using Rawaq.Infrastructure.Persistence.Auditing;
+using Rawaq.Infrastructure.Persistence.Interceptors;
+using Rawaq.Infrastructure.Persistence.Locking;
+using Rawaq.Infrastructure.Persistence.Numbering;
+using Rawaq.Infrastructure.Time;
+using Rawaq.Infrastructure.Persistence.Outbox;
 
 namespace Rawaq.Infrastructure;
 
@@ -24,62 +33,73 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'Cache' is not configured.");
 
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IClock, SystemClock>();
         services.AddHttpContextAccessor();
         services.AddScoped<IUserContext, UserContext>();
+        services.TryAddSingleton<IPermissionResolver, DenyAllPermissionResolver>();
+        services.AddJwtAuthentication(configuration);
 
         AddPersistence(services, database);
-        services.AddEmployeeAuthentication(configuration);
-
-        services.AddStackExchangeRedisCache(options =>
-        {
-            options.Configuration = cache;
-            options.InstanceName = "rawaq:";
-        });
-        services.AddSingleton<ICacheService, RedisCacheService>();
+        services.AddRedisAndCaching(cache);
+        AddEvents(services, configuration);
 
         services.AddHealthChecks()
-            .AddNpgSql(database, name: "postgresql")
-            .AddRedis(cache, name: "redis");
+            .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
+            .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
+            .AddCheck<OutboxLagHealthCheck>("outbox", tags: ["ready"]);
 
         return services;
     }
 
     private static void AddPersistence(IServiceCollection services, string connectionString)
     {
-        services.AddScoped<DomainEventsDispatcher>();
+        // One data source (connection pool, max 100) shared by EF, the outbox processor and the health checks.
+        services.AddSingleton(_ => new NpgsqlDataSourceBuilder(connectionString)
+        {
+            ConnectionStringBuilder = { MaxPoolSize = 100 },
+        }.Build());
+
+        // Interceptors keep per-save state, so they are scoped (one per DbContext): the context is scoped, not pooled.
+        services.AddSingleton<ChangeMapRegistry>();
+        services.AddHostedService<ChangeMapValidator>();
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<AuditLogInterceptor>();
-        services.AddScoped<DomainEventsInterceptor>();
+        services.AddScoped<OutboxInterceptor>();
+        services.AddScoped<CacheInvalidationInterceptor>();
 
-        // Interceptor order matters: stamp created/updated first, then audit (so "after" includes the stamps).
+        // Order matters: stamp created/updated, audit (so "after" has the stamps), write the outbox, then queue cache invalidation.
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
-            .UseNpgsql(connectionString, npgsql =>
+            .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), npgsql =>
             {
-                npgsql.MigrationsHistoryTable("__ef_migrations_history", "public");
+                npgsql.MigrationsHistoryTable("__ef_migrations_history", Schemas.Public);
                 npgsql.EnableRetryOnFailure(maxRetryCount: 3);
             })
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
                 sp.GetRequiredService<AuditableEntityInterceptor>(),
                 sp.GetRequiredService<AuditLogInterceptor>(),
-                sp.GetRequiredService<DomainEventsInterceptor>()));
+                sp.GetRequiredService<OutboxInterceptor>(),
+                sp.GetRequiredService<CacheInvalidationInterceptor>()));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IDbLocks, DbLocks>();
+        services.AddScoped<INumberAllocator, NumberAllocator>();
+        services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddScoped<IEventPublisher, EventPublisher>();
     }
 
-    /// <summary>
-    /// What every installation needs (built-in roles, the administrator, the company) and, with <c>Seed:Demo</c>,
-    /// demo data. One seeder per part, in dependency order.
-    /// </summary>
-    public static async Task SeedDatabaseAsync(this IServiceProvider services, IConfiguration configuration)
+    private static void AddEvents(IServiceCollection services, IConfiguration configuration)
     {
-        await PeopleSeeder.SeedAsync(services, configuration);
-        await OrganizationSeeder.SeedAsync(services, configuration);
-        await BomSeeder.SeedAsync(services, configuration);
-        await ProductionSeeder.SeedAsync(services, configuration);
-        await InventorySeeder.SeedAsync(services, configuration);
-        await LinksSeeder.SeedAsync(services, configuration);
+        services.Configure<EventsOptions>(configuration.GetSection(EventsOptions.Section));
+        services.AddSingleton<IEventTicketService, RedisTicketService>();
+        services.TryAddSingleton<IStreamPublisher, RedisStreamPublisher>();
+        services.AddSingleton<OutboxBatchProcessor>();
+        services.AddHostedService<OutboxProcessor>();
+        services.AddSingleton<OutboxCleanupService>();
+        services.AddHostedService(sp => sp.GetRequiredService<OutboxCleanupService>());
+        services.AddSingleton<EventStreamBroker>();
+        services.AddHostedService(sp => sp.GetRequiredService<EventStreamBroker>());
     }
 
     /// <summary>Applies pending EF Core migrations. Used at startup in development and docker-compose.</summary>

@@ -28,18 +28,18 @@ public static class ETags
 
         if (string.IsNullOrWhiteSpace(header))
         {
-            problem = Problem(StatusCodes.Status428PreconditionRequired, "Concurrency.IfMatchRequired",
+            problem = Problem(StatusCodes.Status428PreconditionRequired, "Concurrency.PreconditionRequired",
                 "أرسل رقم نسخة السجل في الترويسة If-Match (قيمة ETag التي وصلتك عند قراءة السجل).");
             return null;
         }
 
-        if (EntityTagHeaderValue.TryParse(header, out var tag) && !tag.IsWeak
+        if (EntityTagHeaderValue.TryParse(header, out var tag)
             && uint.TryParse(tag.Tag.AsSpan().Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out var version))
         {
             return version;
         }
 
-        problem = Problem(StatusCodes.Status400BadRequest, "Concurrency.IfMatchInvalid",
+        problem = Problem(StatusCodes.Status400BadRequest, "Concurrency.InvalidIfMatch",
             "قيمة If-Match غير صالحة. استخدم قيمة ETag كما وصلتك.");
         return null;
     }

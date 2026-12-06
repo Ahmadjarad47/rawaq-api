@@ -1,0 +1,77 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Rawaq.Application.Abstractions.Caching;
+using Rawaq.Infrastructure.Persistence.Interceptors;
+using StackExchange.Redis;
+using ZiggyCreatures.Caching.Fusion;
+using ZiggyCreatures.Caching.Fusion.Backplane.StackExchangeRedis;
+using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
+
+namespace Rawaq.Infrastructure.Caching;
+
+/// <summary>Redis connections and FusionCache: memory (L1) + Redis (L2) + Redis backplane, with the spec 00 section 4.2 defaults.</summary>
+public static class CachingSetup
+{
+    public const string KeyPrefix = "rawaq:v1:";
+
+    public static IServiceCollection AddRedisAndCaching(this IServiceCollection services, string redisConnection)
+    {
+        // A general connection for commands (tickets, XADD, health) and a second one that only the event broker uses
+        // for the blocking XREAD: StackExchange.Redis cannot block on a shared connection.
+        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 5000)));
+        services.AddSingleton(_ => new EventStreamConnection(ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 10_000))));
+
+        // L2 and the backplane each keep their own connection (pub/sub does not share well with a busy command connection).
+        var cacheOptions = RedisOptions(redisConnection, asyncTimeoutMs: 5000);
+        services.AddStackExchangeRedisCache(options => options.ConfigurationOptions = cacheOptions);
+
+        services.AddFusionCache()
+            .WithOptions(options =>
+            {
+                options.CacheKeyPrefix = KeyPrefix;
+                options.BackplaneChannelPrefix = "rawaq";
+                options.DefaultEntryOptions = DefaultEntryOptions();
+                options.SerializationConfigIssuesLogLevel = Microsoft.Extensions.Logging.LogLevel.None;
+            })
+            .WithSerializer(new FusionCacheSystemTextJsonSerializer())
+            .WithRegisteredDistributedCache()
+            .WithStackExchangeRedisBackplane(options => options.ConfigurationOptions = cacheOptions);
+
+        services.AddSingleton<ICacheService, FusionCacheService>();
+        services.AddScoped<IAfterCommit, AfterCommit>();
+        return services;
+    }
+
+    public static FusionCacheEntryOptions DefaultEntryOptions() => new()
+    {
+        Duration = TimeSpan.FromMinutes(5),
+
+        // L1 is only a short-lived copy; the backplane evicts it at once on a write, this bounds a missed message.
+        MemoryCacheDuration = TimeSpan.FromSeconds(30),
+
+        IsFailSafeEnabled = true,
+        FailSafeMaxDuration = TimeSpan.FromHours(2),
+        FailSafeThrottleDuration = TimeSpan.FromSeconds(30),
+
+        FactorySoftTimeout = TimeSpan.FromMilliseconds(150),
+        FactoryHardTimeout = TimeSpan.FromSeconds(3),
+
+        EagerRefreshThreshold = 0.8f,
+        JitterMaxDuration = TimeSpan.FromSeconds(3),
+
+        DistributedCacheSoftTimeout = TimeSpan.FromMilliseconds(50),
+        DistributedCacheHardTimeout = TimeSpan.FromMilliseconds(500),
+        AllowBackgroundDistributedCacheOperations = true,
+        AllowBackgroundBackplaneOperations = true,
+    };
+
+    public static ConfigurationOptions RedisOptions(string connection, int asyncTimeoutMs)
+    {
+        var options = ConfigurationOptions.Parse(connection);
+        options.AbortOnConnectFail = false;
+        options.AsyncTimeout = asyncTimeoutMs;
+        options.ConnectTimeout = 3000;
+        options.ClientName = "rawaq-api";
+        return options;
+    }
+}

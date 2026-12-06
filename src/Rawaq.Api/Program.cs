@@ -1,13 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.OpenApi;
 using Rawaq.Api.Endpoints;
-using Rawaq.Api.Endpoints.People.Auth.Common;
 using Rawaq.Api.Infrastructure;
 using Rawaq.Application;
 using Rawaq.Infrastructure;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -25,11 +23,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddArabicProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddRawaqCompression();
+builder.Services.AddRawaqRateLimiting(builder.Configuration);
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
 {
     document.Info.Title = "RAWAQ API";
-    document.Info.Description = "روابط نظام RAWAQ. كل جزء من النظام مجموعة مستقلة. "
-        + "كل الروابط تحتاج Authorization: Bearer <accessToken> من POST /api/v1/auth/login. "
+    document.Info.Description = "روابط نظام رواق. كل جزء من النظام مجموعة مستقلة. "
+        + "كل الروابط تحتاج Authorization: Bearer <accessToken> إلا العامة منها. "
         + "قراءة سجل واحد ترجع ETag، والتعديل والحذف يطلبان If-Match بنفس القيمة.";
 
     document.Components ??= new OpenApiComponents();
@@ -45,9 +45,8 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
 }));
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
-// Behind a reverse proxy (Caddy in docker-compose.prod.yml) the client IP and scheme come from X-Forwarded-*.
-// The proxy's address inside the Docker network is not fixed, so known proxies are cleared; this is safe only
-// because the API port is not published and every request reaches it through the proxy.
+// Behind a reverse proxy (the compose network) the client IP and scheme come from X-Forwarded-*. The proxy address inside the
+// Docker network is not fixed, so known proxies are cleared; this is safe only when the API port is reachable through the proxy alone.
 var behindProxy = builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled");
 if (behindProxy)
 {
@@ -60,29 +59,11 @@ if (behindProxy)
     });
 }
 
-// Spec 01 §5: brute-force protection on sign-in and refresh, per client IP.
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(SessionCookie.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPerMinute", 10),
-            Window = TimeSpan.FromMinutes(1),
-        }));
-});
-
 var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await app.Services.ApplyMigrationsAsync();
-}
-
-if (app.Configuration.GetValue<bool>("Seed:OnStartup"))
-{
-    await app.Services.SeedDatabaseAsync(app.Configuration);
 }
 
 if (behindProxy)
@@ -93,21 +74,22 @@ if (behindProxy)
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
+app.UseRawaqCompression();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
 if (app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
     app.MapScalarApiReference("/docs", options => options
         .WithTitle("RAWAQ API")
-        .AddPreferredSecuritySchemes("Bearer"));
+        .AddPreferredSecuritySchemes("Bearer")).AllowAnonymous();
 }
 
-app.MapHealthChecks("/health");
+app.MapRawaqHealth();
 
-// Everything under /api/v1 needs a signed-in employee unless an endpoint says AllowAnonymous.
+// Everything under /api/v1 needs a signed-in user unless an endpoint says AllowAnonymous.
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 app.MapEndpoints(api);
 

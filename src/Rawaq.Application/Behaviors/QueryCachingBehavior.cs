@@ -1,15 +1,14 @@
 using System.Reflection;
+using Mediator;
 using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Domain.Common;
-using Mediator;
 
 namespace Rawaq.Application.Behaviors;
 
 /// <summary>
-/// Serves <see cref="ICachedQuery"/> results from Redis, and stores successful results on a miss.
-/// Only the value of a successful <c>Result&lt;T&gt;</c> is cached; failures are never cached.
-/// Invalidation happens in domain event handlers.
+/// Serves <see cref="ICachedQuery"/> results from the two-level cache (single flight per key) and stores successful results
+/// with the query's tags. A failed result is returned to the caller but never stored. Invalidation is by tag after a commit.
 /// </summary>
 public sealed class QueryCachingBehavior<TMessage, TResponse>(ICacheService cache)
     : IPipelineBehavior<TMessage, TResponse>
@@ -23,7 +22,16 @@ public sealed class QueryCachingBehavior<TMessage, TResponse>(ICacheService cach
 
     private static readonly MethodInfo SuccessFactory = typeof(Result)
         .GetMethods(BindingFlags.Public | BindingFlags.Static)
-        .Single(m => m.Name == nameof(Result.Success) && m.IsGenericMethodDefinition)
+        .Single(m => m.Name == nameof(Result.Success) && m.IsGenericMethodDefinition && m.GetParameters().Length == 1)
+        .MakeGenericMethod(ValueType);
+
+    private static readonly MethodInfo FailureFactory = typeof(Result)
+        .GetMethods(BindingFlags.Public | BindingFlags.Static)
+        .Single(m => m.Name == nameof(Result.Failure) && m.IsGenericMethodDefinition)
+        .MakeGenericMethod(ValueType);
+
+    private static readonly MethodInfo GetOrSet = typeof(QueryCachingBehavior<TMessage, TResponse>)
+        .GetMethod(nameof(GetOrSetAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
         .MakeGenericMethod(ValueType);
 
     public async ValueTask<TResponse> Handle(
@@ -31,18 +39,30 @@ public sealed class QueryCachingBehavior<TMessage, TResponse>(ICacheService cach
         MessageHandlerDelegate<TMessage, TResponse> next,
         CancellationToken cancellationToken)
     {
-        var cached = await cache.GetAsync(message.CacheKey, ValueType, cancellationToken);
-        if (cached is not null)
-        {
-            return (TResponse)SuccessFactory.Invoke(null, [cached])!;
-        }
+        var task = (Task<TResponse>)GetOrSet.Invoke(this, [message, next, cancellationToken])!;
+        return await task;
+    }
 
-        var response = await next(message, cancellationToken);
-        if (response.IsSuccess)
-        {
-            await cache.SetAsync(message.CacheKey, ValueProperty.GetValue(response)!, ValueType, message.Expiration, cancellationToken);
-        }
+    private async Task<TResponse> GetOrSetAsync<TValue>(
+        TMessage message,
+        MessageHandlerDelegate<TMessage, TResponse> next,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await cache.GetOrSetConditionalAsync<QueryOutcome<TValue>>(
+            message.CacheKey,
+            async token =>
+            {
+                var response = await next(message, token);
+                return response.IsSuccess
+                    ? new CacheResult<QueryOutcome<TValue>>(new QueryOutcome<TValue>((TValue)ValueProperty.GetValue(response)!, null))
+                    : new CacheResult<QueryOutcome<TValue>>(new QueryOutcome<TValue>(default, response.Error), Store: false);
+            },
+            message.Tags,
+            message.Duration,
+            cancellationToken);
 
-        return response;
+        return outcome.Error is { } error
+            ? (TResponse)FailureFactory.Invoke(null, [error])!
+            : (TResponse)SuccessFactory.Invoke(null, [outcome.Value])!;
     }
 }

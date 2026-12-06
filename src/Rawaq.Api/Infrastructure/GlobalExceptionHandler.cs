@@ -26,7 +26,7 @@ public sealed partial class GlobalExceptionHandler(
             {
                 Status = StatusCodes.Status400BadRequest,
                 Detail = "بعض الحقول غير صحيحة.",
-                Extensions = { ["code"] = "Validation.Failed" },
+                Extensions = { ["code"] = "Validation" },
             },
 
             // Someone saved the same row between this request's read and its write (xmin changed).
@@ -45,6 +45,14 @@ public sealed partial class GlobalExceptionHandler(
                 Extensions = { ["code"] = "Conflict.Duplicate" },
             },
 
+            // A parent was deleted (or a child added) between the handler's check and the write: the foreign key refused it.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Detail = "السجل مرتبط بسجلات أخرى أو يشير إلى سجل لم يعد موجوداً. حدّث البيانات وأعد المحاولة.",
+                Extensions = { ["code"] = "Conflict.Reference" },
+            },
+
             BadHttpRequestException bad => new ProblemDetails
             {
                 Status = bad.StatusCode,
@@ -56,7 +64,7 @@ public sealed partial class GlobalExceptionHandler(
             {
                 Status = StatusCodes.Status500InternalServerError,
                 Detail = "حدث خطأ غير متوقع. حاول مرة أخرى.",
-                Extensions = { ["code"] = "Server.Unexpected" },
+                Extensions = { ["code"] = "General.Unexpected" },
             },
         };
 

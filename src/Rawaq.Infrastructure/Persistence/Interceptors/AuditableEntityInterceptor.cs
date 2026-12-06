@@ -1,12 +1,13 @@
-using Rawaq.Application.Abstractions.Authentication;
-using Rawaq.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Rawaq.Application.Abstractions.Authentication;
+using Rawaq.Application.Abstractions.Time;
+using Rawaq.Domain.Common;
 
 namespace Rawaq.Infrastructure.Persistence.Interceptors;
 
 /// <summary>Stamps created/updated time and user on every <see cref="IAuditable"/> entity before saving.</summary>
-public sealed class AuditableEntityInterceptor(IUserContext userContext, TimeProvider timeProvider) : SaveChangesInterceptor
+public sealed class AuditableEntityInterceptor(IUserContext userContext, IClock clock) : SaveChangesInterceptor
 {
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
@@ -23,7 +24,7 @@ public sealed class AuditableEntityInterceptor(IUserContext userContext, TimePro
 
     private void Stamp(DbContext context)
     {
-        var now = timeProvider.GetUtcNow();
+        var now = clock.UtcNow;
         var userId = userContext.UserId;
 
         foreach (var entry in context.ChangeTracker.Entries<IAuditable>())

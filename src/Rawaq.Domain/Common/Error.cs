@@ -36,6 +36,6 @@ public sealed record Error(string Code, string Description, ErrorType Type)
 
     /// <summary>The record was saved by someone else since the caller read it (stale ETag / version).</summary>
     public static readonly Error StaleVersion = PreconditionFailed(
-        "Concurrency.StaleVersion",
+        "Concurrency.Stale",
         "تم تعديل هذا السجل من مستخدم آخر. حدّث البيانات وأعد المحاولة.");
 }

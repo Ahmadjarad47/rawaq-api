@@ -1,77 +1,110 @@
-using Rawaq.Application.Abstractions.Data;
-using Rawaq.Domain.Bom;
-using Rawaq.Domain.Common;
-using Rawaq.Domain.Inventory;
-using Rawaq.Domain.Organization;
-using Rawaq.Domain.People;
-using Rawaq.Domain.Production;
-using Rawaq.Infrastructure.Authentication;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Rawaq.Application.Abstractions.Data;
+using Rawaq.Domain.Common;
+using Rawaq.Infrastructure.Persistence.Auditing;
+using Rawaq.Infrastructure.Persistence.Interceptors;
+using Rawaq.Infrastructure.Persistence.Numbering;
+using Rawaq.Infrastructure.Persistence.Outbox;
 
 namespace Rawaq.Infrastructure.Persistence;
 
 /// <summary>
-/// The single EF Core context over PostgreSQL. It is also the ASP.NET Core Identity user store
-/// (<see cref="Employee"/> is the user; we don't use Identity roles, our <see cref="Role"/> carries permissions).
-/// Each business module maps its tables in its own schema through IEntityTypeConfiguration classes.
+/// The single EF Core context over PostgreSQL. Each part maps its tables in its own schema through
+/// <c>IEntityTypeConfiguration</c> classes (found by assembly scan) and adds <c>DbSet</c> properties.
+/// <para>
+/// It is scoped, not pooled: the interceptors keep per-save state (pending cache tags, outbox changes, audit rows),
+/// so each context gets its own. Every save runs inside a transaction (<see cref="SaveChangesAsync(bool, CancellationToken)"/>).
+/// </para>
 /// </summary>
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : IdentityUserContext<Employee, Guid>(options), IUnitOfWork, IApplicationDbContext
+    : DbContext(options), IUnitOfWork, IApplicationDbContext, IAfterCommitScope
 {
-    public DbSet<Department> Departments => Set<Department>();
+    private readonly AfterCommitQueue _afterCommit = new();
 
-    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
-    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
-    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 
-    public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+    public void RunAfterCommit(Func<Task> work) => _afterCommit.Add(work);
 
-    public DbSet<Domain.Organization.Program> Programs => Set<Domain.Organization.Program>();
+    public IReadOnlyList<Func<Task>> TakeAfterCommit() => _afterCommit.Take();
 
-    public DbSet<Project> Projects => Set<Project>();
-
-    public DbSet<ProjectModel> ProjectModels => Set<ProjectModel>();
-
-    public DbSet<BomNode> BomNodes => Set<BomNode>();
-
-    public DbSet<Workstation> Workstations => Set<Workstation>();
-
-    public DbSet<RoutingOperation> Operations => Set<RoutingOperation>();
-
-    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
-
-    public DbSet<CatalogOption> CatalogOptions => Set<CatalogOption>();
-
-    public DbSet<Material> Materials => Set<Material>();
-
-    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
-
-    public DbSet<Requisition> Requisitions => Set<Requisition>();
-
-    protected override void OnModelCreating(ModelBuilder builder)
+    /// <summary>Saves inside a transaction: the ambient one, or a new one that is committed before this returns.</summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        // Identity's own mapping first, then ours (which renames its tables into the people schema).
-        base.OnModelCreating(builder);
-        builder.ApplyConfigurationsFromAssembly(typeof(AssemblyReference).Assembly);
-        MapIdentityTables(builder);
-        ApplyEntityConventions(builder);
+        if (Database.CurrentTransaction is not null)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        var saved = await Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            TakeAfterCommit();
+            await using var transaction = await Database.BeginTransactionAsync(token);
+            var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, token);
+            await transaction.CommitAsync(token);
+            return count;
+        }, cancellationToken);
+
+        await RunAfterCommitAsync();
+        return saved;
     }
 
-    private static void MapIdentityTables(ModelBuilder modelBuilder)
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        throw new NotSupportedException("Use SaveChangesAsync: every save runs in a transaction that writes the outbox.");
+
+    public async Task<TResult> InTransactionAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> work, CancellationToken cancellationToken = default)
+        where TResult : Result
     {
-        modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("employee_claims", Schemas.People);
-        modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("employee_logins", Schemas.People);
-        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("employee_tokens", Schemas.People);    }
+        if (Database.CurrentTransaction is not null)
+        {
+            // Already inside a unit of work: join it, the outer one decides the outcome.
+            return await work(cancellationToken);
+        }
+
+        var outcome = await Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            // A re-run starts from nothing: the delegate must load what it uses.
+            ChangeTracker.Clear();
+            TakeAfterCommit();
+
+            await using var transaction = await Database.BeginTransactionAsync(token);
+            var result = await work(token);
+            if (result.IsFailure)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                TakeAfterCommit();
+                return result;
+            }
+
+            await transaction.CommitAsync(token);
+            return result;
+        }, cancellationToken);
+
+        if (outcome.IsSuccess)
+        {
+            await RunAfterCommitAsync();
+        }
+
+        return outcome;
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.HasPostgresExtension("pg_trgm");
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyReference).Assembly);
+        ApplyEntityConventions(modelBuilder);
+    }
 
     /// <summary>
-    /// Rules every <see cref="Entity"/> gets without repeating them in each configuration:
-    /// <c>Version</c> is PostgreSQL's <c>xmin</c> (optimistic concurrency), domain events are not columns.
+    /// Rules every <see cref="Entity"/> gets without repeating them in each configuration: ids come from the domain,
+    /// <c>Version</c> is PostgreSQL <c>xmin</c> (optimistic concurrency), domain events are not columns. Idempotent.
     /// </summary>
-    private static void ApplyEntityConventions(ModelBuilder modelBuilder)
+    public static void ApplyEntityConventions(ModelBuilder modelBuilder)
     {
         var roots = modelBuilder.Model.GetEntityTypes()
             .Where(t => t.BaseType is null && !t.IsOwned() && t.ClrType.IsAssignableTo(typeof(Entity)))
@@ -81,12 +114,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         foreach (var type in roots)
         {
             var entity = modelBuilder.Entity(type);
-
-            // Ids are UUIDv7 made by the domain, never by the database. Without this, EF treats a new child
-            // added to a loaded collection (e.g. a serial unit) as an existing row and issues an UPDATE.
             entity.Property(nameof(Entity.Id)).ValueGeneratedNever();
             entity.Ignore(nameof(Entity.DomainEvents));
             entity.Property(nameof(Entity.Version)).IsRowVersion();
+        }
+    }
+
+    private async Task RunAfterCommitAsync()
+    {
+        // The transaction is closed here, so the side effects may query the database again.
+        foreach (var effect in TakeAfterCommit())
+        {
+            await effect();
         }
     }
 }

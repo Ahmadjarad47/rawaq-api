@@ -26,3 +26,9 @@ public interface ICommandHandler<in TCommand, TResponse> : Mediator.ICommandHand
 
 public interface IQueryHandler<in TQuery, TResponse> : Mediator.IQueryHandler<TQuery, Result<TResponse>>
     where TQuery : IQuery<TResponse>;
+
+/// <summary>
+/// Marks a command that must run in one transaction (<c>TransactionBehavior</c>): a failed <see cref="Result"/> rolls back
+/// everything, including the outbox rows and the pending cache invalidation.
+/// </summary>
+public interface ITransactionalCommand : IBaseCommand;

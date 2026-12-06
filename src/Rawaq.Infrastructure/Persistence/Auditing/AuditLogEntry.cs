@@ -1,35 +1,44 @@
+using System.Net;
+
 namespace Rawaq.Infrastructure.Persistence.Auditing;
 
 /// <summary>
-/// One row of <c>public.audit_log</c>: who changed which record, when, and the values before and after.
-/// Written by <see cref="AuditLogInterceptor"/> in the same transaction as the change itself.
-/// Not a domain entity: it is never edited or deleted by the application.
+/// One row of <c>public.audit_log</c>, written by the server only and never edited or deleted.
+/// <c>data</c> rows come from <see cref="AuditLogInterceptor"/>, <c>security</c> rows from <c>IAuditTrail</c>.
 /// </summary>
 public sealed class AuditLogEntry
 {
+    public const string DataCategory = "data";
+    public const string SecurityCategory = "security";
+
     public Guid Id { get; init; } = Guid.CreateVersion7();
 
-    /// <summary>Table the record lives in, schema qualified (e.g. <c>people.employees</c>).</summary>
-    public required string Entity { get; init; }
+    public DateTimeOffset At { get; init; }
 
-    public required Guid EntityId { get; init; }
+    public required string Category { get; init; }
 
-    public required AuditAction Action { get; init; }
+    public required string Action { get; init; }
 
-    /// <summary>JSON object of the values before the change (null for an insert).</summary>
+    public Guid? ActorId { get; init; }
+
+    public string? ActorName { get; init; }
+
+    /// <summary>Table the record lives in, schema qualified (for example <c>crm.customers</c>).</summary>
+    public string? Entity { get; init; }
+
+    public Guid? EntityId { get; init; }
+
+    public string? Target { get; init; }
+
+    public string? Details { get; init; }
+
+    /// <summary>JSON of the values before the change (null for an insert).</summary>
     public string? Before { get; init; }
 
-    /// <summary>JSON object of the values after the change (null for a delete).</summary>
+    /// <summary>JSON of the values after the change (null for a delete).</summary>
     public string? After { get; init; }
 
-    public Guid? UserId { get; init; }
+    public IPAddress? Ip { get; init; }
 
-    public DateTimeOffset At { get; init; }
-}
-
-public enum AuditAction
-{
-    Insert = 0,
-    Update = 1,
-    Delete = 2,
+    public string? TraceId { get; init; }
 }

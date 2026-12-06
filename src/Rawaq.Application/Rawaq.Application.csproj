@@ -12,5 +12,6 @@
     </PackageReference>
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>
 </Project>
