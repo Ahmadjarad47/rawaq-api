@@ -23,10 +23,12 @@ internal sealed class GetSessionsQueryHandler(IApplicationDbContext db, IUserCon
         }
 
         var rows = await sessions
-            .Join(db.Users.AsNoTracking(), s => s.UserId, u => u.Id, (s, u) => new SessionRow(
-                s.Id, s.UserId, u.Name, s.Device, s.Browser, s.Ip, s.Location, s.StartedAt, s.LastSeenAt, s.ExpiresAt))
-            .OrderByDescending(r => r.LastSeenAt)
+            .Join(db.Users.AsNoTracking(), s => s.UserId, u => u.Id, (s, u) => new { Session = s, UserName = u.Name })
+            .OrderByDescending(x => x.Session.LastSeenAt)
             .Take(Limit)
+            .Select(x => new SessionRow(
+                x.Session.Id, x.Session.UserId, x.UserName, x.Session.Device, x.Session.Browser, x.Session.Ip, x.Session.Location,
+                x.Session.StartedAt, x.Session.LastSeenAt, x.Session.ExpiresAt))
             .ToListAsync(cancellationToken);
         return rows.Select(r => r.ToResponse(userContext.SessionId)).ToList();
     }

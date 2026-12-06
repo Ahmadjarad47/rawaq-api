@@ -12,8 +12,8 @@ namespace Rawaq.Infrastructure.Authentication;
 /// <see cref="IAccessService"/>: the user's permission bitmask, state and forced-password flag, cached as
 /// <c>perm:g{generation}:{userId}</c> (10 minutes, tag <c>users:{id}</c> so any change to the user evicts it).
 /// The generation is a Redis counter (<c>INCR</c>), itself cached and evicted through the backplane: bumping it makes every
-/// entry unreachable at once, which is what a role change needs. Singleton: it reads through its own short-lived scope, so it
-/// also serves the SSE broker.
+/// entry unreachable at once, which is what a role change needs. Both reads are strict (an evicted value is never served).
+/// Singleton: it reads through its own short-lived scope, so it also serves the SSE broker.
 /// </summary>
 public sealed partial class AccessService(
     IServiceScopeFactory scopes,
@@ -31,7 +31,7 @@ public sealed partial class AccessService(
     public async ValueTask<UserAccess?> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
         var generation = await GetGenerationAsync(cancellationToken);
-        return await cache.GetOrSetConditionalAsync<UserAccess?>(
+        return await cache.GetOrSetStrictAsync<UserAccess?>(
             $"perm:g{generation}:{userId}",
             async token =>
             {
@@ -44,21 +44,9 @@ public sealed partial class AccessService(
     }
 
     public async Task<long> GetGenerationAsync(CancellationToken cancellationToken) =>
-        await cache.GetOrSetAsync(
+        await cache.GetOrSetStrictAsync(
             GenerationCacheKey,
-            async _ =>
-            {
-                try
-                {
-                    var value = await redis.GetDatabase().StringGetAsync(GenerationCounterKey);
-                    return value.HasValue ? (long)value : 0L;
-                }
-                catch (RedisException ex)
-                {
-                    LogGenerationUnavailable(logger, ex);
-                    return 0L;
-                }
-            },
+            async _ => new CacheResult<long>(await ReadGenerationAsync()),
             ["perm-generation"],
             TimeSpan.FromMinutes(1),
             cancellationToken);
@@ -67,6 +55,20 @@ public sealed partial class AccessService(
     {
         await redis.GetDatabase().StringIncrementAsync(GenerationCounterKey);
         await cache.RemoveAsync(GenerationCacheKey, cancellationToken);
+    }
+
+    private async Task<long> ReadGenerationAsync()
+    {
+        try
+        {
+            var value = await redis.GetDatabase().StringGetAsync(GenerationCounterKey);
+            return value.HasValue ? (long)value : 0L;
+        }
+        catch (RedisException ex)
+        {
+            LogGenerationUnavailable(logger, ex);
+            return 0L;
+        }
     }
 
     private async Task<UserAccess?> LoadAsync(Guid userId, CancellationToken cancellationToken)

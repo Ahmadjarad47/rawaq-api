@@ -22,6 +22,17 @@ public interface ICacheService
         TimeSpan? duration = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// For security decisions (permissions, sessions): like <c>GetOrSetConditionalAsync</c>, but an evicted entry is never answered
+    /// with its old value, not even when the factory is slow or fails, and there is no background refresh. Revoking access applies at once.
+    /// </summary>
+    Task<T> GetOrSetStrictAsync<T>(
+        string key,
+        Func<CancellationToken, Task<CacheResult<T>>> factory,
+        IReadOnlyCollection<string> tags,
+        TimeSpan duration,
+        CancellationToken cancellationToken = default);
+
     Task RemoveByTagAsync(string tag, CancellationToken cancellationToken = default);
 
     Task RemoveByTagAsync(IEnumerable<string> tags, CancellationToken cancellationToken = default);

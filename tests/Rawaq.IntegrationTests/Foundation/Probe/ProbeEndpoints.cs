@@ -79,6 +79,16 @@ public sealed class ProbeEndpoints : IEndpoint
             return Results.NoContent();
         });
 
+        probe.MapPost("orders", async (ProbeItemRequest request, ApplicationDbContext db, CancellationToken ct) =>
+        {
+            var item = new ProbeOrder { Name = request.Name };
+            db.Set<ProbeOrder>().Add(item);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { item.Id });
+        });
+
+        probe.MapGet("quotes", () => Results.Ok(new { ok = true })).RequireAuthorization("quotes.view");
+
         probe.MapPost("restricted", async (ProbeItemRequest request, ApplicationDbContext db, CancellationToken ct) =>
         {
             var item = new ProbeRestricted { Name = request.Name };

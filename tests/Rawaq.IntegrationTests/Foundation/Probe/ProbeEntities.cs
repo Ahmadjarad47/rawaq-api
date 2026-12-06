@@ -20,3 +20,9 @@ public sealed class ProbeRestricted : Entity
 {
     public string Name { get; set; } = string.Empty;
 }
+
+/// <summary>Test-only entity mapped to topic <c>orders</c> (needs <c>orders.view</c> to be broadcast).</summary>
+public sealed class ProbeOrder : Entity
+{
+    public string Name { get; set; } = string.Empty;
+}

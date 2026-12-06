@@ -25,7 +25,11 @@ public sealed class MigrationAndClockTests(ApiFactory factory)
         Assert.False(db.Database.HasPendingModelChanges(), "Entities changed without a migration.");
         await using var connection = new NpgsqlConnection(factory.EmptyDatabaseConnectionString);
         await connection.OpenAsync();
-        foreach (var table in new[] { "public.audit_log", "outbox.messages", "numbering.counters" })
+        foreach (var table in new[]
+        {
+            "public.audit_log", "outbox.messages", "numbering.counters",
+            "identity.roles", "identity.role_permissions", "identity.users", "identity.user_permission_overrides", "identity.sessions", "identity.refresh_tokens",
+        })
         {
             await using var command = new NpgsqlCommand($"SELECT to_regclass('{table}') IS NOT NULL", connection);
             Assert.True((bool)(await command.ExecuteScalarAsync())!, $"{table} is missing.");

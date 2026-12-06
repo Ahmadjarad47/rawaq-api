@@ -116,7 +116,9 @@ public sealed class HttpBasicsTests(ApiFactory factory) : IAsyncLifetime
     [Fact]
     public async Task S00_21_the_eleventh_login_attempt_in_a_minute_is_429_in_arabic_with_retry_after()
     {
-        using var client = factory.CreateClient();
+        // The shared host allows plenty of sign-ins (tests log in all the time): this one has the production default of 10 a minute.
+        await using var host = factory.CreateHost(configure: b => b.UseSetting("RateLimiting:Login:PermitLimit", "10"));
+        using var client = host.CreateClient();
 
         for (var i = 0; i < 10; i++)
         {

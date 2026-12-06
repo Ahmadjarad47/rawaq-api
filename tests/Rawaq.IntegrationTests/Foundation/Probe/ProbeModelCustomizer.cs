@@ -24,6 +24,12 @@ public sealed class ProbeModelCustomizer(ModelCustomizerDependencies dependencie
             b.HasKey(e => e.Id);
         });
 
+        modelBuilder.Entity<ProbeOrder>(b =>
+        {
+            b.ToTable("probe_orders", "test");
+            b.HasKey(e => e.Id);
+        });
+
         ApplicationDbContext.ApplyEntityConventions(modelBuilder);
     }
 }

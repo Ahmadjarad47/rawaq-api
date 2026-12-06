@@ -1,7 +1,7 @@
-using Microsoft.AspNetCore.TestHost;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,10 +9,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Rawaq.Api.Endpoints;
 using Rawaq.Application.Abstractions.Authentication;
+using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Infrastructure.Outbox;
 using Rawaq.Infrastructure.Persistence;
+using Rawaq.Infrastructure.Seeding;
 using Rawaq.IntegrationTests.Foundation.Probe;
+using Rawaq.IntegrationTests.Identity;
 using StackExchange.Redis;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -23,23 +26,28 @@ namespace Rawaq.IntegrationTests.Infrastructure;
 /// Starts PostgreSQL and Redis containers once per test run (same images as docker-compose.yml) and hosts the real API against them.
 /// The main host does not run the outbox processor: tests publish with <see cref="DrainOutboxAsync"/> so they are deterministic;
 /// the processor itself is tested on hosts created with <see cref="CreateHost"/>. Test-only probe tables, endpoints and a
-/// ChangeMap stand in for a business entity until part 01+ adds real ones.
+/// ChangeMap stand in for a business entity until part 02+ adds real ones. Sign-in is real: <see cref="SignedInClientAsync"/>
+/// logs a seeded demo user in, and <see cref="ClientFor"/> provisions a bare user and session for tests that only need "a user".
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string SigningKey = "integration-tests-signing-key-0123456789-abcdef";
+
+    /// <summary>The development demo password (Seed:DemoPassword), which satisfies the password policy.</summary>
+    public const string DemoPassword = "Rawaq#Dev2026";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17")
         .WithDatabase("rawaq_tests")
         .Build();
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
 
-    private readonly FakePermissionResolver _permissions = new();
-
     public string DatabaseConnectionString => _postgres.GetConnectionString();
 
     public string RedisConnectionString => _redis.GetConnectionString();
 
-    public FakePermissionResolver Permissions => _permissions;
+    /// <summary>Grants for <see cref="ClientFor"/> users: set before the user's first client is created.</summary>
+    public TestPermissions Permissions { get; } = new();
 
     /// <summary>A second, empty database on the same server, for migration tests.</summary>
     public string EmptyDatabaseConnectionString =>
@@ -62,6 +70,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             await migrator.Database.MigrateAsync();
             await migrator.Database.ExecuteSqlRawAsync(ProbeSql);
         }
+
+        await Services.SeedIdentityAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
     public new async Task DisposeAsync()
@@ -70,11 +81,30 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
     }
 
-    /// <summary>A client signed in as the given user (Bearer access token).</summary>
+    /// <summary>
+    /// A client signed in as a bare user with the given id: the user, a session and (when <see cref="Permissions"/> granted any)
+    /// a role with those permissions are written straight to the database, and the access token comes from the real token service.
+    /// </summary>
     public HttpClient ClientFor(Guid userId, WebApplicationFactory<Program>? host = null)
     {
+        var sessionId = ProvisionAsync(userId).GetAwaiter().GetResult();
+        var token = Services.GetRequiredService<ITokenService>().IssueAccessToken(userId, sessionId, "Test User", DateTimeOffset.UtcNow).Token;
         var client = (host ?? this).CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(userId));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    /// <summary>A client with no cookie handling (refresh tokens are passed by hand: the cookie is Secure, the test server is http).</summary>
+    public HttpClient CreateBareClient(WebApplicationFactory<Program>? host = null) =>
+        (host ?? this).CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+
+    /// <summary>Logs the seeded user in through <c>POST /auth/login</c> and returns a client carrying the access token.</summary>
+    public async Task<HttpClient> SignedInClientAsync(string email, string password = DemoPassword, WebApplicationFactory<Program>? host = null)
+    {
+        var client = CreateBareClient(host);
+        var login = await IdentityApi.LoginAsync(client, email, password);
+        login.Response.EnsureSuccessStatusCode();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
         return client;
     }
 
@@ -104,14 +134,24 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Empties the probe, audit, outbox and numbering tables and the event stream so a test starts from a known state.</summary>
     public async Task ResetAsync()
     {
-        await using var connection = new NpgsqlConnection(DatabaseConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(
-            "TRUNCATE test.probe_items, test.probe_restricted, public.audit_log, outbox.messages, numbering.counters;", connection);
-        await command.ExecuteNonQueryAsync();
+        await ExecuteAsync("TRUNCATE test.probe_items, test.probe_restricted, test.probe_orders, public.audit_log, outbox.messages, numbering.counters;");
 
         var redis = Services.GetRequiredService<IConnectionMultiplexer>();
         await redis.GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
+    /// <summary>
+    /// Wipes the identity tables and seeds them again (roles, owner, the twelve demo users), clears every identity cache entry
+    /// and the audit, outbox and event stream, so an identity test starts from the documented seed.
+    /// </summary>
+    public async Task ResetIdentityAsync()
+    {
+        await ExecuteAsync("TRUNCATE identity.refresh_tokens, identity.sessions, identity.user_permission_overrides, identity.users, identity.role_permissions, identity.roles CASCADE;");
+        await Services.SeedIdentityAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["users", "roles", "sessions", "perm", "perm-generation", "permissions"]);
+        await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
 
@@ -146,7 +186,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Cache", RedisConnectionString);
         builder.UseSetting("OpenApi:Enabled", "true");
         builder.UseSetting("Database:MigrateOnStartup", "false");
-        builder.UseSetting("Jwt:SigningKey", TestTokens.SigningKey);
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
+        builder.UseSetting("Seed:Demo", "true");
+        builder.UseSetting("Seed:DemoPassword", DemoPassword);
+
+        // Tests sign in all the time from one address: the shared host allows plenty. The rate-limit scenarios use their own host.
+        builder.UseSetting("RateLimiting:Login:PermitLimit", "100000");
         builder.UseSetting("Events:ProcessorEnabled", "false");
         builder.UseSetting("Serilog:WriteTo:1:Args:serverUrl", "http://localhost:1");
 
@@ -157,14 +202,35 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IChangeMap, ProbeChangeMap>();
             services.AddTransient<IEndpoint, ProbeEndpoints>();
 
-            services.RemoveAll<IPermissionResolver>();
-            services.AddSingleton<IPermissionResolver>(_permissions);
-
             services.AddSingleton<RedisStreamPublisher>();
             services.AddSingleton<SwitchableStreamPublisher>();
             services.RemoveAll<IStreamPublisher>();
             services.AddSingleton<IStreamPublisher>(sp => sp.GetRequiredService<SwitchableStreamPublisher>());
         });
+    }
+
+    private async Task<Guid> ProvisionAsync(Guid userId)
+    {
+        var sessionId = Guid.CreateVersion7();
+        var grants = Permissions.For(userId);
+        var roleId = grants.Count == 0 ? Guid.Parse("00000000-0000-7000-8000-00000000f001") : Guid.CreateVersion7();
+        var roleCode = grants.Count == 0 ? "probe-none" : $"probe-{Guid.NewGuid():N}"[..24];
+        var perms = string.Concat(grants.Select(p => $"INSERT INTO identity.role_permissions (role_id, perm) VALUES ('{roleId}', '{p}');"));
+
+        await ExecuteAsync($"""
+            INSERT INTO identity.roles (id, code, name, name_en, description, color, is_system, created_at)
+                VALUES ('{roleId}', '{roleCode}', 'probe {roleCode}', 'probe', '', '#7b7476', false, now())
+                ON CONFLICT DO NOTHING;
+            {(grants.Count == 0 ? string.Empty : perms)}
+            INSERT INTO identity.users (id, email, name, name_en, phone, avatar_color, role_id, status, department, job_title, mfa_enabled,
+                    failed_logins, must_change_password, password_hash, password_changed_at, security_stamp, created_at)
+                VALUES ('{userId}', '{userId:N}@probe.test', 'Test User', '', '', '#7b7476',
+                    (SELECT id FROM identity.roles WHERE code = '{roleCode}'), 'active', '', '', false, 0, false, 'x', now(), 'stamp', now())
+                ON CONFLICT DO NOTHING;
+            INSERT INTO identity.sessions (id, user_id, device, browser, user_agent, started_at, last_seen_at, expires_at)
+                VALUES ('{sessionId}', '{userId}', 'test', 'test', 'test', now(), now(), now() + interval '1 day');
+            """);
+        return sessionId;
     }
 
     private const string ProbeSql = """
@@ -173,7 +239,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             id uuid PRIMARY KEY, name text NOT NULL, secret text NOT NULL,
             created_at timestamptz NOT NULL, created_by uuid NULL, updated_at timestamptz NULL, updated_by uuid NULL);
         CREATE TABLE IF NOT EXISTS test.probe_restricted (id uuid PRIMARY KEY, name text NOT NULL);
+        CREATE TABLE IF NOT EXISTS test.probe_orders (id uuid PRIMARY KEY, name text NOT NULL);
         """;
+}
+
+/// <summary>Permission grants by user for <see cref="ApiFactory.ClientFor"/> (the role the bare user gets).</summary>
+public sealed class TestPermissions
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, List<string>> _grants = new();
+
+    public void Grant(Guid userId, string permission) => _grants.GetOrAdd(userId, _ => []).Add(permission);
+
+    public IReadOnlyList<string> For(Guid userId) => _grants.TryGetValue(userId, out var list) ? [.. list.Distinct()] : [];
 }
 
 [CollectionDefinition(Name)]

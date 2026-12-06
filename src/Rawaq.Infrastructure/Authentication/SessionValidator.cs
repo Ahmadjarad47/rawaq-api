@@ -9,7 +9,7 @@ namespace Rawaq.Infrastructure.Authentication;
 /// <summary>
 /// Is the session behind an access token still alive? Read on every request from <c>auth:session:{sid}</c> (15 minutes, evicted
 /// the moment the session row changes, through the ChangeMap tag <c>sessions:{sid}</c> and the backplane). Only an active session
-/// is cached, so a revoked or unknown one is always re-checked against the database.
+/// is cached, so a revoked or unknown one is always re-checked against the database; the read is strict (never a stale answer).
 /// </summary>
 public sealed class SessionValidator(IServiceScopeFactory scopes, ICacheService cache, IClock clock)
 {
@@ -17,7 +17,7 @@ public sealed class SessionValidator(IServiceScopeFactory scopes, ICacheService 
 
     public async Task<bool> IsActiveAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken)
     {
-        var owner = await cache.GetOrSetConditionalAsync<Guid?>(
+        var owner = await cache.GetOrSetStrictAsync<Guid?>(
             $"auth:session:{sessionId}",
             async token =>
             {

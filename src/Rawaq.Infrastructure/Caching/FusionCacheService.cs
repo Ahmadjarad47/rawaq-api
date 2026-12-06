@@ -47,6 +47,41 @@ public sealed class FusionCacheService(IFusionCache cache) : ICacheService
             tags: tags,
             token: cancellationToken);
 
+    public async Task<T> GetOrSetStrictAsync<T>(
+        string key,
+        Func<CancellationToken, Task<CacheResult<T>>> factory,
+        IReadOnlyCollection<string> tags,
+        TimeSpan duration,
+        CancellationToken cancellationToken = default) =>
+        await cache.GetOrSetAsync<T>(
+            key,
+            async (context, token) =>
+            {
+                var result = await factory(token);
+                if (!result.Store)
+                {
+                    context.Options.Duration = TimeSpan.Zero;
+                    context.Options.JitterMaxDuration = TimeSpan.Zero;
+                    context.Options.SkipMemoryCacheWrite = true;
+                    context.Options.SkipDistributedCacheWrite = true;
+                    context.Options.SkipBackplaneNotifications = true;
+                }
+
+                return result.Value;
+            },
+            options: cache.CreateEntryOptions(options =>
+            {
+                options.Duration = duration;
+
+                // An evicted value must never be answered: no stale fallback, no soft timeout (it would hand back the old value
+                // while the new one loads), no background refresh.
+                options.IsFailSafeEnabled = false;
+                options.FactorySoftTimeout = Timeout.InfiniteTimeSpan;
+                options.EagerRefreshThreshold = null;
+            }),
+            tags: tags,
+            token: cancellationToken);
+
     public async Task RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) =>
         await cache.RemoveByTagAsync(tag, token: cancellationToken);
 

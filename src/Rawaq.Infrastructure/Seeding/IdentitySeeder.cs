@@ -179,8 +179,12 @@ public sealed partial class IdentitySeeder(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static DateTimeOffset DaysAgo(DateTimeOffset now, int days, int hour) =>
-        new(now.UtcDateTime.Date.AddDays(-days).AddHours(hour), TimeSpan.Zero);
+    /// <summary>A moment on a past day (never later than now, so "today 09:00" is not in the future early in the morning).</summary>
+    private static DateTimeOffset DaysAgo(DateTimeOffset now, int days, int hour)
+    {
+        var at = new DateTimeOffset(now.UtcDateTime.Date.AddDays(-days).AddHours(hour), TimeSpan.Zero);
+        return at > now ? now : at;
+    }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The system has no owner and Seed:Owner is not configured: nobody can sign in")]
     private static partial void LogNoOwner(ILogger logger);

@@ -9,5 +9,6 @@ public sealed class ProbeChangeMap : ChangeMap
     {
         Map<ProbeItem>("products", e => e.Id, e => ["probe-reports"]);
         Map<ProbeRestricted>("customers", e => e.Id);
+        Map<ProbeOrder>("orders", e => e.Id);
     }
 }
