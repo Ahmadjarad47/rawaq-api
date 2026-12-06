@@ -1,0 +1,48 @@
+using System.Collections.Frozen;
+
+namespace Rawaq.Domain.Identity;
+
+/// <summary>
+/// The 102 permission keys: 17 modules x 6 actions, in the front end's order (<c>PERM_MODULES</c> x <c>PERM_ACTIONS</c>).
+/// A key is <c>module.action</c> (<c>orders.view</c>); its bit in a <see cref="PermissionMask"/> is <c>moduleIndex * 6 + actionIndex</c>.
+/// </summary>
+public static class Permissions
+{
+    public const string UsersView = "users.view";
+    public const string UsersCreate = "users.create";
+    public const string UsersEdit = "users.edit";
+    public const string UsersDelete = "users.delete";
+    public const string UsersApprove = "users.approve";
+    public const string UsersExport = "users.export";
+
+    public static readonly IReadOnlyList<string> Modules =
+    [
+        "dashboard", "quotes", "orders", "customers", "catalog", "contacts", "stock", "bom",
+        "purchasing", "vouchers", "production", "quality", "delivery", "accounting", "assistant", "users", "setup",
+    ];
+
+    public static readonly IReadOnlyList<string> Actions = ["view", "create", "edit", "delete", "approve", "export"];
+
+    /// <summary>Every key, ordered by bit.</summary>
+    public static readonly IReadOnlyList<string> All = [.. Modules.SelectMany(m => Actions.Select(a => $"{m}.{a}"))];
+
+    private static readonly FrozenDictionary<string, int> Bits =
+        All.Select((key, index) => (key, index)).ToFrozenDictionary(p => p.key, p => p.index, StringComparer.Ordinal);
+
+    /// <summary>Regular expression equal to the CHECK constraint on stored permission keys.</summary>
+    public static readonly string KeyPattern = $"^({string.Join('|', Modules)})[.]({string.Join('|', Actions)})$";
+
+    public static bool IsKnown(string? key) => key is not null && Bits.ContainsKey(key);
+
+    /// <summary>The bit of a known key; throws for an unknown one.</summary>
+    public static int BitOf(string key) =>
+        Bits.TryGetValue(key, out var bit) ? bit : throw new ArgumentException($"Unknown permission '{key}'.", nameof(key));
+
+    public static bool TryBitOf(string? key, out int bit)
+    {
+        bit = -1;
+        return key is not null && Bits.TryGetValue(key, out bit);
+    }
+
+    public static string Key(string module, string action) => $"{module}.{action}";
+}

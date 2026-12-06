@@ -1,3 +1,4 @@
+using Rawaq.Domain.Auditing;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;

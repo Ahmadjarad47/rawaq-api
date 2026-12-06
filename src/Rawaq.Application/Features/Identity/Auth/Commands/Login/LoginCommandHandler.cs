@@ -1,0 +1,93 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Rawaq.Application.Abstractions.Auditing;
+using Rawaq.Application.Abstractions.Authentication;
+using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Messaging;
+using Rawaq.Application.Abstractions.Time;
+using Rawaq.Application.Features.Identity.Auth.Common;
+using Rawaq.Domain.Common;
+using Rawaq.Domain.Identity;
+
+namespace Rawaq.Application.Features.Identity.Auth.Commands.Login;
+
+/// <summary>
+/// Not an <c>ITransactionalCommand</c> on purpose: a failed sign-in must still be saved (failure counter, lock, audit row).
+/// The attempt runs in its own transaction under a per-e-mail advisory lock (so parallel guesses count one by one) and
+/// always commits; the outcome is turned into a Result afterwards.
+/// </summary>
+internal sealed class LoginCommandHandler(
+    IApplicationDbContext db,
+    IUnitOfWork unitOfWork,
+    IDbLocks locks,
+    IPasswordHasher hasher,
+    ITokenService tokens,
+    IAuditTrail audit,
+    IClock clock,
+    IUserContext userContext) : ICommandHandler<LoginCommand, SessionResult>
+{
+    public async ValueTask<Result<SessionResult>> Handle(LoginCommand command, CancellationToken cancellationToken)
+    {
+        var email = EmailRules.Normalize(command.Email);
+        var outcome = await unitOfWork.InTransactionAsync(
+            async token => Result.Success(await AttemptAsync(email, command, token)), cancellationToken);
+
+        var attempt = outcome.Value;
+        return attempt.Error is { } error ? error : attempt.Session!;
+    }
+
+    private async Task<LoginAttempt> AttemptAsync(string email, LoginCommand command, CancellationToken cancellationToken)
+    {
+        await locks.AcquireAsync($"login:{email}", cancellationToken);
+
+        var user = await db.Users
+            .Include(u => u.Role).ThenInclude(r => r.Permissions)
+            .Include(u => u.Overrides)
+            .FirstOrDefaultAsync(u => u.Email == email && u.DeletedAt == null, cancellationToken);
+
+        if (user is null)
+        {
+            hasher.BurnTime(command.Password);
+            audit.Security("login.failed", email, "بريد غير معروف أو حساب مؤرشف");
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return LoginAttempt.Fail(AuthErrors.InvalidCredentials);
+        }
+
+        // R4: the account state is reported before the password is checked (the time cost stays the same).
+        if (user.EnsureCanSignIn() is { IsFailure: true } blocked)
+        {
+            hasher.BurnTime(command.Password);
+            audit.Security("login.failed", user.Name, blocked.Error == AuthErrors.AccountLocked ? "الحساب مقفول" : "الحساب موقوف", user.Id, user.Name);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return LoginAttempt.Fail(blocked.Error);
+        }
+
+        var now = clock.UtcNow;
+        if (!hasher.Verify(user.PasswordHash, command.Password))
+        {
+            var locked = user.RegisterFailedLogin();
+            audit.Security(
+                "login.failed",
+                user.Name,
+                $"محاولة دخول فاشلة ({user.FailedLogins}/{User.MaxFailedLogins})" + (locked ? " - تم قفل الحساب" : string.Empty),
+                user.Id,
+                user.Name);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return LoginAttempt.Fail(locked ? AuthErrors.AccountLocked : AuthErrors.InvalidCredentials);
+        }
+
+        user.RegisterSuccessfulLogin(now);
+        var (device, browser) = UserAgentParser.Parse(command.UserAgent);
+        var session = Session.Start(
+            user.Id, device, browser, command.UserAgent ?? string.Empty, IPAddress.TryParse(userContext.IpAddress, out var ip) ? ip : null, now);
+        var refreshToken = tokens.NewRefreshToken();
+        var stored = RefreshToken.Issue(session.Id, tokens.HashRefreshToken(refreshToken), now);
+        db.Sessions.Add(session);
+        db.RefreshTokens.Add(stored);
+        audit.Security("login", user.Name, "تسجيل دخول ناجح", user.Id, user.Name);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var access = tokens.IssueAccessToken(user.Id, session.Id, user.Name, now);
+        return LoginAttempt.Ok(new SessionResult(access.Token, access.ExpiresIn, user.ToMe(session.Id), refreshToken, stored.ExpiresAt));
+    }
+}

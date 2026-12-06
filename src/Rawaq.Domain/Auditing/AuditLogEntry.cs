@@ -1,10 +1,10 @@
 using System.Net;
 
-namespace Rawaq.Infrastructure.Persistence.Auditing;
+namespace Rawaq.Domain.Auditing;
 
 /// <summary>
 /// One row of <c>public.audit_log</c>, written by the server only and never edited or deleted.
-/// <c>data</c> rows come from <see cref="AuditLogInterceptor"/>, <c>security</c> rows from <c>IAuditTrail</c>.
+/// <c>data</c> rows come from the audit interceptor, <c>security</c> rows from <c>IAuditTrail</c>.
 /// </summary>
 public sealed class AuditLogEntry
 {

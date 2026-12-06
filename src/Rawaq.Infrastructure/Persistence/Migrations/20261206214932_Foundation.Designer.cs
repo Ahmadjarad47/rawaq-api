@@ -27,7 +27,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Rawaq.Infrastructure.Persistence.Auditing.AuditLogEntry", b =>
+            modelBuilder.Entity("Rawaq.Domain.Auditing.AuditLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")

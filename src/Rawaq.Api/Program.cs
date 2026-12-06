@@ -6,6 +6,7 @@ using Rawaq.Api.Endpoints;
 using Rawaq.Api.Infrastructure;
 using Rawaq.Application;
 using Rawaq.Infrastructure;
+using Rawaq.Infrastructure.Seeding;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -64,6 +65,9 @@ var app = builder.Build();
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await app.Services.ApplyMigrationsAsync();
+
+    // Roles, the first owner (Seed:Owner) and, in development, the demo users (Seed:Demo). Idempotent.
+    await app.Services.SeedIdentityAsync();
 }
 
 if (behindProxy)
@@ -76,6 +80,7 @@ app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
 app.UseRawaqCompression();
 app.UseAuthentication();
+app.UsePasswordChangeGate();
 app.UseAuthorization();
 app.UseRateLimiter();
 

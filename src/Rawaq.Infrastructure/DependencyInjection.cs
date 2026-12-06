@@ -12,6 +12,8 @@ using Rawaq.Infrastructure.Authentication;
 using Rawaq.Infrastructure.Caching;
 using Rawaq.Infrastructure.Events;
 using Rawaq.Infrastructure.Health;
+using Rawaq.Infrastructure.Identity;
+using Rawaq.Infrastructure.Seeding;
 using Rawaq.Infrastructure.Outbox;
 using Rawaq.Infrastructure.Persistence;
 using Rawaq.Infrastructure.Persistence.Auditing;
@@ -36,12 +38,12 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddHttpContextAccessor();
         services.AddScoped<IUserContext, UserContext>();
-        services.TryAddSingleton<IPermissionResolver, DenyAllPermissionResolver>();
         services.AddJwtAuthentication(configuration);
 
         AddPersistence(services, database);
         services.AddRedisAndCaching(cache);
         AddEvents(services, configuration);
+        AddIdentity(services);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -87,6 +89,20 @@ public static class DependencyInjection
         services.AddScoped<INumberAllocator, NumberAllocator>();
         services.AddScoped<IAuditTrail, AuditTrail>();
         services.AddScoped<IEventPublisher, EventPublisher>();
+    }
+
+    /// <summary>Part 01: passwords, tokens, the cached access (permissions) and the real permission resolver, sessions, seeding.</summary>
+    private static void AddIdentity(IServiceCollection services)
+    {
+        services.AddSingleton<Application.Abstractions.Authentication.IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddSingleton<IAccessService, AccessService>();
+        services.AddSingleton<IPermissionResolver, AccessPermissionResolver>();
+        services.AddSingleton<SessionValidator>();
+        services.AddSingleton<IChangeMap, IdentityChangeMap>();
+        services.AddSingleton<SessionCleanupService>();
+        services.AddHostedService(sp => sp.GetRequiredService<SessionCleanupService>());
+        services.AddScoped<IdentitySeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

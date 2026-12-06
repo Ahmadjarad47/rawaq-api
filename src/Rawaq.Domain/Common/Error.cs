@@ -16,9 +16,13 @@ public enum ErrorType
 /// An expected business error (not an exception). Code is stable and machine readable,
 /// Description is the human readable (Arabic) message shown to the user.
 /// </summary>
-public sealed record Error(string Code, string Description, ErrorType Type)
+public sealed record Error(string Code, string Description, ErrorType Type, IReadOnlyDictionary<string, object?>? Extensions = null)
 {
     public static readonly Error None = new(string.Empty, string.Empty, ErrorType.Failure);
+
+    /// <summary>The same error with one more problem+json member (for example <c>failedRules</c>).</summary>
+    public Error WithExtension(string name, object? value) =>
+        this with { Extensions = new Dictionary<string, object?>(Extensions ?? new Dictionary<string, object?>()) { [name] = value } };
 
     public static Error Failure(string code, string description) => new(code, description, ErrorType.Failure);
 

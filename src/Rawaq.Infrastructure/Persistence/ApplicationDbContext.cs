@@ -1,6 +1,8 @@
+using Rawaq.Domain.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Domain.Common;
+using Rawaq.Domain.Identity;
 using Rawaq.Infrastructure.Persistence.Auditing;
 using Rawaq.Infrastructure.Persistence.Interceptors;
 using Rawaq.Infrastructure.Persistence.Numbering;
@@ -22,6 +24,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     private readonly AfterCommitQueue _afterCommit = new();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<Session> Sessions => Set<Session>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 

@@ -1,3 +1,4 @@
+using Rawaq.Domain.Auditing;
 using System.Diagnostics;
 using System.Net;
 using Rawaq.Application.Abstractions.Auditing;
