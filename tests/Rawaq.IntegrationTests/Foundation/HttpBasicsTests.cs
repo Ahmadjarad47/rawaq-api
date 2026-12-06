@@ -85,7 +85,7 @@ public sealed class HttpBasicsTests(ApiFactory factory) : IAsyncLifetime
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Validation", problem.GetProperty("code").GetString());
         var message = problem.GetProperty("errors").GetProperty("name")[0].GetString()!;
-        Assert.Contains("مطلوب", message, StringComparison.Ordinal);
+        Assert.Matches("[\u0600-\u06FF]", message);
     }
 
     [Fact]

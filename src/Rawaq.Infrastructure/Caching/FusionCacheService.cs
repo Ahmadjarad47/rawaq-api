@@ -33,7 +33,11 @@ public sealed class FusionCacheService(IFusionCache cache) : ICacheService
                 if (!result.Store)
                 {
                     // Not worth keeping: expire it immediately so the next call runs the factory again.
-                    context.Options.Duration = TimeSpan.FromMilliseconds(1);
+                    context.Options.Duration = TimeSpan.Zero;
+                    context.Options.JitterMaxDuration = TimeSpan.Zero;
+                    context.Options.SkipMemoryCacheWrite = true;
+                    context.Options.SkipDistributedCacheWrite = true;
+                    context.Options.SkipBackplaneNotifications = true;
                     context.Options.IsFailSafeEnabled = false;
                 }
 

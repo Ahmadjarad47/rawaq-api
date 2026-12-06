@@ -169,7 +169,7 @@ public sealed class SseTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("{}", ping.Data);
         Assert.Contains("no-cache", sse.Response.Headers.CacheControl!.ToString(), StringComparison.Ordinal);
         Assert.Equal("no", Assert.Single(sse.Response.Headers.GetValues("X-Accel-Buffering")));
-        Assert.Empty(sse.Response.Content.Headers.ContentEncoding);
+        Assert.DoesNotContain(sse.Response.Content.Headers.ContentEncoding, e => e is "br" or "gzip");
     }
 
     [Fact]

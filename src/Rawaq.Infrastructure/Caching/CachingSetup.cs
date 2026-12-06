@@ -19,7 +19,7 @@ public static class CachingSetup
         // A general connection for commands (tickets, XADD, health) and a second one that only the event broker uses
         // for the blocking XREAD: StackExchange.Redis cannot block on a shared connection.
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 5000)));
-        services.AddSingleton(_ => new EventStreamConnection(ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 10_000))));
+        services.AddSingleton(_ => new EventStreamConnection(ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 10_000, resp2: true))));
 
         // L2 and the backplane each keep their own connection (pub/sub does not share well with a busy command connection).
         var cacheOptions = RedisOptions(redisConnection, asyncTimeoutMs: 5000);
@@ -65,13 +65,19 @@ public static class CachingSetup
         AllowBackgroundBackplaneOperations = true,
     };
 
-    public static ConfigurationOptions RedisOptions(string connection, int asyncTimeoutMs)
+    public static ConfigurationOptions RedisOptions(string connection, int asyncTimeoutMs, bool resp2 = false)
     {
         var options = ConfigurationOptions.Parse(connection);
         options.AbortOnConnectFail = false;
         options.AsyncTimeout = asyncTimeoutMs;
         options.ConnectTimeout = 3000;
         options.ClientName = "rawaq-api";
+        if (resp2)
+        {
+            // The broker parses the raw XREAD reply as nested arrays; RESP3 would return a map.
+            options.Protocol = RedisProtocol.Resp2;
+        }
+
         return options;
     }
 }
