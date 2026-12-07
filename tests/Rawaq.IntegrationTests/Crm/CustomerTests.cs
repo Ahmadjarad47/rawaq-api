@@ -22,6 +22,12 @@ public sealed class CustomerTests(ApiFactory factory) : IAsyncLifetime
 
     private Task DropCacheAsync() => factory.Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers"]);
 
+    /// <summary>A bare order row for the customer (no lines): enough for the usage counter and the statistics, which read only the stored totals.</summary>
+    private Task InsertOrderAsync(Guid customerId, string no, decimal total, decimal paid, string status = "pending") => factory.ExecuteAsync($"""
+        INSERT INTO sales.orders (id, order_no, customer_id, site, status, stage, order_date, due_date, total, paid, door_count, stage_changed_at, created_at)
+        VALUES (gen_random_uuid(), '{no}', '{customerId}', 'موقع', '{status}', 0, current_date, current_date, {total.ToString(System.Globalization.CultureInfo.InvariantCulture)}, {paid.ToString(System.Globalization.CultureInfo.InvariantCulture)}, 1, now(), now());
+        """);
+
     [Fact]
     public async Task S4_1_a_valid_customer_is_201_with_etag_location_audit_activity_and_an_event()
     {
@@ -203,7 +209,7 @@ public sealed class CustomerTests(ApiFactory factory) : IAsyncLifetime
         var busy = await CrmApi.CreateCustomerAsync(owner, CrmApi.NewCustomer("عميل عنده طلب"));
 
         var deleted = await IdentityApi.SendAsync(owner, HttpMethod.Delete, $"/api/v1/customers/{CrmApi.IdOf(free)}", CrmApi.Etag(free));
-        factory.CustomerUsage.Count = 1;
+        await InsertOrderAsync(CrmApi.IdOf(busy), "ORD-2026-90001", 100m, 0m);
         var refused = await IdentityApi.SendAsync(owner, HttpMethod.Delete, $"/api/v1/customers/{CrmApi.IdOf(busy)}", CrmApi.Etag(busy));
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
 
@@ -237,12 +243,14 @@ public sealed class CustomerTests(ApiFactory factory) : IAsyncLifetime
     public async Task S4_9_the_list_sorts_by_outstanding_in_sql_and_the_statistics_match()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
-        await factory.ExecuteAsync($"""
-            INSERT INTO test.probe_customer_stats (customer_id, orders, total, paid) VALUES
-              ('{CrmSeedCatalog.CustomerId(1)}', 3, 1000, 400),
-              ('{CrmSeedCatalog.CustomerId(2)}', 2, 500, 500),
-              ('{CrmSeedCatalog.CustomerId(3)}', 1, 800, 100);
-            """);
+        await factory.ExecuteAsync("TRUNCATE sales.orders CASCADE");
+        await InsertOrderAsync(CrmSeedCatalog.CustomerId(1), "ORD-2026-90001", 500m, 200m);
+        await InsertOrderAsync(CrmSeedCatalog.CustomerId(1), "ORD-2026-90002", 300m, 100m);
+        await InsertOrderAsync(CrmSeedCatalog.CustomerId(1), "ORD-2026-90003", 200m, 100m);
+        await InsertOrderAsync(CrmSeedCatalog.CustomerId(2), "ORD-2026-90004", 300m, 300m);
+        await InsertOrderAsync(CrmSeedCatalog.CustomerId(2), "ORD-2026-90005", 200m, 200m);
+        await InsertOrderAsync(CrmSeedCatalog.CustomerId(3), "ORD-2026-90006", 800m, 100m);
+        await InsertOrderAsync(CrmSeedCatalog.CustomerId(4), "ORD-2026-90007", 999m, 0m, "cancelled");
         await DropCacheAsync();
 
         var list = await CrmApi.CustomersAsync(owner, "sort=-outstanding&pageSize=5");

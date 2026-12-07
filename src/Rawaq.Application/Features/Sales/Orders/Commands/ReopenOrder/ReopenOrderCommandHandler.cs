@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+using Rawaq.Application.Abstractions.Activity;
+using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Messaging;
+using Rawaq.Application.Abstractions.Time;
+using Rawaq.Application.Features.Sales.Orders.Common;
+using Rawaq.Domain.Common;
+using Rawaq.Domain.Crm;
+using Rawaq.Domain.Sales;
+
+namespace Rawaq.Application.Features.Sales.Orders.Commands.ReopenOrder;
+
+internal sealed class ReopenOrderCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, IActivityLog activity, IClock clock)
+    : ICommandHandler<ReopenOrderCommand, OrderResponse>
+{
+    public async ValueTask<Result<OrderResponse>> Handle(ReopenOrderCommand command, CancellationToken cancellationToken)
+    {
+        await locks.AcquireAsync(OrderLocks.For(command.Id), cancellationToken);
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == command.Id, cancellationToken);
+        if (order is null)
+        {
+            return OrderErrors.NotFound;
+        }
+
+        if (!order.HasVersion(command.ExpectedVersion))
+        {
+            return Error.StaleVersion;
+        }
+
+        if (order.Reopen(clock.UtcNow) is { IsFailure: true } refused)
+        {
+            return refused.Error;
+        }
+
+        activity.Write(ActivityKind.Order, ActivityTexts.OrderReopened(order.No), new ActivitySubject("orders", order.Id, order.No));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await OrderReader.LoadAsync(db, order.Id, clock.Today, cancellationToken) ?? throw new InvalidOperationException("The order that was just saved is missing.");
+    }
+}

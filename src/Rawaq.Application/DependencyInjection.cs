@@ -9,7 +9,12 @@ using Rawaq.Application.Common.Usage;
 using Rawaq.Application.Features.Catalog.Boms.Common;
 using Rawaq.Application.Abstractions.Crm;
 using Rawaq.Application.Features.Catalog.Products.Common;
+using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Sales;
 using Rawaq.Application.Features.Crm.Customers.Common;
+using Rawaq.Application.Features.Sales.Orders.Common;
+using Rawaq.Domain.Catalog;
+using Rawaq.Domain.Crm;
 using Rawaq.Application.Features.MasterData.Lookups.Common;
 using Rawaq.Application.Features.MasterData.Public.Common;
 using Rawaq.Application.Features.Identity.Sessions.Common;
@@ -55,10 +60,19 @@ public static class DependencyInjection
         services.TryAddSingleton<IStockItemReader, UnavailableStockItemReader>();
         services.AddScoped<BomCosting>();
 
-        // CRM (part 04): customers count as users of customer types; the order statistics answer zeros until the orders part replaces them.
+        // CRM (part 04): customers count as users of customer types; the order statistics are the orders part (06) below.
         services.AddLookupUsageCounter<CustomerTypeUsageCounter>();
-        services.TryAddScoped<ICustomerOrderStats, ZeroCustomerOrderStats>();
         services.AddScoped<ICustomerPhoneMatcher, CustomerPhoneMatcher>();
+
+        // Orders (part 06): the numbers, the stage service for parts 07 and 08, the customer statistics (replacing the zeros of part 04), and the usage counters
+        // that protect customers, products and door colours that orders use.
+        services.AddScoped<IOrderNumbers, OrderNumbers>();
+        services.AddScoped<OrderStageService>();
+        services.AddScoped<IOrderStageService>(sp => sp.GetRequiredService<OrderStageService>());
+        services.AddScoped<ICustomerOrderStats, CustomerOrderStats>();
+        services.AddScoped<IUsageCounter<Customer>, OrdersPerCustomerCounter>();
+        services.AddScoped<IUsageCounter<Product>, OrderItemsPerProductCounter>();
+        services.AddLookupUsageCounter<OrderColorUsageCounter>();
 
         return services;
     }

@@ -65,12 +65,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The stand-in for the inventory part (see <see cref="FakeStockItemReader"/>).</summary>
     public FakeStockItemReader StockReader => Services.GetRequiredService<FakeStockItemReader>();
 
-    /// <summary>The stand-in product usage counter (see <see cref="FakeProductUsage"/>).</summary>
-    public FakeProductUsage ProductUsage => Services.GetRequiredService<FakeProductUsage>();
-
-    /// <summary>The stand-in customer usage counter (see <see cref="FakeCustomerUsage"/>).</summary>
-    public FakeCustomerUsage CustomerUsage => Services.GetRequiredService<FakeCustomerUsage>();
-
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
@@ -92,6 +86,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedCatalogAsync();
         await Services.SeedCrmAsync();
         await Services.SeedSalesAsync();
+        await Services.SeedOrdersAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -186,11 +181,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedCatalogAsync();
         await Services.SeedCrmAsync();
         await Services.SeedSalesAsync();
+        await Services.SeedOrdersAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports", "customers", "contacts", "activities"]);
         StockReader.Reset();
-        ProductUsage.Count = 0;
-        CustomerUsage.Count = 0;
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -198,12 +192,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Empties the CRM tables, seeds them again (the development customers, contacts and activity lines), clears their cache entries, the audit, outbox and event stream.</summary>
     public async Task ResetCrmAsync()
     {
-        await ExecuteAsync("TRUNCATE crm.customers, crm.contacts, crm.activities, test.probe_customer_stats;");
+        await ExecuteAsync("TRUNCATE crm.customers, crm.contacts, crm.activities CASCADE; DELETE FROM numbering.counters WHERE scope IN ('order', 'quote');");
         await Services.SeedCrmAsync();
         await Services.SeedSalesAsync();
+        await Services.SeedOrdersAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers", "contacts", "activities", "reports"]);
-        CustomerUsage.Count = 0;
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers", "contacts", "activities", "reports", "orders", "quotes"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -215,6 +209,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedSalesAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["quotes", "activities", "master-data", "products"]);
+        await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
+    /// <summary>
+    /// Empties the orders (with their lines and payments, and by cascade the quotes that point at them), resets the order and quote counters, seeds the development quotes
+    /// and the 28 development orders again and clears caches, activity, audit, outbox and events, so an orders test starts from the documented seed.
+    /// </summary>
+    public async Task ResetOrdersAsync()
+    {
+        await ExecuteAsync("TRUNCATE sales.orders CASCADE; DELETE FROM numbering.counters WHERE scope IN ('order', 'quote');");
+        await Services.SeedSalesAsync();
+        await Services.SeedOrdersAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["orders", "quotes", "customers", "activities", "reports", "eta", "products", "master-data"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -270,12 +279,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.RemoveAll<IStockItemReader>();
             services.AddSingleton<FakeStockItemReader>();
             services.AddSingleton<IStockItemReader>(sp => sp.GetRequiredService<FakeStockItemReader>());
-            services.AddSingleton<FakeProductUsage>();
-            services.AddSingleton<IUsageCounter<Product>>(sp => sp.GetRequiredService<FakeProductUsage>());
-            services.RemoveAll<Rawaq.Application.Abstractions.Crm.ICustomerOrderStats>();
-            services.AddScoped<Rawaq.Application.Abstractions.Crm.ICustomerOrderStats, FakeCustomerOrderStats>();
-            services.AddSingleton<FakeCustomerUsage>();
-            services.AddSingleton<IUsageCounter<Customer>>(sp => sp.GetRequiredService<FakeCustomerUsage>());
             services.AddTransient<IEndpoint, ProbeEndpoints>();
 
             services.AddSingleton<RedisStreamPublisher>();
@@ -316,7 +319,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             created_at timestamptz NOT NULL, created_by uuid NULL, updated_at timestamptz NULL, updated_by uuid NULL);
         CREATE TABLE IF NOT EXISTS test.probe_restricted (id uuid PRIMARY KEY, name text NOT NULL);
         CREATE TABLE IF NOT EXISTS test.probe_orders (id uuid PRIMARY KEY, name text NOT NULL);
-        CREATE TABLE IF NOT EXISTS test.probe_customer_stats (customer_id uuid PRIMARY KEY, orders int NOT NULL, total numeric(12,3) NOT NULL, paid numeric(12,3) NOT NULL);
         """;
 }
 

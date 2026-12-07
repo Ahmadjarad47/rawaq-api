@@ -13,6 +13,10 @@ public static class ActivityTexts
     public static ActivityText OrderFromQuote(string orderNo, string quoteNo) =>
         new($"طلب جديد {orderNo} من عرض {quoteNo}", $"New order {orderNo} from quote {quoteNo}");
 
+    public static ActivityText OrderCancelled(string no) => new($"تم إلغاء الطلب {no}", $"Order {no} cancelled");
+
+    public static ActivityText OrderReopened(string no) => new($"تمت إعادة فتح الطلب {no}", $"Order {no} reopened");
+
     public static ActivityText StageChanged(string no, string stageAr, string stageEn) =>
         new($"{no} انتقل إلى {stageAr}", $"{no} moved to {stageEn}");
 

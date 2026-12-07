@@ -144,4 +144,15 @@ public sealed class Quote : AuditableEntity
     /// <summary>R16: only a <c>new</c> or <c>lost</c> quote that was never converted may be deleted (spam).</summary>
     public Result CanDelete() =>
         Status is QuoteStatus.New or QuoteStatus.Lost && OrderId is null ? Result.Success() : QuoteErrors.CannotDelete;
+
+    /// <summary>
+    /// Spec 06 R15: the order this quote became was deleted, so the quote goes back to <c>contacted</c> with no order (the database check keeps
+    /// <c>converted</c> and the order together).
+    /// </summary>
+    public void ReleaseOrder(DateTimeOffset now)
+    {
+        OrderId = null;
+        Status = QuoteStatus.Contacted;
+        StatusChangedAt = now;
+    }
 }

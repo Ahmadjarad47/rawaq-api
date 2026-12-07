@@ -1,0 +1,27 @@
+using Rawaq.Domain.Sales;
+
+namespace Rawaq.Application.Features.Sales.Orders.Common;
+
+/// <summary>
+/// An order row of the list (R16). <c>StatusKey</c> is the derived status (<c>overdue</c> for a late active order), <c>LateDays</c> is today minus the due date
+/// for a late order and 0 otherwise, <c>PaymentState</c> is <c>unpaid</c>, <c>partial</c> or <c>paid</c>, <c>StageKey</c> is the stage name (<c>measure</c>..<c>installed</c>).
+/// </summary>
+public sealed record OrderListItem(
+    Guid Id,
+    string No,
+    Guid CustomerId,
+    string CustomerName,
+    string Site,
+    OrderStatus Status,
+    string StatusKey,
+    int Stage,
+    string StageKey,
+    DateOnly OrderDate,
+    DateOnly DueDate,
+    int LateDays,
+    int DoorCount,
+    decimal Total,
+    decimal Paid,
+    decimal Due,
+    string PaymentState,
+    uint Version);

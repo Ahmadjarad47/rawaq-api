@@ -170,8 +170,9 @@ public sealed class ProductTests(ApiFactory factory) : IAsyncLifetime
     public async Task S03_8_a_product_the_orders_use_cannot_be_deleted_and_deactivating_it_works()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
-        var product = await CatalogApi.ProductAsync(owner, "pvc-modern-door");
-        factory.ProductUsage.Count = 3;
+        var slug = await factory.ScalarAsync("SELECT p.slug FROM catalog.products p JOIN sales.order_items i ON i.product_id = p.id GROUP BY p.slug ORDER BY count(DISTINCT i.order_id) DESC, p.slug LIMIT 1");
+        var orders = (int)await factory.CountAsync($"SELECT count(DISTINCT i.order_id) FROM sales.order_items i JOIN catalog.products p ON p.id = i.product_id WHERE p.slug = '{slug}'");
+        var product = await CatalogApi.ProductAsync(owner, slug);
 
         var delete = await IdentityApi.SendAsync(owner, HttpMethod.Delete, $"/api/v1/products/{CatalogApi.IdOf(product)}", CatalogApi.Etag(product));
         var problem = await IdentityApi.JsonAsync(delete);
@@ -181,9 +182,9 @@ public sealed class ProductTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("Product.InUse", problem.GetProperty("code").GetString());
         var usage = Assert.Single(problem.GetProperty("usage").EnumerateArray());
         Assert.Equal("orders", usage.GetProperty("source").GetString());
-        Assert.Equal(3, usage.GetProperty("n").GetInt32());
+        Assert.Equal(orders, usage.GetProperty("n").GetInt32());
         Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
-        Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM catalog.products WHERE slug = 'pvc-modern-door'"));
+        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM catalog.products WHERE slug = '{slug}'"));
     }
 
     [Fact]
