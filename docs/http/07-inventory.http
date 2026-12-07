@@ -49,6 +49,7 @@ Authorization: Bearer {{token}}
 ### 7) إنشاء صنف (stock.create): الرصيد 0، أو openingQty ← حركة adjust واحدة بمصدر opening ومرجع OPEN بنفس المعاملة. الرد 201 + Location + ETag
 ### qty ← 400 StockItem.QtyNotEditable (الكمية بحركة فقط). الفئة من stock-category فعّالة (422 StockItem.UnknownCategory / InactiveCategory)
 ### materialKey من مفاتيح محرك ETA (profile_white, profile_grey, board_wpc, film_walnut, film_oak, film_black, hinges, lock, handle, glass, edge) وفريد (409 StockItem.MaterialKeyTaken)
+### leadDays (الجزء 12): مدة توريد المادة بأيام العمل 0..365، null = الافتراضي من إعدادات التخطيط. 400 StockItem.LeadDaysInvalid
 POST {{api}}/stock
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -62,6 +63,7 @@ Content-Type: application/json
   "supplier": "الخليج للبلاستيك",
   "materialKey": null,
   "active": true,
+  "leadDays": 12,
   "openingQty": 100
 }
 

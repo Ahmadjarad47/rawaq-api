@@ -18,5 +18,6 @@ internal abstract class StockItemDraftValidator<TCommand> : AbstractValidator<TC
             .Must(v => v is not { } c || (c is >= 0 and <= StockItem.MaxCost && decimal.Round(c, 3) == c)).WithMessage("التكلفة من 0 إلى 999,999.999 بثلاث خانات عشرية كحد أقصى.");
         RuleFor(c => c.Supplier).Must(v => (v?.Trim().Length ?? 0) <= StockItem.SupplierMaxLength).WithMessage("اسم المورد يجب ألا يتجاوز 120 حرفاً.");
         RuleFor(c => c.MaterialKey).Must(v => string.IsNullOrWhiteSpace(v) || MaterialKeys.IsKnown(v.Trim())).WithMessage("مفتاح المادة غير معروف.");
+        RuleFor(c => c.LeadDays).Must(v => v is null or (>= 0 and <= StockItem.MaxLeadDays)).WithMessage("مدة التوريد من 0 إلى 365 يوماً.");
     }
 }

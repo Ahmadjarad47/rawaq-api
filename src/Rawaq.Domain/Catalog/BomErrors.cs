@@ -16,14 +16,21 @@ public static class BomErrors
     /// <summary>R11.</summary>
     public static readonly Error WasteInvalid = Error.Validation("Bom.WasteInvalid", "نسبة الهدر من 0 إلى 100.");
 
-    /// <summary>R11.</summary>
-    public static readonly Error DuplicateItem = Error.Validation("Bom.DuplicateItem", "المادة نفسها مكررة في أكثر من بند. اجمع الكميات في بند واحد.");
+    /// <summary>R11 and R3 (part 12): the same item twice for the same colour (or twice with no colour).</summary>
+    public static readonly Error DuplicateItem = Error.Validation("Bom.DuplicateItem", "المادة نفسها مكررة لنفس اللون في أكثر من بند. اجمع الكميات في بند واحد.");
+
+    /// <summary>R3 (part 12).</summary>
+    public static readonly Error ColorInvalid = Error.Validation("Bom.ColorInvalid", "لون البند حتى 40 حرفاً.");
 
     /// <summary>R11.</summary>
     public static readonly Error TooManyLines = Error.Validation("Bom.TooManyLines", "حد أقصى 100 بند لكل قائمة مواد.");
 
     /// <summary>R12.</summary>
     public static readonly Error MinutesInvalid = Error.Validation("Bom.MinutesInvalid", "دقائق كل مرحلة من 0 إلى 9999 (خانتان عشريتان).");
+
+    /// <summary>R3 (part 12): a line colour that is not one of the product's colours. <c>colors</c> lists the product's colours.</summary>
+    public static Error UnknownColor(IReadOnlyList<string> colors) =>
+        Error.Failure("Bom.UnknownColor", "لون أحد البنود ليس من ألوان المنتج.").WithExtension("colors", colors);
 
     /// <summary>R13. <c>itemIds</c> lists the materials that were not found.</summary>
     public static Error UnknownStockItem(IReadOnlyList<Guid> itemIds) =>

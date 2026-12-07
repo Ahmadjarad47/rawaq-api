@@ -140,7 +140,10 @@ public sealed class PurchaseOrderTests(ApiFactory factory) : IAsyncLifetime
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         const string expectedSql = """
             WITH demand AS (
-                SELECT bl.stock_item_id AS item_id, sum(oi.qty * bl.qty_per_door * (1 + bl.waste_pct / 100.0)) AS required
+                SELECT bl.stock_item_id AS item_id, sum(oi.qty * bl.qty_per_door * (1 + bl.waste_pct / 100.0) * CASE
+                    WHEN bl.color IS NULL THEN 1
+                    WHEN oi.color IS NULL THEN 1.0 / greatest((SELECT count(*) FROM catalog.product_colors c WHERE c.product_id = bl.product_id), 1)
+                    WHEN bl.color = oi.color THEN 1 ELSE 0 END) AS required
                 FROM sales.order_items oi
                 JOIN sales.orders o ON o.id = oi.order_id AND o.status IN ('pending', 'in-progress')
                 JOIN catalog.bom_lines bl ON bl.product_id = oi.product_id

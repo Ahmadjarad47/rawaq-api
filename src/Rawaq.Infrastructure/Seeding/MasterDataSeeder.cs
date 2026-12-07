@@ -62,7 +62,7 @@ public sealed class MasterDataSeeder(ApplicationDbContext db, IDbLocks locks)
         }
 
         var created = AppSettings.Create(
-            MasterDataSeedCatalog.Sizes, MasterDataSeedCatalog.Presets, MasterDataSeedCatalog.Contact, MasterDataSeedCatalog.Production);
+            MasterDataSeedCatalog.Sizes, MasterDataSeedCatalog.Presets, MasterDataSeedCatalog.Contact, MasterDataSeedCatalog.Production, MasterDataSeedCatalog.Planning);
         db.AppSettings.Add(created.IsSuccess ? created.Value : throw new InvalidOperationException($"Bad settings seed: {created.Error.Code}"));
         await db.SaveChangesAsync(cancellationToken);
     }

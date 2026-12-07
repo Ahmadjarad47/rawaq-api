@@ -56,7 +56,7 @@ public sealed class InventorySeedTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(5, await factory.CountAsync("SELECT count(*) FROM inventory.po_lines"));
         Assert.Equal(9, await factory.CountAsync("SELECT value FROM numbering.counters WHERE scope = 'voucher' AND year = 0"));
         Assert.Equal(3, await factory.CountAsync("SELECT value FROM numbering.counters WHERE scope = 'purchase-order' AND year = 0"));
-        Assert.Equal(81, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
+        Assert.Equal(96, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class InventorySeedTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(20, await factory.CountAsync("SELECT count(*) FROM inventory.stock_moves"));
         Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM inventory.vouchers"));
         Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM inventory.purchase_orders"));
-        Assert.Equal(81, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
+        Assert.Equal(96, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
     }
 
     [Fact]

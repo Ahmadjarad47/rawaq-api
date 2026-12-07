@@ -33,19 +33,19 @@ public sealed class InventoryBomTests(ApiFactory factory) : IAsyncLifetime
         var inUse = await IdentityApi.JsonAsync(delete);
 
         Assert.True(bom.GetProperty("costAvailable").GetBoolean());
-        Assert.Equal(8, lines.Count);
+        Assert.Equal(10, lines.Count);
         Assert.Equal("بروفايل PVC أبيض", lines[0].GetProperty("itemName").GetString());
         Assert.Equal("متر", lines[0].GetProperty("unit").GetString());
         Assert.Equal(9.87m, lines[0].GetProperty("qtyWithWaste").GetDecimal());
         Assert.Equal(13.818m, lines[0].GetProperty("lineCost").GetDecimal());
-        Assert.Equal(27.05m, bom.GetProperty("materialCost").GetDecimal());
+        Assert.Equal(27.544m, bom.GetProperty("materialCost").GetDecimal());
         Assert.All(lines, l => Assert.NotEqual(JsonValueKind.Null, l.GetProperty("itemName").ValueKind));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, unknown.StatusCode);
         Assert.Equal("Bom.UnknownStockItem", problem.GetProperty("code").GetString());
         Assert.Equal([ghost.ToString()], problem.GetProperty("itemIds").EnumerateArray().Select(i => i.GetString()));
         Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
         Assert.Equal("StockItem.InUse", inUse.GetProperty("code").GetString());
-        Assert.Contains(inUse.GetProperty("usage").EnumerateArray(), u => u.GetProperty("source").GetString() == "bom-lines" && u.GetProperty("n").GetInt32() == 2);
+        Assert.Contains(inUse.GetProperty("usage").EnumerateArray(), u => u.GetProperty("source").GetString() == "bom-lines" && u.GetProperty("n").GetInt32() == 8);
     }
 
     [Fact]
@@ -66,10 +66,10 @@ public sealed class InventoryBomTests(ApiFactory factory) : IAsyncLifetime
 
         decimal Material(JsonElement list) => list.EnumerateArray().Single(r => r.GetProperty("productId").GetGuid() == productId).GetProperty("materialCost").GetDecimal();
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(27.05m, before.GetProperty("materialCost").GetDecimal());
-        Assert.Equal(28.05m, after.GetProperty("materialCost").GetDecimal());
-        Assert.Equal(27.05m, Material(listBefore));
-        Assert.Equal(28.05m, Material(listAfter));
+        Assert.Equal(27.544m, before.GetProperty("materialCost").GetDecimal());
+        Assert.Equal(28.544m, after.GetProperty("materialCost").GetDecimal());
+        Assert.Equal(27.544m, Material(listBefore));
+        Assert.Equal(28.544m, Material(listAfter));
         Assert.Equal(1m, profileAfter - profileBefore);
     }
 
@@ -89,7 +89,7 @@ public sealed class InventoryBomTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(10, list.GetArrayLength());
         Assert.InRange(queries, 1, 12); // a few reads whatever the number of BOMs (no query per BOM)
-        Assert.Equal(81, lineCounts.Sum());
+        Assert.Equal(96, lineCounts.Sum());
         Assert.Equal(list.EnumerateArray().Select(b => b.GetProperty("lineCount").GetInt32()), lineCounts);
         foreach (var bom in list.EnumerateArray())
         {
@@ -105,7 +105,7 @@ public sealed class InventoryBomTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_bom_list_costs_come_from_the_sql_join_and_equal_the_sum_of_the_lines_to_the_millime()
+    public async Task The_bom_list_costs_come_from_the_sql_join_and_equal_the_colour_weighted_sum_of_the_lines_to_the_millime()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var expected = new Dictionary<Guid, decimal>();
@@ -113,7 +113,7 @@ public sealed class InventoryBomTests(ApiFactory factory) : IAsyncLifetime
         {
             await connection.OpenAsync();
             await using var command = new Npgsql.NpgsqlCommand(
-                "SELECT l.product_id, sum(round(round(l.qty_per_door * (1 + l.waste_pct / 100.0), 4) * i.cost, 3)) FROM catalog.bom_lines l JOIN inventory.stock_items i ON i.id = l.stock_item_id GROUP BY l.product_id",
+                "SELECT l.product_id, round(sum(round(round(l.qty_per_door * (1 + l.waste_pct / 100.0), 4) * i.cost, 3) * CASE WHEN l.color IS NULL THEN 1 ELSE 1.0 / greatest((SELECT count(*) FROM catalog.product_colors c WHERE c.product_id = l.product_id), 1) END), 3) FROM catalog.bom_lines l JOIN inventory.stock_items i ON i.id = l.stock_item_id GROUP BY l.product_id",
                 connection);
             await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync())

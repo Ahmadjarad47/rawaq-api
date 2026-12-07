@@ -19,5 +19,7 @@ public interface IStockItemDraftCommand
 
     bool? Active { get; }
 
+    int? LeadDays { get; }
+
     bool QtySent { get; }
 }

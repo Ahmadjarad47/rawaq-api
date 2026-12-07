@@ -21,4 +21,9 @@ public static class SettingsErrors
     public static Error ProductionInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.ProductionInvalid", "أيام العمل من 0 إلى 6 بدون تكرار (يوم واحد على الأقل) والساعات من 1 إلى 24.")
             .WithExtension("failedRules", failedRules);
+
+    /// <summary>R1 (part 12). Rules: <c>efficiency</c>, <c>setup</c>, <c>wait</c>, <c>rework</c>, <c>delivery</c>, <c>bigOrderDoors</c>, <c>bigOrderDelivery</c>, <c>minLead</c>, <c>supplierLead</c>.</summary>
+    public static Error PlanningInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.PlanningInvalid", "بيانات التخطيط غير صحيحة: الكفاءة 50 إلى 100، إعادة التصنيع 0 إلى 50، الانتظار 0 إلى 240 ساعة، التجهيز 0 إلى 1440 دقيقة، التوصيل 0 إلى 30 يوماً (وللطلبات الكبيرة ليس أقل منه)، الحد الأدنى 0 إلى 120، مدة التوريد 0 إلى 365.")
+            .WithExtension("failedRules", failedRules);
 }

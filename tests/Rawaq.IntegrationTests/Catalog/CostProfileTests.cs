@@ -95,7 +95,7 @@ public sealed class CostProfileTests(ApiFactory factory) : IAsyncLifetime
         var seeded = Row(rows, CatalogApi.IdOf(await CatalogApi.ProductAsync(owner, "wpc-luxury-door")));
         Assert.Equal(105.235m, seeded.GetProperty("unitCost").GetDecimal());
         Assert.False(seeded.GetProperty("lowMargin").GetBoolean());
-        Assert.Equal(60.916m, seeded.GetProperty("bomMaterialCost").GetDecimal());
+        Assert.Equal(61.364m, seeded.GetProperty("bomMaterialCost").GetDecimal());
         Assert.Equal(1, (await CatalogApi.CostProfilesAsync(owner)).EnumerateArray().Count(r => r.GetProperty("lowMargin").GetBoolean()));
     }
 

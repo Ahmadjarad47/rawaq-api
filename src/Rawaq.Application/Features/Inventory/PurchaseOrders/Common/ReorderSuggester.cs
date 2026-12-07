@@ -9,7 +9,7 @@ namespace Rawaq.Application.Features.Inventory.PurchaseOrders.Common;
 
 /// <summary>
 /// R18: the reorder suggestions. Each active item at or below its minimum needs <c>max(2 x min - qty, 0)</c> (the partial index <c>ix_stock_items_low</c>); with <c>includeBom</c> the
-/// shortage of the active orders is added (their lines x the BOM lines, <c>qty x qtyPerDoor x (1 + waste / 100)</c>, less the balance) and the larger of the two wins per item. The quantity
+/// shortage of the active orders is added (their lines x the BOM lines, <c>qty x qtyPerDoor x (1 + waste / 100)</c>, only the lines of the order colour and those with no colour, less the balance) and the larger of the two wins per item. The quantity
 /// already on order (draft and sent purchase orders, <c>ix_purchase_orders_open</c>) is taken off, the rest rounded up, a quantity of zero or less dropped, and the lines grouped by the
 /// trimmed supplier (none gives an empty name) at the item's current cost. Four small indexed reads, nothing cached: the callers decide.
 /// </summary>
@@ -71,13 +71,28 @@ internal sealed class ReorderSuggester(IApplicationDbContext db)
     /// <summary>The demand of the pending and in-progress orders on every material, less the balance; an item keeps the larger of its two needs (the front end <c>mergeShortages</c>).</summary>
     private async Task AddBomShortagesAsync(Dictionary<Guid, (decimal Qty, string Reason)> needs, CancellationToken cancellationToken)
     {
-        var required = await (from oi in db.Set<OrderItem>().AsNoTracking()
-                              join o in db.Orders.AsNoTracking() on oi.OrderId equals o.Id
-                              where o.Status == OrderStatus.Pending || o.Status == OrderStatus.InProgress
-                              join bl in db.Set<BomLine>().AsNoTracking() on oi.ProductId equals bl.ProductId
-                              group new { oi.Qty, bl.QtyPerDoor, bl.WastePct } by bl.StockItemId into g
-                              select new { ItemId = g.Key, Required = g.Sum(x => x.Qty * x.QtyPerDoor * (1 + x.WastePct / 100m)) })
+        // Part 12: grouped in SQL by (item, product, line colour, order colour); the colour weight is applied to those few groups in memory. A line with no colour counts in full;
+        // a colour line counts in full for the order's colour, not at all for another colour, and for an order with no colour is spread over the product's colours (1 / colour count).
+        var groups = await (from oi in db.Set<OrderItem>().AsNoTracking()
+                            join o in db.Orders.AsNoTracking() on oi.OrderId equals o.Id
+                            where o.Status == OrderStatus.Pending || o.Status == OrderStatus.InProgress
+                            join bl in db.Set<BomLine>().AsNoTracking() on oi.ProductId equals bl.ProductId
+                            group new { oi.Qty, bl.QtyPerDoor, bl.WastePct } by new { bl.StockItemId, bl.ProductId, LineColor = bl.Color, OrderColor = oi.Color } into g
+                            select new { g.Key.StockItemId, g.Key.ProductId, g.Key.LineColor, g.Key.OrderColor, Required = g.Sum(x => x.Qty * x.QtyPerDoor * (1 + x.WastePct / 100m)) })
             .ToListAsync(cancellationToken);
+        var colorCounts = groups.Count == 0
+            ? []
+            : await db.Set<ProductColor>().AsNoTracking().GroupBy(c => c.ProductId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, cancellationToken);
+        var required = groups
+            .GroupBy(g => g.StockItemId)
+            .Select(g => new
+            {
+                ItemId = g.Key,
+                Required = g.Sum(x => x.Required * (x.LineColor is null ? 1m
+                    : x.OrderColor is null ? 1m / Math.Max(colorCounts.GetValueOrDefault(x.ProductId), 1)
+                    : x.LineColor == x.OrderColor ? 1m : 0m)),
+            })
+            .ToList();
         if (required.Count == 0)
         {
             return;

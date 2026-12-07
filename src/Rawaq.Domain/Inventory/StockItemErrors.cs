@@ -20,6 +20,9 @@ public static class StockItemErrors
 
     public static readonly Error CostInvalid = Error.Validation("StockItem.CostInvalid", "التكلفة من 0 إلى 999,999.999 بثلاث خانات عشرية كحد أقصى.");
 
+    /// <summary>R2 (part 12).</summary>
+    public static readonly Error LeadDaysInvalid = Error.Validation("StockItem.LeadDaysInvalid", "مدة التوريد من 0 إلى 365 يوماً.");
+
     public static readonly Error MaterialKeyInvalid = Error.Validation("StockItem.MaterialKeyInvalid", "مفتاح المادة غير معروف.");
 
     /// <summary>R1.</summary>

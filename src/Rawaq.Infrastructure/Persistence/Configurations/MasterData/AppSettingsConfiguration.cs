@@ -21,6 +21,15 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             t.HasCheckConstraint("ck_settings_contact_whatsapp", "contact_whatsapp ~ '^[0-9]{8,15}$'");
             t.HasCheckConstraint("ck_settings_working_days", "cardinality(working_days) BETWEEN 1 AND 7 AND working_days <@ ARRAY[0,1,2,3,4,5,6]::smallint[]");
             t.HasCheckConstraint("ck_settings_hours_per_day", "hours_per_day BETWEEN 1 AND 24");
+            t.HasCheckConstraint("ck_settings_efficiency_pct", "efficiency_pct BETWEEN 50 AND 100");
+            t.HasCheckConstraint("ck_settings_setup_minutes_per_order", "setup_minutes_per_order BETWEEN 0 AND 1440");
+            t.HasCheckConstraint("ck_settings_wait_hours", "wait_hours BETWEEN 0 AND 240");
+            t.HasCheckConstraint("ck_settings_rework_pct", "rework_pct BETWEEN 0 AND 50");
+            t.HasCheckConstraint("ck_settings_delivery_days", "delivery_days BETWEEN 0 AND 30");
+            t.HasCheckConstraint("ck_settings_big_order_doors", "big_order_doors BETWEEN 1 AND 10000");
+            t.HasCheckConstraint("ck_settings_big_order_delivery_days", "big_order_delivery_days BETWEEN delivery_days AND 30");
+            t.HasCheckConstraint("ck_settings_min_lead_days", "min_lead_days BETWEEN 0 AND 120");
+            t.HasCheckConstraint("ck_settings_default_supplier_lead_days", "default_supplier_lead_days BETWEEN 0 AND 365");
         });
 
         builder.HasKey(s => s.Id);
@@ -28,6 +37,15 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.ContactWhatsapp).HasMaxLength(15);
         builder.Property(s => s.ContactEmail).HasMaxLength(254);
         builder.Property(s => s.HoursPerDay).HasPrecision(4, 1);
+        builder.Property(s => s.EfficiencyPct).HasPrecision(5, 2).HasDefaultValue(100m);
+        builder.Property(s => s.WaitHours).HasPrecision(6, 2).HasDefaultValue(0m);
+        builder.Property(s => s.ReworkPct).HasPrecision(5, 2).HasDefaultValue(0m);
+        builder.Property(s => s.SetupMinutesPerOrder).HasDefaultValue(0);
+        builder.Property(s => s.DeliveryDays).HasDefaultValue(1);
+        builder.Property(s => s.BigOrderDoors).HasDefaultValue(30);
+        builder.Property(s => s.BigOrderDeliveryDays).HasDefaultValue(2);
+        builder.Property(s => s.MinLeadDays).HasDefaultValue(0);
+        builder.Property(s => s.DefaultSupplierLeadDays).HasDefaultValue(5);
         builder.Property(s => s.WorkingDays).HasColumnType("smallint[]");
 
         // A small value that is always read whole, never queried inside: a json array of {w, h}.

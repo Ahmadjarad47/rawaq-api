@@ -114,6 +114,7 @@ Authorization: Bearer {{token}}
 
 ### 14) حفظ قائمة المواد (bom.edit). البنود بتنستبدل كاملة ورقم البند = ترتيبها. الأول: 201 بدون If-Match وبيحتاج bom.create كمان (403 Auth.Forbidden). بعده: 200 مع If-Match
 ### 400: Bom.DuplicateItem (مادة مكررة) / Bom.QtyInvalid (الكمية > 0) / Bom.WasteInvalid (الهدر 0 إلى 100) / Bom.LineItemRequired / Bom.TooManyLines (100) / Bom.MinutesInvalid (0 إلى 9999)
+### الجزء 12: لكل بند color (من ألوان المنتج، أو null = كل الألوان) وscalesWithArea (الافتراضي false). المادة نفسها مسموحة بلونين مختلفين. 422 Bom.UnknownColor مع colors
 ### 422 Bom.UnknownStockItem لمادة مش موجودة في المخزون (itemIds بالمواد الناقصة)
 PUT {{api}}/boms/00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{token}}
@@ -122,7 +123,7 @@ Content-Type: application/json
 
 {
   "lines": [
-    { "itemId": "00000000-0000-0000-0000-000000000001", "qtyPerDoor": 9.4, "wastePct": 5 },
+    { "itemId": "00000000-0000-0000-0000-000000000001", "qtyPerDoor": 9.4, "wastePct": 5, "color": "white", "scalesWithArea": true },
     { "itemId": "00000000-0000-0000-0000-000000000002", "qtyPerDoor": 3, "wastePct": 0 }
   ],
   "processMinutes": { "cutting": 18, "assembly": 30, "finishing": 10, "packing": 6 }

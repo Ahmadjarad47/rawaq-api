@@ -60,6 +60,7 @@ GET {{api}}/insights/dashboard
 Authorization: Bearer {{token}}
 If-None-Match: "h-replace-with-the-etag-of-the-previous-answer"
 
-### 12) لقطة تقدير موعد التسليم (مجهول، حد public-read): { today, stock{materialKey:qty}, minStock{materialKey:min}, openOrdersLoad, stations{cutting,assembly,finishing,packing}, minutesPerDoor{…} }
+### 12) لقطة تقدير موعد التسليم (مجهول، حد public-read): { today, stock{materialKey:qty}, minStock{materialKey:min}, openOrdersLoad, stations{cutting,assembly,finishing,packing}, minutesPerDoor{…},
+###     (الجزء 12) workingDays[], hoursPerDay, planning{…}, leadDays{materialKey:days}, boms{productId:{refWidth, refHeight, minutes{…}, lines[{key, qty, color, scalesWithArea}]}} }
 ###     بلا أسعار ولا تكاليف ولا أسماء ولا عملاء ولا أرقام طلبات. Cache-Control: public, max-age=30
 GET {{api}}/public/eta-snapshot

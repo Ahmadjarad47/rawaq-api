@@ -11,7 +11,7 @@ internal sealed class CreateStockItemEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app) =>
         app.MapPost("stock", async (StockItemRequest r, HttpResponse response, ISender sender, CancellationToken ct) =>
                 (await sender.Send(
-                        new CreateStockItemCommand(r.Name ?? string.Empty, r.Category ?? string.Empty, r.Unit ?? string.Empty, r.MinQty, r.Cost, r.Supplier, r.MaterialKey, r.Active, r.OpeningQty, r.Qty is not null),
+                        new CreateStockItemCommand(r.Name ?? string.Empty, r.Category ?? string.Empty, r.Unit ?? string.Empty, r.MinQty, r.Cost, r.Supplier, r.MaterialKey, r.Active, r.LeadDays, r.OpeningQty, r.Qty is not null),
                         ct))
                     .ToCreatedETagResult(response, i => i.Version, i => "/api/v1/stock/" + i.Id))
             .RequireAuthorization(Permissions.StockCreate)

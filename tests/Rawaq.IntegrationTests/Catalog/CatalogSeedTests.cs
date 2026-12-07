@@ -44,7 +44,7 @@ public sealed class CatalogSeedTests(ApiFactory factory) : IAsyncLifetime
     public async Task The_ten_bom_headers_have_the_front_end_minutes_and_the_81_seed_lines()
     {
         Assert.Equal(10, await factory.CountAsync("SELECT count(*) FROM catalog.boms"));
-        Assert.Equal(81, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
+        Assert.Equal(96, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
         Assert.Equal("18.00,30.00,10.00,6.00", await factory.ScalarAsync("SELECT cutting_min || ',' || assembly_min || ',' || finishing_min || ',' || packing_min FROM catalog.boms b JOIN catalog.products p ON p.id = b.product_id WHERE p.slug = 'pvc-plain-door'"));
         Assert.Equal("34.00,52.00,48.00,12.00", await factory.ScalarAsync("SELECT cutting_min || ',' || assembly_min || ',' || finishing_min || ',' || packing_min FROM catalog.boms b JOIN catalog.products p ON p.id = b.product_id WHERE p.slug = 'wpc-luxury-door'"));
     }

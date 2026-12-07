@@ -15,6 +15,7 @@ public sealed class StockItem : AuditableEntity
     public const int SupplierMaxLength = 120;
     public const decimal MaxQty = 9_999_999.999m;
     public const decimal MaxCost = 999_999.999m;
+    public const int MaxLeadDays = 365;
 
     private StockItem()
     {
@@ -42,6 +43,9 @@ public sealed class StockItem : AuditableEntity
 
     /// <summary>The ETA engine key this item stands for (see <see cref="MaterialKeys"/>), or null.</summary>
     public string? MaterialKey { get; private set; }
+
+    /// <summary>Supply lead of this material in working days (R2, part 12); null = the default from the planning settings.</summary>
+    public int? LeadDays { get; private set; }
 
     public string Level => StockRules.Level(Qty, MinQty);
 
@@ -71,6 +75,11 @@ public sealed class StockItem : AuditableEntity
         if (d.Cost < 0 || d.Cost > MaxCost || decimal.Round(d.Cost, 3) != d.Cost)
         {
             return StockItemErrors.CostInvalid;
+        }
+
+        if (d.LeadDays is < 0 or > MaxLeadDays)
+        {
+            return StockItemErrors.LeadDaysInvalid;
         }
 
         if ((d.Supplier?.Trim().Length ?? 0) > SupplierMaxLength)
@@ -186,5 +195,6 @@ public sealed class StockItem : AuditableEntity
         Active = d.Active;
         Supplier = string.IsNullOrWhiteSpace(d.Supplier) ? null : d.Supplier.Trim();
         MaterialKey = d.MaterialKey;
+        LeadDays = d.LeadDays;
     }
 }

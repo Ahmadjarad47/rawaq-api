@@ -34,12 +34,12 @@ public sealed class EtaSnapshotTests(ApiFactory factory) : IAsyncLifetime
         var text = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        foreach (var forbidden in new[] { "cost", "price", "name", "customer", "ORD-", "supplier", "unit" })
+        foreach (var forbidden in new[] { "cost", "price", "name", "customer", "ORD-", "unit" })
         {
             Assert.DoesNotContain(forbidden, text, StringComparison.OrdinalIgnoreCase);
         }
 
-        Assert.Equal(["today", "stock", "minStock", "openOrdersLoad", "stations", "minutesPerDoor"], JsonDocument.Parse(text).RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["today", "stock", "minStock", "openOrdersLoad", "stations", "minutesPerDoor", "workingDays", "hoursPerDay", "planning", "leadDays", "boms"], JsonDocument.Parse(text).RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal("public, max-age=30", response.Headers.CacheControl!.ToString());
         Assert.Equal(Today(), JsonDocument.Parse(text).RootElement.GetProperty("today").GetString());
     }
@@ -54,8 +54,10 @@ public sealed class EtaSnapshotTests(ApiFactory factory) : IAsyncLifetime
         var stock = snapshot.GetProperty("stock");
         Assert.Equal(0, stock.GetProperty("film_walnut").GetDecimal());
         Assert.Equal(500, snapshot.GetProperty("minStock").GetProperty("profile_grey").GetDecimal());
-        Assert.Equal(MaterialKeys.All.Order(), stock.EnumerateObject().Select(p => p.Name).Order());
-        Assert.Equal(MaterialKeys.All.Order(), snapshot.GetProperty("minStock").EnumerateObject().Select(p => p.Name).Order());
+        // Part 12 (R5): the three seeded items with no material key are in BOMs of active products, so they are tracked under their ids.
+        Assert.Equal(MaterialKeys.All.Count + 3, stock.EnumerateObject().Count());
+        Assert.Equal(MaterialKeys.All.Order(), stock.EnumerateObject().Select(p => p.Name).Where(n => !Guid.TryParse(n, out _)).Order());
+        Assert.Equal(stock.EnumerateObject().Select(p => p.Name).Order(), snapshot.GetProperty("minStock").EnumerateObject().Select(p => p.Name).Order());
         foreach (var key in MaterialKeys.All)
         {
             var qty = await factory.ScalarAsync($"SELECT qty FROM inventory.stock_items WHERE material_key = '{key}' AND active");
@@ -64,7 +66,7 @@ public sealed class EtaSnapshotTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task S9_12_an_inactive_item_and_an_item_without_a_material_key_are_not_tracked()
+    public async Task S9_12_an_inactive_item_and_an_item_outside_every_active_bom_without_a_material_key_are_not_tracked()
     {
         using var anonymous = factory.CreateBareClient();
         await factory.ExecuteAsync("UPDATE inventory.stock_items SET active = false WHERE material_key = 'glass'");
@@ -74,8 +76,10 @@ public sealed class EtaSnapshotTests(ApiFactory factory) : IAsyncLifetime
 
         Assert.False(snapshot.GetProperty("stock").TryGetProperty("glass", out _));
         Assert.False(snapshot.GetProperty("minStock").TryGetProperty("glass", out _));
-        Assert.Equal(10, snapshot.GetProperty("stock").EnumerateObject().Count());
-        Assert.Equal(await factory.CountAsync("SELECT count(*) FROM inventory.stock_items WHERE active AND material_key IS NOT NULL"), snapshot.GetProperty("stock").EnumerateObject().Count());
+        Assert.Equal(13, snapshot.GetProperty("stock").EnumerateObject().Count());
+        Assert.Equal(
+            await factory.CountAsync("SELECT count(*) FROM inventory.stock_items i WHERE i.active AND (i.material_key IS NOT NULL OR EXISTS (SELECT 1 FROM catalog.bom_lines l WHERE l.stock_item_id = i.id))"),
+            snapshot.GetProperty("stock").EnumerateObject().Count());
     }
 
     [Fact]
@@ -204,7 +208,7 @@ public sealed class EtaSnapshotTests(ApiFactory factory) : IAsyncLifetime
         var responses = await Task.WhenAll(Enumerable.Range(0, 60).Select(_ => anonymous.GetStringAsync(Url)));
 
         Assert.Single(responses.Distinct());
-        Assert.Equal(4, factory.Sql.Count - before);
+        Assert.Equal(7, factory.Sql.Count - before);
     }
 
     [Fact]

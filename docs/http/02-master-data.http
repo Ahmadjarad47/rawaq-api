@@ -129,6 +129,16 @@ Content-Type: application/json
 
 { "workingDays": [0, 1, 2, 3, 4], "hoursPerDay": 8 }
 
+### 12b) بيانات التخطيط (الجزء 12): efficiencyPct 50..100، reworkPct 0..50، waitHours 0..240، setupMinutesPerOrder 0..1440، deliveryDays 0..30،
+### bigOrderDoors 1..10000، bigOrderDeliveryDays من deliveryDays إلى 30، minLeadDays 0..120، defaultSupplierLeadDays 0..365. صلاحية setup.edit.
+### 400 Settings.PlanningInvalid مع failedRules: efficiency, setup, wait, rework, delivery, bigOrderDoors, bigOrderDelivery, minLead, supplierLead
+PUT {{api}}/settings/planning
+Authorization: Bearer {{token}}
+If-Match: {{settingsEtag}}
+Content-Type: application/json
+
+{ "efficiencyPct": 100, "setupMinutesPerOrder": 0, "waitHours": 0, "reworkPct": 0, "deliveryDays": 1, "bigOrderDoors": 30, "bigOrderDeliveryDays": 2, "minLeadDays": 0, "defaultSupplierLeadDays": 5 }
+
 ### بعد أي تعديل الـ ETag القديم بيصير 412 Concurrency.Stale (حتى لو من صفحة تانية)، وبدون If-Match: 428
 
 ### ============================ مشاريع الموقع ============================

@@ -16,5 +16,6 @@ public sealed record CreateStockItemCommand(
     string? Supplier,
     string? MaterialKey,
     bool? Active,
+    int? LeadDays,
     decimal? OpeningQty,
     bool QtySent) : ICommand<StockItemResponse>, ITransactionalCommand, IStockItemDraftCommand;
