@@ -28,9 +28,9 @@ public sealed class OrderSeeder(ApplicationDbContext db, IDbLocks locks, IClock 
             return;
         }
 
-        if (environment.IsProduction())
+        if (!environment.AllowsDemoData())
         {
-            throw new InvalidOperationException("Seed:Demo must not be enabled in production.");
+            throw new InvalidOperationException("Seed:Demo is allowed only in Development.");
         }
 
         var result = await db.InTransactionAsync(async token =>

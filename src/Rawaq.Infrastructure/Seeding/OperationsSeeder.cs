@@ -24,9 +24,9 @@ public sealed class OperationsSeeder(ApplicationDbContext db, IDbLocks locks, IC
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
         var demo = configuration.GetValue<bool>("Seed:Demo");
-        if (demo && environment.IsProduction())
+        if (demo && !environment.AllowsDemoData())
         {
-            throw new InvalidOperationException("Seed:Demo must not be enabled in production.");
+            throw new InvalidOperationException("Seed:Demo is allowed only in Development.");
         }
 
         var result = await db.InTransactionAsync(async token =>

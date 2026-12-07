@@ -21,9 +21,9 @@ public sealed class CatalogSeeder(ApplicationDbContext db, IDbLocks locks, IConf
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
         var demo = configuration.GetValue<bool>("Seed:Demo");
-        if (demo && environment.IsProduction())
+        if (demo && !environment.AllowsDemoData())
         {
-            throw new InvalidOperationException("Seed:Demo must not be enabled in production.");
+            throw new InvalidOperationException("Seed:Demo is allowed only in Development.");
         }
 
         var products = configuration.GetValue("Seed:Catalog", true);

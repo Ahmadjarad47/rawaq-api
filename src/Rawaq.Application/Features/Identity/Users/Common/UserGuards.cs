@@ -36,6 +36,33 @@ internal sealed class UserGuards(IApplicationDbContext db, IDbLocks locks, IUser
         return others == 0 ? UserErrors.LastActiveOwner : Result.Success();
     }
 
+    /// <summary>
+    /// R24: acting on ANOTHER user (reset, suspend, unlock, delete, edit ...) needs at least their permissions: a non-owner never
+    /// touches an owner, and nobody touches a user holding a permission they lack. Acting on yourself is not restricted here.
+    /// Needs the target's role, permissions and exceptions loaded.
+    /// </summary>
+    public async Task<Result> EnsureCanManageAsync(User target, CancellationToken cancellationToken)
+    {
+        if (target.Id == userContext.UserId)
+        {
+            return Result.Success();
+        }
+
+        var actorIsOwner = await db.Users.AsNoTracking().AnyAsync(u => u.Id == ActorId && u.Role.IsSystem, cancellationToken);
+        if (actorIsOwner)
+        {
+            return Result.Success();
+        }
+
+        if (target.Role.IsSystem)
+        {
+            return IdentityErrors.CannotManageUser;
+        }
+
+        var held = (await access.GetAsync(ActorId, cancellationToken))?.Mask ?? UInt128.Zero;
+        return PermissionMask.Beyond(target.Mask, held) == UInt128.Zero ? Result.Success() : IdentityErrors.CannotManageUser;
+    }
+
     /// <summary>R11: every permission in <paramref name="requested"/> must be one the caller holds (the system role holds all).</summary>
     public async Task<Result> EnsureWithinOwnPermissionsAsync(UInt128 requested, CancellationToken cancellationToken)
     {

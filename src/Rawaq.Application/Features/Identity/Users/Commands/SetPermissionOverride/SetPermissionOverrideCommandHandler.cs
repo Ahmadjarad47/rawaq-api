@@ -21,6 +21,11 @@ internal sealed class SetPermissionOverrideCommandHandler(
         }
 
         var user = loaded.Value;
+        if (await guards.EnsureCanManageAsync(user, cancellationToken) is { IsFailure: true } cannotManage)
+        {
+            return cannotManage.Error;
+        }
+
 
         // R11: an allow can only hand out what the caller holds.
         if (command.State == OverrideState.Allow

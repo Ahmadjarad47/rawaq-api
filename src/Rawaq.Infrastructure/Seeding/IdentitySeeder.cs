@@ -33,9 +33,9 @@ public sealed partial class IdentitySeeder(
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
         var demo = configuration.GetValue<bool>("Seed:Demo");
-        if (demo && environment.IsProduction())
+        if (demo && !environment.AllowsDemoData())
         {
-            throw new InvalidOperationException("Seed:Demo must not be enabled in production.");
+            throw new InvalidOperationException("Seed:Demo is allowed only in Development.");
         }
 
         var result = await db.InTransactionAsync(async token =>
@@ -113,11 +113,7 @@ public sealed partial class IdentitySeeder(
                     user.Suspend(seed.Notes ?? "إيقاف");
                     break;
                 case UserStatus.Locked:
-                    for (var i = 0; i < User.MaxFailedLogins; i++)
-                    {
-                        user.RegisterFailedLogin();
-                    }
-
+                    user.SeedLocked();
                     break;
             }
 

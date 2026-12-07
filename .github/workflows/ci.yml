@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-and-unit:
+    name: Build, unit and architecture tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Restore
+        run: dotnet restore Rawaq.slnx
+      - name: Build (warnings are errors)
+        run: dotnet build Rawaq.slnx -c Release --no-restore
+      - name: Domain unit tests
+        run: dotnet test tests/Rawaq.Domain.UnitTests -c Release --no-build --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+      - name: Architecture tests
+        run: dotnet test tests/Rawaq.ArchitectureTests -c Release --no-build --logger "trx;LogFileName=arch.trx" --results-directory TestResults
+      - name: Vulnerable packages
+        run: |
+          dotnet list Rawaq.slnx package --vulnerable --include-transitive | tee vuln.txt
+          if grep -qiE '\b(High|Critical)\b' vuln.txt; then echo "::error::High or critical vulnerable package"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-results
+          path: TestResults
+
+  integration:
+    name: Integration tests (PostgreSQL + Redis in Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: build-and-unit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Integration tests
+        run: dotnet test tests/Rawaq.IntegrationTests -c Release --logger "trx;LogFileName=integration.trx" --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-test-results
+          path: TestResults
+
+  load-smoke:
+    name: Load smoke test (k6, short)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: build-and-unit
+    env:
+      DEMO_PASSWORD: Ci#Load2026-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Start PostgreSQL and Redis
+        run: docker compose up -d --wait postgres redis
+      - name: Start the API (Development seed, raised per-IP limits: all virtual users share one IP)
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:5055
+          Seed__DemoPassword: ${{ env.DEMO_PASSWORD }}
+          Jwt__SigningKey: ci-only-signing-key-${{ github.run_id }}-0123456789abcdef
+          Analytics__DevTraffic: 'false'
+          RateLimiting__Login__PermitLimit: '1000'
+          RateLimiting__PublicRead__PermitLimit: '1000000'
+          RateLimiting__PublicWrite__Tokens: '100000'
+          RateLimiting__PublicWrite__PerMinute: '100000'
+          RateLimiting__AnalyticsIngest__PermitLimit: '1000000'
+          Serilog__WriteTo__1__Args__serverUrl: http://localhost:1
+        run: |
+          dotnet run -c Release --no-launch-profile --project src/Rawaq.Api > api.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://localhost:5055/health && break; sleep 2; done
+          curl -sf http://localhost:5055/health
+      - name: Seed big data
+        run: docker exec -i rawaq-postgres psql -U rawaq -d rawaq -v ON_ERROR_STOP=1 < tests/perf/seed-big-data.sql
+      - uses: grafana/setup-k6-action@v1
+      - name: k6 users (smoke size)
+        run: k6 run -e BASE=http://localhost:5055 -e PASSWORD="$DEMO_PASSWORD" -e PEAK_VISITORS=60 -e PEAK_STAFF=15 -e PAGING_VUS=5 -e HOLD=30s tests/perf/users.js
+      - name: API log
+        if: always()
+        run: tail -n 200 api.log

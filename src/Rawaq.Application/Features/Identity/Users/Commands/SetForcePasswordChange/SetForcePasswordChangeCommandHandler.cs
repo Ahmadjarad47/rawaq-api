@@ -6,7 +6,7 @@ using Rawaq.Domain.Common;
 
 namespace Rawaq.Application.Features.Identity.Users.Commands.SetForcePasswordChange;
 
-internal sealed class SetForcePasswordChangeCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IAuditTrail audit)
+internal sealed class SetForcePasswordChangeCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, UserGuards guards, IAuditTrail audit)
     : ICommandHandler<SetForcePasswordChangeCommand, UserDetail>
 {
     public async ValueTask<Result<UserDetail>> Handle(SetForcePasswordChangeCommand command, CancellationToken cancellationToken)
@@ -18,6 +18,11 @@ internal sealed class SetForcePasswordChangeCommandHandler(IApplicationDbContext
         }
 
         var user = loaded.Value;
+        if (await guards.EnsureCanManageAsync(user, cancellationToken) is { IsFailure: true } cannotManage)
+        {
+            return cannotManage.Error;
+        }
+
         user.SetMustChangePassword(command.Value);
         audit.Security("password.force", user.Name, command.Value ? "إجبار تغيير كلمة السر عند الدخول" : "إلغاء إجبار تغيير كلمة السر");
         await unitOfWork.SaveChangesAsync(cancellationToken);

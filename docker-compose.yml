@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: rawaq
       POSTGRES_PASSWORD: rawaq_dev
     # 55432 on the host: 5432 is often taken by a locally installed PostgreSQL.
-    ports: ["55432:5432"]
+    ports: ["127.0.0.1:55432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rawaq -d rawaq"]
@@ -24,7 +24,7 @@ services:
     container_name: rawaq-redis
     # appendonly: the event stream (rawaq:events) survives a Redis restart.
     command: redis-server --appendonly yes
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -37,7 +37,7 @@ services:
     container_name: rawaq-seq
     environment:
       ACCEPT_EULA: "Y"
-    ports: ["5341:5341", "8081:80"]
+    ports: ["127.0.0.1:5341:5341", "127.0.0.1:8081:80"]
     volumes: [seqdata:/data]
 
   api:

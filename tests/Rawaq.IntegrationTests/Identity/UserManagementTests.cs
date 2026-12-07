@@ -29,7 +29,7 @@ public sealed class UserManagementTests(ApiFactory factory) : IAsyncLifetime
         new { name = "مستخدم جديد", nameEn = "New User", email, phone = "+965 5000 0000", department = "الإدارة", jobTitle = "موظف", roleId, notes = "ملاحظة", invite };
 
     [Fact]
-    public async Task S01_11_stopping_archiving_or_demoting_the_last_active_owner_is_refused_with_422()
+    public async Task S01_11_a_non_owner_cannot_stop_archive_or_demote_an_owner_even_the_last_one()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         using var fahad = await FahadWithAllUserPermissionsAsync(owner);
@@ -48,8 +48,8 @@ public sealed class UserManagementTests(ApiFactory factory) : IAsyncLifetime
 
         foreach (var response in new[] { suspend, delete, demote })
         {
-            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-            Assert.Equal("User.LastActiveOwner", await IdentityApi.CodeAsync(response));
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal("Identity.CannotManageUser", await IdentityApi.CodeAsync(response));
         }
 
         Assert.Equal("active", await factory.ScalarAsync($"SELECT status FROM identity.users WHERE id = '{ownerId}'"));

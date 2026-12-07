@@ -1107,6 +1107,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnName("last_login_at")
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
+                    b.Property<short>("LockCount")
+                        .HasColumnType("smallint")
+                        .HasColumnName("lock_count")
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("locked_until")
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
                     b.Property<bool>("MfaEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("mfa_enabled");

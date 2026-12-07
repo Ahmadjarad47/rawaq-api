@@ -20,6 +20,11 @@ internal sealed class UpdateUserCommandHandler(IApplicationDbContext db, IUnitOf
         }
 
         var user = loaded.Value;
+        if (await guards.EnsureCanManageAsync(user, cancellationToken) is { IsFailure: true } cannotManage)
+        {
+            return cannotManage.Error;
+        }
+
         if (!EmailRules.IsValid(command.Email))
         {
             return UserErrors.EmailInvalid;

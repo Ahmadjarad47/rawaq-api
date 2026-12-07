@@ -46,17 +46,25 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
 }));
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
-// Behind a reverse proxy (the compose network) the client IP and scheme come from X-Forwarded-*. The proxy address inside the
-// Docker network is not fixed, so known proxies are cleared; this is safe only when the API port is reachable through the proxy alone.
+// Behind a reverse proxy (the compose network) the client IP and scheme come from X-Forwarded-*, but only from trusted networks:
+// ForwardedHeaders:KnownNetworks (CIDR list, default: loopback and the private ranges) and ForwardedHeaders:ForwardLimit (default 1).
 var behindProxy = builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled");
 if (behindProxy)
 {
+    string[] defaultNetworks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128"];
+    var networks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() is { Length: > 0 } configured
+        ? configured
+        : defaultNetworks;
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        options.ForwardLimit = 1;
+        options.ForwardLimit = builder.Configuration.GetValue("ForwardedHeaders:ForwardLimit", 1);
         options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
+        foreach (var network in networks)
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network.Trim()));
+        }
     });
 }
 
@@ -82,6 +90,12 @@ if (behindProxy)
     app.UseForwardedHeaders();
 }
 
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseRawaqSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();

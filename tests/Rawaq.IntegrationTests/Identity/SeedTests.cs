@@ -46,7 +46,7 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
     {
         Assert.Equal(12, await factory.CountAsync("SELECT count(*) FROM identity.users"));
         Assert.Equal("locked", await factory.ScalarAsync("SELECT status FROM identity.users WHERE email = 'turki@rawaq.example'"));
-        Assert.Equal("5", await factory.ScalarAsync("SELECT failed_logins FROM identity.users WHERE email = 'turki@rawaq.example'"));
+        Assert.Equal("0", await factory.ScalarAsync("SELECT failed_logins FROM identity.users WHERE email = 'turki@rawaq.example'"));
         Assert.Equal("suspended", await factory.ScalarAsync("SELECT status FROM identity.users WHERE email = 'hamad@rawaq.example'"));
         Assert.Equal("إيقاف مؤقت بانتظار تجديد الإقامة", await factory.ScalarAsync("SELECT status_reason FROM identity.users WHERE email = 'hamad@rawaq.example'"));
         Assert.Equal("invited", await factory.ScalarAsync("SELECT status FROM identity.users WHERE email = 'lulwa@rawaq.example'"));
