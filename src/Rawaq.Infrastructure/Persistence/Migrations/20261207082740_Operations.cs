@@ -230,6 +230,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                 columns: new[] { "order_id", "inspection_date", "id" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_jobs_date",
+                schema: "operations",
+                table: "jobs",
+                column: "job_date");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_jobs_open",
                 schema: "operations",
                 table: "jobs",

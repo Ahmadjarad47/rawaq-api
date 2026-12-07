@@ -13,7 +13,7 @@ using Rawaq.Infrastructure.Persistence;
 namespace Rawaq.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261207081002_Operations")]
+    [Migration("20261207082740_Operations")]
     partial class Operations
     {
         /// <inheritdoc />
@@ -2299,10 +2299,6 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_jobs");
 
-                    b.HasIndex("JobDate")
-                        .HasDatabaseName("ix_jobs_open")
-                        .HasFilter("status IN ('planned','on-the-way')");
-
                     b.HasIndex("OrderId", "Kind")
                         .IsUnique()
                         .HasDatabaseName("ux_jobs_live_per_order_kind")
@@ -2313,6 +2309,13 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrderId", "Kind", "Status")
                         .HasDatabaseName("ix_jobs_order_kind_status");
+
+                    b.HasIndex(new[] { "JobDate" }, "ix_jobs_date")
+                        .HasDatabaseName("ix_jobs_date");
+
+                    b.HasIndex(new[] { "JobDate" }, "ix_jobs_open")
+                        .HasDatabaseName("ix_jobs_open")
+                        .HasFilter("status IN ('planned','on-the-way')");
 
                     b.ToTable("jobs", "operations", t =>
                         {

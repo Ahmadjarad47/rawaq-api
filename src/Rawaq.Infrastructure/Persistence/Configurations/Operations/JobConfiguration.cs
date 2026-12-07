@@ -35,7 +35,7 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.HasOne<Team>().WithMany().HasForeignKey(j => j.TeamId).OnDelete(DeleteBehavior.Restrict);
 
         // The week view and the day and week counters.
-        builder.HasIndex(j => j.JobDate).HasDatabaseName("ix_jobs_date");
+        builder.HasIndex(j => j.JobDate, "ix_jobs_date").HasDatabaseName("ix_jobs_date");
 
         // The team x day grid and the RESTRICT check before a team is deleted (also the foreign key index).
         builder.HasIndex(j => new { j.TeamId, j.JobDate }).HasDatabaseName("ix_jobs_team_date");
@@ -47,6 +47,6 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.HasIndex(j => new { j.OrderId, j.Kind }).IsUnique().HasFilter("status <> 'failed'").HasDatabaseName("ux_jobs_live_per_order_kind");
 
         // The open jobs (planned or on the way): the open counter and the day list of the teams.
-        builder.HasIndex(j => j.JobDate).HasFilter("status IN ('planned','on-the-way')").HasDatabaseName("ix_jobs_open");
+        builder.HasIndex(j => j.JobDate, "ix_jobs_open").HasFilter("status IN ('planned','on-the-way')").HasDatabaseName("ix_jobs_open");
     }
 }

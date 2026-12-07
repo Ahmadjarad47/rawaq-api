@@ -17,6 +17,11 @@ public sealed class WorkCalendar
     /// <summary>The first working day on or after <paramref name="from"/> (the day itself when it works; with no working day at all, the day).</summary>
     public DateOnly FirstWorkDay(DateOnly from)
     {
+        if (_days.Count == 0)
+        {
+            return from;
+        }
+
         var day = from;
         for (var i = 0; i < 7 && !IsWorkDay(day); i++)
         {

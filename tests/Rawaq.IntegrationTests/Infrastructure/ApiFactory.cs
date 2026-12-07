@@ -84,6 +84,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
         await Services.SeedInventoryAsync();
+        await Services.SeedOperationsAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -180,8 +181,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
         await ReseedInventoryAsync();
+        await Services.SeedOperationsAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports", "customers", "contacts", "activities"]);
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports", "customers", "contacts", "activities", "orders", "jobs", "inspections"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -194,8 +196,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
         await ReseedInventoryAsync();
+        await Services.SeedOperationsAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers", "contacts", "activities", "reports", "orders", "quotes"]);
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers", "contacts", "activities", "reports", "orders", "quotes", "jobs", "inspections"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -221,8 +224,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
         await ReseedInventoryAsync();
+        await Services.SeedOperationsAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["orders", "quotes", "customers", "activities", "reports", "eta", "products", "master-data"]);
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["orders", "quotes", "customers", "activities", "reports", "eta", "products", "master-data", "jobs", "inspections", "stations", "teams"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -236,6 +240,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await ExecuteAsync("TRUNCATE inventory.stock_items, inventory.vouchers, inventory.purchase_orders CASCADE; DELETE FROM numbering.counters WHERE scope IN ('voucher', 'purchase-order');");
         await Services.SeedInventoryAsync();
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["stock", "stock-moves", "vouchers", "purchase-orders", "boms", "cost-profiles", "eta", "reports"]);
+    }
+
+    /// <summary>
+    /// Empties the operations tables (stations, teams, jobs, inspections), seeds them again (the four stations, and in development the four teams, ten jobs and twelve inspections on the seed orders)
+    /// and clears their cache entries.
+    /// </summary>
+    public async Task ReseedOperationsAsync()
+    {
+        await ExecuteAsync("TRUNCATE operations.stations, operations.teams, operations.jobs, operations.inspections CASCADE;");
+        await Services.SeedOperationsAsync();
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["stations", "teams", "jobs", "inspections", "orders", "eta", "reports", "master-data"]);
     }
 
     public async Task<long> CountAsync(string sql)
