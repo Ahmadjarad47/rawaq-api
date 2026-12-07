@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Rawaq.IntegrationTests.Identity;
 using Rawaq.IntegrationTests.Infrastructure;
 using Rawaq.IntegrationTests.MasterData;
@@ -340,6 +341,41 @@ public sealed class QualityTests(ApiFactory factory) : IAsyncLifetime
         });
         Assert.Equal("مقاس خاطئ — إعادة قص", body.GetProperty("notes").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"{OperationsApi.Inspections}/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_history_with_include_results_gives_each_row_the_results_of_the_detail_in_a_constant_number_of_queries()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        var cache = factory.Services.GetRequiredService<Rawaq.Application.Abstractions.Caching.ICacheService>();
+
+        async Task<(JsonElement Page, long Queries)> Measure(string query)
+        {
+            await cache.RemoveByTagAsync(["inspections"]);
+            var before = factory.Sql.Count;
+            var response = await owner.GetAsync($"{OperationsApi.Inspections}?{query}");
+            var queries = factory.Sql.Count - before;
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>(), queries);
+        }
+
+        await Measure("pageSize=200&include=results"); // warms the session and the master data cache, which the counts below must not include
+        var (withResults, many) = await Measure("pageSize=200&include=results");
+        var (small, few) = await Measure("pageSize=2&include=results");
+        var (plain, withoutInclude) = await Measure("pageSize=200");
+
+        Assert.Equal(12, withResults.GetProperty("items").GetArrayLength());
+        foreach (var row in withResults.GetProperty("items").EnumerateArray())
+        {
+            var detail = await OperationsApi.GetAsync(owner, $"{OperationsApi.Inspections}/{OperationsApi.IdOf(row)}");
+            Assert.Equal(detail.GetProperty("results").GetRawText(), row.GetProperty("results").GetRawText());
+        }
+
+        Assert.Equal(many, few);
+        Assert.Equal(withoutInclude + 1, many);
+        Assert.Equal(2, small.GetProperty("items").GetArrayLength());
+        Assert.All(plain.GetProperty("items").EnumerateArray(), r => Assert.Equal(JsonValueKind.Null, r.GetProperty("results").ValueKind));
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync($"{OperationsApi.Inspections}?include=items")).StatusCode);
     }
 
     [Fact]

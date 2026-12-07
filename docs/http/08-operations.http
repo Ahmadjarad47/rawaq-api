@@ -1,0 +1,189 @@
+### الجزء 08: العمليات (الإنتاج والجودة والتوصيل والتركيب)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: production.view (المحطات والحمل والطابور) · production.create · production.edit · production.delete
+###            quality.view (الطابور وقائمة الفحص والسجل) · quality.create (تسجيل فحص، وهو ينقل مرحلة الطلب)
+###            delivery.view (الفرق والمهام وجاهز للجدولة) · delivery.create (مهمة وفريق جديدان) · delivery.edit (تعديل مهمة وتغيير حالتها وتعديل فريق) · delivery.delete
+### بيانات الأساس (دائماً): 4 محطات (القص 18، التجميع 14، التشطيب 12، التعبئة 20 باباً باليوم).
+### بيانات التطوير: 4 فرق (توصيل أ/ب، تركيب أ/ب) و10 مهام j1..j10 و12 فحصاً qi1..qi12 مربوطة بطلبات التطوير.
+### كل كتابة على سجل موجود بـ If-Match بقيمة ETag السجل (القراءة والكتابة ترجعان ETag). الفحص لا يُعدَّل ولا يُحذف.
+### حالة المهمة بالـ API: planned | on-the-way | done | failed (kebab، الواجهة تحوّلها من on_the_way). الفترة window: am | pm.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### ============================ المحطات ============================
+
+### 1) المحطات بترتيب العرض (production.view): { id, name, nameEn, kind: cutting|assembly|finishing|packing, doorsPerDay, active, sortOrder, version }
+GET {{api}}/stations
+Authorization: Bearer {{token}}
+
+### 2) محطة جديدة (production.create): doorsPerDay من 1 إلى 1000 (غيره 400 Station.InvalidCapacity)، active افتراضياً true، sortOrder افتراضياً آخر ترتيب
+# @name newStation
+POST {{api}}/stations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "الدهان", "nameEn": "Painting", "kind": "finishing", "doorsPerDay": 10, "active": true }
+
+@stationId = {{newStation.response.body.$.id}}
+@stationEtag = {{newStation.response.headers.ETag}}
+
+### 3) تعديل محطة (production.edit، If-Match). تعطيل محطة أو تغيير طاقتها يغيّر طاقة الخط (أصغر طاقة بين الفعّالة) في الحمل والطابور
+PUT {{api}}/stations/{{stationId}}
+Authorization: Bearer {{token}}
+If-Match: {{stationEtag}}
+Content-Type: application/json
+
+{ "name": "الدهان", "nameEn": "Painting", "kind": "finishing", "doorsPerDay": 14, "active": true }
+
+### 4) محطة واحدة (production.view، ETag)
+GET {{api}}/stations/{{stationId}}
+Authorization: Bearer {{token}}
+
+### 5) حذف محطة (production.delete، If-Match): لا شيء يشير إلى المحطة
+DELETE {{api}}/stations/{{stationId}}
+Authorization: Bearer {{token}}
+If-Match: {{stationEtag}}
+
+### ============================ الحمل والطابور ============================
+
+### 6) حمل المحطات (production.view): from (اليوم افتراضياً) وdays أيام العمل التالية (1..60، 14 افتراضياً). أيام العمل من إعدادات الإنتاج (02)
+### { capacity, days:[date], stations:[{ station, days:[{ date, planned, capacity, over, pct }] }] }. مخزّن 60 ثانية.
+GET {{api}}/production/load?days=14
+Authorization: Bearer {{token}}
+
+### 7) طابور الإنتاج وتقدير الانتهاء (production.view): الطلبات الفعّالة في المرحلة 0 أو 1 بالاستحقاق ثم الرقم عبر أبطأ محطة
+### { capacity, firstWorkDay, rows:[{ orderId, orderNo, customerName, doors, dueDate, startDate, etaDate, lateByDays, progress, stage }] }
+GET {{api}}/production/queue
+Authorization: Bearer {{token}}
+
+### ============================ الجودة ============================
+
+### 8) طابور الجودة (quality.view): الطلبات الفعّالة في المرحلة 2 بالاستحقاق: [{ orderId, orderNo, customerName, doors, dueDate, rejects }]
+GET {{api}}/quality/queue
+Authorization: Bearer {{token}}
+
+### 9) قائمة فحص طلب (quality.view): orderId مطلوب. بنود عامة + بنود نوع أبواب الطلب أو مادتها (PVC/WPVC): [{ code, ar, en, category }]
+@orderId = 00000000-0000-0000-0000-000000000000
+GET {{api}}/quality/checklist?orderId={{orderId}}
+Authorization: Bearer {{token}}
+
+### 10) سجل الفحوصات (quality.view): orderId، outcome: pass|rework|reject، from وto (تاريخ الفحص)، include=results (يرجّع results لكل صف بنفس شكل التفاصيل، وبدونه null)، page، pageSize. الأحدث أولاً
+### كل صف: { id, orderId, orderNo, customerName, date, inspector, outcome, defectsCount, stageBefore, stageAfter, notes, version }
+GET {{api}}/inspections?outcome=rework&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### 11) تسجيل فحص (quality.create): للطلب الفعّال في المرحلة 2 فقط (غيره 409 Inspection.OrderNotInQuality).
+### outcome اختياري (0 عيوب pass، 1-2 rework، أكثر reject)، defectsCount يحسبه الخادم. بنفس المعاملة ينتقل الطلب: pass ← 3، rework ← 1، reject يبقى 2.
+### الرد 201: { inspection: {...مع results}, order: { id, stage, status, version } }
+# @name inspect
+POST {{api}}/inspections
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "orderId": "{{orderId}}",
+  "date": "2026-12-07",
+  "inspector": "أحمد الكندري",
+  "notes": "خدوش على سطح الباب",
+  "results": [
+    { "itemCode": "dim-size", "pass": true },
+    { "itemCode": "surf-clean", "pass": false, "note": "يحتاج معالجة" },
+    { "itemCode": "pack-wrap", "pass": true }
+  ]
+}
+
+@inspectionId = {{inspect.response.body.$.inspection.id}}
+
+### 12) فحص واحد مع نتائجه وتسمياتها (quality.view، ETag): results:[{ itemCode, ar, en, category, pass, note }]
+GET {{api}}/inspections/{{inspectionId}}
+Authorization: Bearer {{token}}
+
+### ============================ فرق التوصيل والتركيب ============================
+
+### 13) الفرق (delivery.view): kind: delivery|installation، active. { id, name, nameEn, kind, members:[string], active, version }
+GET {{api}}/teams?kind=delivery&active=true
+Authorization: Bearer {{token}}
+
+### 14) فريق جديد (delivery.create): عضو واحد على الأقل (حتى 20)، الأعضاء أسماء حرة
+# @name newTeam
+POST {{api}}/teams
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "فريق التوصيل ج", "nameEn": "Delivery team C", "kind": "delivery", "members": ["سالم", "فهد"], "active": true }
+
+@teamId = {{newTeam.response.body.$.id}}
+@teamEtag = {{newTeam.response.headers.ETag}}
+
+### 15) تعديل فريق (delivery.edit، If-Match): تُستبدل الأعضاء كلهم. فريق له مهام لا يغيّر نوعه (409 Team.KindLocked)
+PUT {{api}}/teams/{{teamId}}
+Authorization: Bearer {{token}}
+If-Match: {{teamEtag}}
+Content-Type: application/json
+
+{ "name": "فريق التوصيل ج", "nameEn": "Delivery team C", "kind": "delivery", "members": ["سالم", "فهد", "بدر"], "active": true }
+
+### 16) حذف فريق (delivery.delete، If-Match): الفريق الذي له مهام 409 Team.InUse مع usage:[{ source: "jobs", n }] فعطّله بدلاً من حذفه
+DELETE {{api}}/teams/{{teamId}}
+Authorization: Bearer {{token}}
+If-Match: {{teamEtag}}
+
+### ============================ المهام ============================
+
+### 17) جاهز للجدولة (delivery.view): طلبات فعّالة في المرحلة 3 (توصيل) أو 4 (تركيب) بلا مهمة قائمة من النوع، بالاستحقاق
+### [{ orderId, orderNo, customerName, site, dueDate, stage, kind }]
+GET {{api}}/jobs/ready-to-schedule
+Authorization: Bearer {{token}}
+
+### 18) المهام (delivery.view): week=YYYY-MM-DD (أي يوم ← أسبوعه من الأحد إلى السبت) أو from وto معاً (حتى 62 يوماً)، وبلا أي منهما الأسبوع الحالي. teamId وstatus وorderId للتضييق
+### كل صف: { id, orderId, orderNo, customerName, kind, teamId, date, window, status, address, notes, completedAt, version } بالتاريخ ثم الفترة
+GET {{api}}/jobs?week=2026-12-09&status=planned
+Authorization: Bearer {{token}}
+
+### 19) جدولة مهمة (delivery.create): الحالة planned، النوع من الفريق (kind اختياري ويجب أن يطابقه)، العنوان افتراضياً موقع الطلب
+### 409 Job.OrderNotReady (توصيل للمرحلة 3، تركيب للمرحلة 4) · 409 Job.AlreadyScheduled (مهمة قائمة غير فاشلة من النوع) · 422 Job.Weekend (جمعة/سبت) · 400 Job.KindMismatch
+@deliveryTeamId = 00000000-0000-0000-0000-000000000000
+# @name newJob
+POST {{api}}/jobs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "orderId": "{{orderId}}", "teamId": "{{deliveryTeamId}}", "date": "2026-12-08", "window": "am", "notes": "التنسيق مع حارس البوابة" }
+
+@jobId = {{newJob.response.body.$.id}}
+@jobEtag = {{newJob.response.headers.ETag}}
+
+### 20) تعديل مهمة (delivery.edit، If-Match): الفريق (من النوع نفسه) والتاريخ والفترة والعنوان والملاحظات لغير المنجزة (المنجزة 409 Job.NotEditable)
+PUT {{api}}/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+If-Match: {{jobEtag}}
+Content-Type: application/json
+
+{ "teamId": "{{deliveryTeamId}}", "date": "2026-12-09", "window": "pm", "address": "فيلا القرين — قطعة 4", "notes": null }
+
+### 21) تغيير الحالة (delivery.edit، If-Match): planned⇄on-the-way، وأي منهما ← done أو failed، وfailed ← planned. done نهائية (409 Job.InvalidTransition)
+### done ينقل الطلب بنفس المعاملة (توصيل ← 4، تركيب ← 5 ويكتمل الطلب) إن كان خلفها. الرد: { job, order: { id, stage, status, version } | null }
+POST {{api}}/jobs/{{jobId}}/status
+Authorization: Bearer {{token}}
+If-Match: {{jobEtag}}
+Content-Type: application/json
+
+{ "status": "on-the-way" }
+
+### 22) مهمة واحدة (delivery.view، ETag)
+GET {{api}}/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+
+### 23) حذف مهمة (delivery.delete، If-Match): planned أو failed فقط (غيرها 409 Job.NotDeletable)
+DELETE {{api}}/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+If-Match: {{jobEtag}}

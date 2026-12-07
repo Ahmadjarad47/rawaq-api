@@ -1,6 +1,6 @@
 # الجزء 08: العمليات — الإنتاج والجودة والتوصيل والتركيب — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مسودة (موافَق عليها مسبقاً من المالك)**.
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُسلَّم**.
 > المرجع من الواجهة: `domain/production/production.ts`، `domain/quality/quality.ts`، `domain/delivery/delivery.ts`، `features/admin/{production,quality,delivery}/*`، `data/mock/{production,quality,delivery}.seed.ts`.
 
 ## 1. الهدف
@@ -142,7 +142,7 @@
 | `GET /api/v1/production/queue` | `production.view` | — | `{ capacity, firstWorkDay, rows:[{orderId, orderNo, customerName, doors, dueDate, startDate, etaDate, lateByDays, progress, stage}] }` | R5 |
 | `GET /api/v1/quality/queue` | `quality.view` | — | `[{orderId, orderNo, customerName, doors, dueDate, rejects}]` | طلبات فعّالة `stage=2` بترتيب الاستحقاق |
 | `GET /api/v1/quality/checklist` | `quality.view` | `?orderId=` | `[{code, ar, en, category}]` | R7 |
-| `GET /api/v1/inspections` | `quality.view` | `?orderId&outcome&from&to&page` | `PagedList<InspectionListItem>` | الأحدث أولاً |
+| `GET /api/v1/inspections` | `quality.view` | `?orderId&outcome&from&to&include=results&page` | `PagedList<InspectionListItem>` | الأحدث أولاً |
 | `GET /api/v1/inspections/{id}` | `quality.view` | — | `InspectionResponse` (نتائج مع تسميات البنود حتى المعطّلة) + `ETag` | |
 | `POST /api/v1/inspections` | `quality.create` | `{ orderId, date?, inspector, outcome?, notes?, results:[{itemCode, pass, note?}] }` | 201 `{ inspection, order:{id, stage, status, version} }` | R8–R11 |
 | `GET /api/v1/teams` | `delivery.view` | `?kind&active` | `[TeamResponse]` (`members: string[]`) | |
@@ -201,3 +201,17 @@
 
 ## 9. خارج النطاق
 مؤشرات الجودة والتوصيل وباريتو (الجزء 09)، جدولة تلقائية للفرق، تتبع موقع الفريق، توقيع العميل وصور الإنجاز، ساعات العمل لكل محطة (نستخدم أبواب/يوم فقط)، العطل الرسمية.
+
+## 10. انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07)
+- **تقويم العمل:** `WorkCalendar.AddWorkDays` و`WorkDays` بيستعملوا أيام العمل من الإعدادات (R1) بكل مكان، بينما `addWorkDays` بالواجهة بيتخطّى الجمعة والسبت دايماً. الأيام الافتراضية (أحد–خميس) بتعطي نفس الأرقام؛ وبـ S8.3 (أحد–أربعاء) بالتحديد الواجهة القديمة كانت بتعرض الخميس بالتقدير.
+- **ترتيب الطابور عند تساوي الاستحقاق:** برقم الطلب (`order_no`) مش بـ `id` (uuid)، لأن `id` الطلب بالواجهة هو الرقم نفسه، فالنتيجة بتطابق `queueEta`.
+- **R8 والطلب الملغى:** الطلب الملغى مش فعّال، فالفحص عليه `409 Inspection.OrderNotInQuality` (مش فشل خدمة المراحل)؛ S8.11 بيتحقق بحالة الملغى: ما بينحفظ فحص ولا حدث ولا نشاط. رفض خدمة المراحل اللي بعده (طلب اختفى) بيرجّع الخطأ وبيتراجع كل شي لأن الأمر `ITransactionalCommand`.
+- **القفل:** `RecordInspection` و`CreateJob` و`ChangeJobStatus` بتاخد قفل الطلب (`IDbLocks`، مفتاح `order:{id}` نفسه اللي بياخده `OrderStageService`) قبل ما تقرا المرحلة، فطلبين متزامنين لنفس الطلب بيتسلسلوا (S8.13 والفحصين المتزامنين: واحد 201 والتاني 409). الفهرس الفريد الجزئي `ux_jobs_live_per_order_kind` بيضل الحارس الأخير (وبالسباق الشاذ بيطلع `Conflict.Duplicate` 409 العام).
+- **ردود التعديل:** `POST /inspections` ← 201 `{ inspection, order:{id, stage, status, version} }` مع `ETag` الفحص و`Location`. `POST /jobs/{id}/status` ← 200 `{ job, order }` حيث `order` فقط لما تتغير مرحلة الطلب (وإلا `null`)؛ `ETag` المهمة.
+- **إضافات للواجهة:** `GET /teams/{id}` (لـ `Location` الإنشاء)؛ `GET /inspections?include=results` (نتائج كل فحص بنفس شكل التفاصيل باستعلام واحد إضافي للصفحة، بدون قراءة لكل فحص، لأن الواجهة بتحسب باريتو العيوب من النتائج لحد ما يجي 09)؛ قيمة غير معروفة لـ `include` ← 400 على الحقل `include`. `sortOrder` للمحطة من 0 إلى 1000.
+- **أخطاء زيادة عن الجدول:** `Station.NameInvalid` و`KindInvalid` و`SortOrderInvalid` (400)؛ `Team.NameInvalid` و`KindInvalid` و`MemberInvalid` (400) و`Team.KindLocked` (409: فريق له مهام ما بيغيّر نوعه)؛ `Inspection.DuplicateItem` و`InspectorInvalid` و`NotesInvalid` و`DateInvalid` و`OutcomeInvalid` (400) و`Inspection.OrderNotFound` (422)؛ `Job.TeamNotFound` و`TeamInactive` و`OrderNotFound` (422) و`Job.DateInvalid` و`WindowInvalid` و`StatusInvalid` و`AddressInvalid` و`NotesInvalid` (400). تاريخ الفحص الافتراضي اليوم ولا يتجاوزه.
+- **التحقق:** كل أخطاء الجسم ذات الرمز الخاص (`Station.InvalidCapacity`، `Inspection.NoResults`، `Job.Weekend`…) بتطلع من الدومين؛ الـ FluentValidation بس لغياب الحقول المطلوبة (`orderId`، `teamId`، `date`، `window`، `status`) والفلاتر.
+- **المهام:** `GET /jobs` بدون `week` ولا `from/to` ← الأسبوع الحالي (الكويت)؛ `week` مع `from/to` أو أحدهما فقط أو فترة أطول من 62 يوماً (شاملة الطرفين) ← 400. التخزين المؤقت للقوائم 5 دقائق (المحطات، الفرق، الفحوصات، المهام، جاهز للجدولة، طابور الجودة) بوسوم المواصفة، والحمل والطابور 60 ثانية.
+- **البذرة:** المحطات الأربع بكل بيئة (لما الجدول فاضي، فحذف كل المحطات بيرجعها عند إعادة التشغيل)؛ الفرق والمهام والفحوصات للتطوير فقط، كل مجموعة لما جدولها فاضي. أيام المهام اللي بتقع جمعة/سبت بتنتقل لأقرب يوم عمل (أمام لليوم وما بعده، وخلف للماضي)؛ المهام `done` بتاخد `completed_at` ولا تُطبَّق آثار المراحل (مراحل الطلبات من بذرة 06).
+- **الأدوار:** `production.*` و`quality.*` و`delivery.*` مفاتيح الصلاحيات موجودة من 01؛ هالجزء بس سمّاها بثوابت `Permissions`.
+- **تنظيف الاختبارات:** حذف طلب بالاختبارات القديمة (`DELETE FROM sales.orders`) صار يمسح `operations.jobs` و`operations.inspections` أولاً (فهي RESTRICT)؛ `ResetOrdersAsync` و`ResetCrmAsync` و`ResetMasterDataAsync` بيعيدوا بذرة العمليات، و`ReseedOperationsAsync` بيعيدها كاملة.

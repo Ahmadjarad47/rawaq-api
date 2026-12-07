@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.MasterData;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Common.Pagination;
 using Rawaq.Application.Features.Operations.Inspections.Common;
@@ -9,7 +10,7 @@ using Rawaq.Domain.Operations;
 
 namespace Rawaq.Application.Features.Operations.Inspections.Queries.GetInspections;
 
-internal sealed class GetInspectionsQueryHandler(IApplicationDbContext db, ICacheService cache) : IQueryHandler<GetInspectionsQuery, PagedList<InspectionListItem>>
+internal sealed class GetInspectionsQueryHandler(IApplicationDbContext db, IMasterDataReader masterData, ICacheService cache) : IQueryHandler<GetInspectionsQuery, PagedList<InspectionListItem>>
 {
     public async ValueTask<Result<PagedList<InspectionListItem>>> Handle(GetInspectionsQuery query, CancellationToken cancellationToken)
     {
@@ -22,8 +23,9 @@ internal sealed class GetInspectionsQueryHandler(IApplicationDbContext db, ICach
             ("from", query.From),
             ("to", query.To),
             ("page", request.Page),
-            ("size", request.Take));
-        return await cache.GetOrSetAsync(key, token => LoadAsync(query, request, token), ["inspections", "orders", "customers"], TimeSpan.FromMinutes(5), cancellationToken);
+            ("size", request.Take),
+            ("include", query.IncludeResults));
+        return await cache.GetOrSetAsync(key, token => LoadAsync(query, request, token), query.IncludeResults ? ["inspections", "orders", "customers", "master-data"] : ["inspections", "orders", "customers"], TimeSpan.FromMinutes(5), cancellationToken);
     }
 
     private async Task<PagedList<InspectionListItem>> LoadAsync(GetInspectionsQuery query, PageRequest request, CancellationToken cancellationToken)
@@ -58,6 +60,12 @@ internal sealed class GetInspectionsQueryHandler(IApplicationDbContext db, ICach
                            select new InspectionListItem(
                                i.Id, i.OrderId, o.No, c.Name, i.InspectionDate, i.Inspector, i.Outcome, i.DefectsCount, i.StageBefore, i.StageAfter, i.Notes, i.Version))
             .ToListAsync(cancellationToken);
+        if (query.IncludeResults && items.Count > 0)
+        {
+            var results = await InspectionReader.ResultsAsync(db, masterData, items.ConvertAll(i => i.Id), cancellationToken);
+            items = [.. items.Select(i => i with { Results = results.GetValueOrDefault(i.Id, []) })];
+        }
+
         return new PagedList<InspectionListItem>(items, Math.Max(request.Page, 1), request.Take, total);
     }
 }
