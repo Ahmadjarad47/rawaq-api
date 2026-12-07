@@ -60,32 +60,3 @@ public sealed class SqlCounter : Microsoft.EntityFrameworkCore.Diagnostics.DbCom
         return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
     }
 }
-
-/// <summary>
-/// A stand-in for the inventory part (07): switch <see cref="Available"/> on and put stock items in <see cref="Items"/> to test the BOM checks and costs;
-/// switched off it behaves like the default <c>UnavailableStockItemReader</c>.
-/// </summary>
-public sealed class FakeStockItemReader : Rawaq.Application.Abstractions.Inventory.IStockItemReader
-{
-    public bool Available { get; set; }
-
-    public Dictionary<Guid, Rawaq.Application.Abstractions.Inventory.StockItemInfo> Items { get; } = [];
-
-    public bool IsAvailable => Available;
-
-    public Task<IReadOnlyList<Rawaq.Application.Abstractions.Inventory.StockItemInfo>> GetAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<Rawaq.Application.Abstractions.Inventory.StockItemInfo>>([.. ids.Where(Items.ContainsKey).Select(id => Items[id])]);
-
-    public Guid Add(string name, decimal cost, string unit = "متر")
-    {
-        var id = Guid.CreateVersion7();
-        Items[id] = new(id, name, unit, cost, true);
-        return id;
-    }
-
-    public void Reset()
-    {
-        Available = false;
-        Items.Clear();
-    }
-}

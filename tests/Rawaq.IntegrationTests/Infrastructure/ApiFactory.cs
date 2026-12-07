@@ -11,7 +11,6 @@ using Rawaq.Api.Endpoints;
 using Rawaq.Application.Abstractions.Authentication;
 using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Data;
-using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Application.Abstractions.Events;
@@ -62,9 +61,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Counts every SQL command the API sends (see <see cref="SqlCounter"/>).</summary>
     public SqlCounter Sql { get; } = new();
 
-    /// <summary>The stand-in for the inventory part (see <see cref="FakeStockItemReader"/>).</summary>
-    public FakeStockItemReader StockReader => Services.GetRequiredService<FakeStockItemReader>();
-
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
@@ -87,6 +83,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedCrmAsync();
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
+        await Services.SeedInventoryAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -182,9 +179,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedCrmAsync();
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
+        await ReseedInventoryAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports", "customers", "contacts", "activities"]);
-        StockReader.Reset();
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -196,6 +193,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedCrmAsync();
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
+        await ReseedInventoryAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers", "contacts", "activities", "reports", "orders", "quotes"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
@@ -222,10 +220,22 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await ExecuteAsync("TRUNCATE sales.orders CASCADE; DELETE FROM numbering.counters WHERE scope IN ('order', 'quote');");
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
+        await ReseedInventoryAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["orders", "quotes", "customers", "activities", "reports", "eta", "products", "master-data"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
+    }
+
+    /// <summary>
+    /// Empties the inventory (items, ledger, vouchers, purchase orders and, by the foreign key, the BOM lines), resets the voucher and purchase order counters and seeds the development inventory again:
+    /// the 14 items, the BOM lines, ISS-0007..0009 and PO-0001..0003. Clears their cache entries.
+    /// </summary>
+    public async Task ReseedInventoryAsync()
+    {
+        await ExecuteAsync("TRUNCATE inventory.stock_items, inventory.vouchers, inventory.purchase_orders CASCADE; DELETE FROM numbering.counters WHERE scope IN ('voucher', 'purchase-order');");
+        await Services.SeedInventoryAsync();
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["stock", "stock-moves", "vouchers", "purchase-orders", "boms", "cost-profiles", "eta", "reports"]);
     }
 
     public async Task<long> CountAsync(string sql)
@@ -276,9 +286,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>().AddInterceptors(Sql));
             services.AddSingleton<IChangeMap, ProbeChangeMap>();
 
-            services.RemoveAll<IStockItemReader>();
-            services.AddSingleton<FakeStockItemReader>();
-            services.AddSingleton<IStockItemReader>(sp => sp.GetRequiredService<FakeStockItemReader>());
             services.AddTransient<IEndpoint, ProbeEndpoints>();
 
             services.AddSingleton<RedisStreamPublisher>();

@@ -4,7 +4,7 @@ using Rawaq.IntegrationTests.Infrastructure;
 
 namespace Rawaq.IntegrationTests.Catalog;
 
-/// <summary>Spec 03 section 7: the ten products (always), the ten cost profiles and BOM headers (development), and the database constraints.</summary>
+/// <summary>Spec 03 section 7: the ten products (always), the ten cost profiles and BOM headers (development; the BOM lines are part 07 seed), and the database constraints.</summary>
 [Collection(ApiCollection.Name)]
 public sealed class CatalogSeedTests(ApiFactory factory) : IAsyncLifetime
 {
@@ -41,10 +41,10 @@ public sealed class CatalogSeedTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_ten_bom_headers_have_the_front_end_minutes_and_no_lines()
+    public async Task The_ten_bom_headers_have_the_front_end_minutes_and_the_81_seed_lines()
     {
         Assert.Equal(10, await factory.CountAsync("SELECT count(*) FROM catalog.boms"));
-        Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
+        Assert.Equal(81, await factory.CountAsync("SELECT count(*) FROM catalog.bom_lines"));
         Assert.Equal("18.00,30.00,10.00,6.00", await factory.ScalarAsync("SELECT cutting_min || ',' || assembly_min || ',' || finishing_min || ',' || packing_min FROM catalog.boms b JOIN catalog.products p ON p.id = b.product_id WHERE p.slug = 'pvc-plain-door'"));
         Assert.Equal("34.00,52.00,48.00,12.00", await factory.ScalarAsync("SELECT cutting_min || ',' || assembly_min || ',' || finishing_min || ',' || packing_min FROM catalog.boms b JOIN catalog.products p ON p.id = b.product_id WHERE p.slug = 'wpc-luxury-door'"));
     }
@@ -52,7 +52,7 @@ public sealed class CatalogSeedTests(ApiFactory factory) : IAsyncLifetime
     [Fact]
     public async Task Seeding_again_adds_nothing_while_the_tables_are_not_empty()
     {
-        await factory.ExecuteAsync("DELETE FROM sales.orders");
+        await factory.ExecuteAsync("DELETE FROM inventory.vouchers; DELETE FROM sales.orders");
         await factory.ExecuteAsync("DELETE FROM catalog.products WHERE slug = 'pvc-plain-door'");
 
         await factory.Services.SeedCatalogAsync();
@@ -77,12 +77,13 @@ public sealed class CatalogSeedTests(ApiFactory factory) : IAsyncLifetime
         await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync(insert + "'pvc-plain-door', 'PVC', 'door-type', 'plain', 'door-family', 'x', 'x', 90, 210, 5, true, now())"));
 
         var productId = await factory.ScalarAsync("SELECT id FROM catalog.products WHERE slug = 'pvc-plain-door'");
-        var item = Guid.NewGuid();
-        await factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 1, '{item}', 1, 0)");
-        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 2, '{item}', 1, 0)"));
-        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 3, '{Guid.NewGuid()}', 0, 0)"));
-        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 4, '{Guid.NewGuid()}', 1, 120)"));
-        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"UPDATE catalog.cost_profiles SET overhead_pct = 600 WHERE product_id = '{productId}'"));
+        var item = await factory.ScalarAsync("SELECT id FROM inventory.stock_items WHERE material_key = 'profile_grey'"); // the seed BOM of this product does not use it
+        var other = await factory.ScalarAsync("SELECT id FROM inventory.stock_items WHERE material_key = 'board_wpc'");
+        await factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 20, '{item}', 1, 0)");
+        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 21, '{item}', 1, 0)")); // the same material twice
+        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 22, '{other}', 0, 0)")); // a zero quantity
+        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 23, '{other}', 1, 120)")); // a waste above 100
+        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"INSERT INTO catalog.bom_lines (product_id, line_no, stock_item_id, qty_per_door, waste_pct) VALUES ('{productId}', 24, '{Guid.NewGuid()}', 1, 0)")); // a material that is not a stock item (part 07 foreign key)
         await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync("DELETE FROM masterdata.lookups WHERE kind = 'door-family' AND code = 'luxury'"));
     }
 }

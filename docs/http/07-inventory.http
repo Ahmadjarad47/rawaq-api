@@ -1,0 +1,229 @@
+### الجزء 07: المخزون وسندات الصرف والمشتريات
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: stock.view (الأصناف والحركات) · stock.create · stock.edit (التعديل وترحيل حركة يدوية) · stock.delete · stock.export
+###            vouchers.view · create · edit (التعديل والصرف وإلغاء المسودة) · delete · approve (إلغاء سند مصروف)
+###            purchasing.view (الأوامر والاقتراحات) · create (ومنها تطبيق الاقتراحات) · edit (التعديل والاستلام والإلغاء) · delete · approve (إرسال الأمر للمورد)
+### بيانات التطوير: 14 صنف (k1..k14)، سندات ISS-0007/0008 (مصروفان) وISS-0009 (مسودة)، أوامر PO-0001 (مستلم) وPO-0002 (مُرسل) وPO-0003 (مسودة)، وبنود BOM للمنتجات العشرة.
+### الكميات والتكاليف بـ numeric: الكمية حتى 3 خانات عشرية (حتى 9,999,999.999)، التكلفة حتى 3 خانات. الرصيد (qty) لا يتغيّر إلا بحركة في الدفتر.
+### كل كتابة على سجل موجود بـ If-Match بقيمة ETag السجل (إلا ترحيل الحركة اليدوية: قفل صف الصنف يرتّبها)، والرد على الكتابة فيه ETag الجديد.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### ============================ أصناف المخزون ============================
+
+### 1) القائمة (stock.view). q (الاسم أو المورد)، category (كود stock-category)، level: ok|low|out، active، supplier (مطابقة تامة)، sort: name|qty|value (و - للتنازلي)، page، pageSize (حتى 200)
+### كل صنف: { id, name, category, unit, qty, minQty, cost, active, supplier, materialKey, level, value, version }. level: out = صفر، low = فوق الصفر وحتى الحد الأدنى.
+GET {{api}}/stock?level=low&sort=qty&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### 2) الملخص (stock.view): { count (كل الأصناف), value (مجموع الكمية × التكلفة), low, out (الفعّالة فقط) }
+GET {{api}}/stock/summary
+Authorization: Bearer {{token}}
+
+### 3) المخزون المنخفض (stock.view): الأصناف الفعّالة عند الحد الأدنى أو أقل بما فيها النافدة، الأكثر نقصاً أولاً. limit (50 افتراضياً، 200 كحد أعلى)
+GET {{api}}/stock/low?limit=50
+Authorization: Bearer {{token}}
+
+### 4) الموردون (stock.view): أسماء مميزة ومرتبة (نص حر على الصنف، لا يوجد كيان مورد)
+GET {{api}}/stock/suppliers
+Authorization: Bearer {{token}}
+
+### 5) تصدير CSV (stock.export) بنفس فلاتر وفرز القائمة: name,category,unit,qty,min,level,cost,value,supplier,active (UTF-8 مع BOM، حد 50,000 صف)
+GET {{api}}/stock/export?level=low
+Authorization: Bearer {{token}}
+
+### 6) صنف واحد مع ETag (stock.view). غيّر الـ id من القائمة
+# @name item
+GET {{api}}/stock/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 7) إنشاء صنف (stock.create): الرصيد 0، أو openingQty ← حركة adjust واحدة بمصدر opening ومرجع OPEN بنفس المعاملة. الرد 201 + Location + ETag
+### qty ← 400 StockItem.QtyNotEditable (الكمية بحركة فقط). الفئة من stock-category فعّالة (422 StockItem.UnknownCategory / InactiveCategory)
+### materialKey من مفاتيح محرك ETA (profile_white, profile_grey, board_wpc, film_walnut, film_oak, film_black, hinges, lock, handle, glass, edge) وفريد (409 StockItem.MaterialKeyTaken)
+POST {{api}}/stock
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "بروفايل PVC بيج",
+  "category": "profile",
+  "unit": "متر",
+  "minQty": 300,
+  "cost": 1.45,
+  "supplier": "الخليج للبلاستيك",
+  "materialKey": null,
+  "active": true,
+  "openingQty": 100
+}
+
+### 8) تعديل بيانات صنف (stock.edit، If-Match): نفس الحقول بدون الكمية. qty أو openingQty ← 400 StockItem.QtyNotEditable
+PUT {{api}}/stock/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{item.response.headers.ETag}}
+Content-Type: application/json
+
+{ "name": "بروفايل PVC بيج", "category": "profile", "unit": "متر", "minQty": 300, "cost": 1.5, "supplier": "الخليج للبلاستيك", "materialKey": null, "active": true }
+
+### 9) حذف صنف غير مستخدم (stock.delete، If-Match). المستخدم ← 409 StockItem.InUse مع usage: [{ source: stock-moves|voucher-lines|po-lines|bom-lines, n }] (عطّله بدلاً من ذلك)
+DELETE {{api}}/stock/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{item.response.headers.ETag}}
+
+### ============================ دفتر الحركات ============================
+
+### 10) الدفتر من الأحدث بمؤشر keyset (stock.view): itemId (سجل صنف)، ref (مرجع تام: ISS-0009، PO-0014)، source: manual|opening|voucher-issue|voucher-cancel|po-receive،
+### from/to (أيام الكويت على وقت الترحيل)، after (مؤشر nextCursor)، limit (50 افتراضياً، 200 كحد أعلى). الرد: { items, nextCursor, hasMore }. مؤشر مشوّه ← 400 Paging.InvalidCursor
+### كل حركة: { id, itemId, itemName, unit, kind, qty, delta, balanceAfter, date, at, ref, note, source, sourceId, createdBy }. delta موقّع، balanceAfter الرصيد بعدها، qty ما أدخله المستخدم (المستوى الجديد للجرد)
+GET {{api}}/stock-moves?itemId=00000000-0000-0000-0000-000000000000&limit=50
+Authorization: Bearer {{token}}
+
+### 11) ترحيل حركة يدوية (stock.edit): kind: in|out|adjust. in/out كمية > 0، adjust المستوى الجديد (>= 0، يُخزَّن الفرق delta). date لا يتجاوز الغد.
+### out فوق الرصيد يُقصّ عند الصفر (clamped=true وdelta=-الرصيد). الصنف المعطّل 422 StockItem.Inactive. 400: StockMove.InvalidQty / InvalidDate / InvalidText (ref حتى 40، note حتى 200)
+### الرد 201: { move, item: { id, qty, level, version }, clamped }
+POST {{api}}/stock-moves
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "itemId": "00000000-0000-0000-0000-000000000000", "kind": "in", "qty": 50, "date": "2026-12-07", "ref": "PO-0099", "note": "استلام مورد" }
+
+### ============================ سندات الصرف ============================
+
+### 12) القائمة (vouchers.view): status: draft|issued|cancelled، orderId، q (رقم السند أو الطلب)، from/to (تاريخ السند)، page، pageSize. الأحدث أولاً
+### كل صف: { id, no, orderId, orderNo, date, status, issuedBy, lineCount, qty, value (الكمية × التكلفة الحالية), version }
+GET {{api}}/vouchers?status=issued
+Authorization: Bearer {{token}}
+
+### 13) سند واحد مع أسطره (vouchers.view) مع ETag: يغذّي ورقة الطباعة
+### { id, no, orderId, orderNo, date, status, note, issuedBy, issuedAt, cancelledAt, lines: [{ itemId, itemName, unit, cost, qty, value }], qty, value, createdAt, version }
+# @name voucher
+GET {{api}}/vouchers/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 14) إنشاء مسودة (vouchers.create): الرقم ISS-NNNN، الأسطر المكررة تُدمَج. الطلب (إن وُجد) pending أو in-progress (422 Voucher.OrderNotFound / OrderNotActive)
+### الأصناف موجودة وفعّالة (422 Voucher.ItemNotFound / StockItem.Inactive). issueNow=true يحفظ ويصرف ذرّياً (ويحتاج vouchers.edit كمان): عجز ← 422 Voucher.Shortage ولا يُحفظ شيء ولا يُستهلك رقم
+POST {{api}}/vouchers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "orderId": null,
+  "date": "2026-12-07",
+  "note": "صرف لخط التجميع",
+  "lines": [
+    { "itemId": "00000000-0000-0000-0000-000000000001", "qty": 12 },
+    { "itemId": "00000000-0000-0000-0000-000000000002", "qty": 40 }
+  ],
+  "issueNow": false,
+  "issuedBy": null
+}
+
+### 15) تعديل مسودة (vouchers.edit، If-Match): orderId, date, note, lines. غير المسودة ← 409 Voucher.NotDraft
+PUT {{api}}/vouchers/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{voucher.response.headers.ETag}}
+Content-Type: application/json
+
+{ "orderId": null, "date": "2026-12-07", "note": "معدّل", "lines": [{ "itemId": "00000000-0000-0000-0000-000000000001", "qty": 10 }] }
+
+### 16) صرف مسودة (vouchers.edit، If-Match): حركة out لكل سطر (ref = رقم السند، note = رقم الطلب) والأرصدة تنقص. issuedBy اختياري (اسم المستخدم افتراضياً). الجسم اختياري
+### أي عجز ← 422 Voucher.Shortage مع extensions.shortages: [{ itemId, itemName, need, have, short }] ولا أي حركة ولا تغيّر حالة. غير المسودة 409 Voucher.NotDraft
+POST {{api}}/vouchers/00000000-0000-0000-0000-000000000000/issue
+Authorization: Bearer {{token}}
+If-Match: {{voucher.response.headers.ETag}}
+Content-Type: application/json
+
+{ "issuedBy": "مستودع" }
+
+### 17) إلغاء سند (If-Match): المسودة بـ vouchers.edit بلا حركات. المصروف بـ vouchers.approve (وإلا 403) ويعيد الكميات بحركات in (مصدر voucher-cancel، note cancel). الملغى ← 409 Voucher.AlreadyCancelled
+POST {{api}}/vouchers/00000000-0000-0000-0000-000000000000/cancel
+Authorization: Bearer {{token}}
+If-Match: {{voucher.response.headers.ETag}}
+
+### 18) حذف مسودة سند (vouchers.delete، If-Match). المصروف أو الملغى ← 409 Voucher.NotDraft
+DELETE {{api}}/vouchers/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{voucher.response.headers.ETag}}
+
+### ============================ المشتريات ============================
+
+### 19) القائمة (purchasing.view): status: draft|sent|received|cancelled، supplier (مطابقة تامة)، q (الرقم أو المورد)، page، pageSize. الأحدث أولاً
+### كل صف: { id, no, supplier, date, expectedDate, status, total, lineCount, version }
+GET {{api}}/purchase-orders?status=sent
+Authorization: Bearer {{token}}
+
+### 20) ملخص المشتريات (purchasing.view): { openCount, openValue (المسودة والمُرسل), byStatus: { draft, sent, received, cancelled } }
+GET {{api}}/purchase-orders/summary
+Authorization: Bearer {{token}}
+
+### 21) اقتراحات إعادة الطلب (purchasing.view): لكل صنف فعّال عند الحد الأدنى max(2·min − qty, 0)، ومع includeBom=true يُدمج عجز الطلبات الفعّالة حسب قوائم المواد (الأكبر لكل صنف)،
+### ثم يُطرح "قيد الطلب" (أسطر المسودة والمُرسل) ويُقرَّب لأعلى ويُجمَّع حسب المورد (فارغ لمن بلا مورد). [{ supplier, lines: [{ itemId, itemName, unit, qty, unitCost, reason: low|bom }], total }]
+GET {{api}}/purchase-orders/suggestions?includeBom=false
+Authorization: Bearer {{token}}
+
+### 22) تطبيق الاقتراحات (purchasing.create): يعيد الحساب على الخادم وينشئ مسودة لكل مورد بأرقام متتالية وتوريد متوقع بعد 7 أيام. 201 [PoResponse]
+### لا شيء للاقتراح ← 422 PurchaseOrder.NothingToSuggest (تطبيق ثانٍ فوراً: الكميات صارت قيد الطلب). الجسم اختياري
+POST {{api}}/purchase-orders/suggestions/apply
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "includeBom": false }
+
+### 23) أمر شراء واحد مع أسطره (purchasing.view) مع ETag
+### { id, no, supplier, date, expectedDate, status, notes, total, lines: [{ itemId, itemName, unit, qty, unitCost, lineTotal }], sentAt, receivedAt, cancelledAt, createdAt, version }
+# @name po
+GET {{api}}/purchase-orders/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 24) إنشاء مسودة (purchasing.create): الرقم PO-NNNN. المورد قد يكون فارغاً حتى الإرسال والأسطر قد تكون فارغة. expectedDate لا يسبق date (400)
+### 400: PurchaseOrder.DuplicateItem / LineInvalid / TooManyLines (100) / TotalTooLarge. صنف غير موجود 422 PurchaseOrder.ItemNotFound
+POST {{api}}/purchase-orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "supplier": "ديكور بلس",
+  "date": "2026-12-07",
+  "expectedDate": "2026-12-14",
+  "notes": null,
+  "lines": [
+    { "itemId": "00000000-0000-0000-0000-000000000001", "qty": 300, "unitCost": 2.9 },
+    { "itemId": "00000000-0000-0000-0000-000000000002", "qty": 145, "unitCost": 3.1 }
+  ]
+}
+
+### 25) تعديل مسودة (purchasing.edit، If-Match). غير المسودة ← 409 PurchaseOrder.NotEditable
+PUT {{api}}/purchase-orders/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{po.response.headers.ETag}}
+Content-Type: application/json
+
+{ "supplier": "ديكور بلس", "date": "2026-12-07", "expectedDate": "2026-12-14", "notes": "مستعجل", "lines": [{ "itemId": "00000000-0000-0000-0000-000000000001", "qty": 250, "unitCost": 2.9 }] }
+
+### 26) إرسال للمورد (purchasing.approve، If-Match): draft ← sent. بلا مورد 422 PurchaseOrder.SupplierRequired، بلا أسطر 422 PurchaseOrder.NoLines، غير المسودة 409 PurchaseOrder.InvalidTransition
+POST {{api}}/purchase-orders/00000000-0000-0000-0000-000000000000/send
+Authorization: Bearer {{token}}
+If-Match: {{po.response.headers.ETag}}
+
+### 27) استلام كامل (purchasing.edit، If-Match): sent ← received مع حركة in لكل سطر (ref = رقم الأمر، مصدر po-receive). لا يغيّر تكلفة الصنف. غير المُرسل 409 PurchaseOrder.InvalidTransition
+POST {{api}}/purchase-orders/00000000-0000-0000-0000-000000000000/receive
+Authorization: Bearer {{token}}
+If-Match: {{po.response.headers.ETag}}
+
+### 28) إلغاء (purchasing.edit، If-Match): draft أو sent ← cancelled. المستلم أو الملغى 409 PurchaseOrder.InvalidTransition
+POST {{api}}/purchase-orders/00000000-0000-0000-0000-000000000000/cancel
+Authorization: Bearer {{token}}
+If-Match: {{po.response.headers.ETag}}
+
+### 29) حذف مسودة أو ملغى (purchasing.delete، If-Match). المُرسل أو المستلم ← 409 PurchaseOrder.NotDeletable
+DELETE {{api}}/purchase-orders/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{po.response.headers.ETag}}

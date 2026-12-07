@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Rawaq.IntegrationTests.Identity;
+using Rawaq.IntegrationTests.Inventory;
 using Rawaq.IntegrationTests.Infrastructure;
 using Rawaq.IntegrationTests.MasterData;
 
@@ -139,11 +140,11 @@ public sealed class ProductTests(ApiFactory factory) : IAsyncLifetime
     public async Task S03_7_deleting_a_product_with_a_bom_and_a_cost_profile_removes_all_three_in_one_transaction_with_audit_and_events()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
-        await factory.ExecuteAsync("DELETE FROM sales.orders"); // the seeded orders use the products, so the delete would be refused
+        await factory.ExecuteAsync("DELETE FROM inventory.vouchers; DELETE FROM sales.orders"); // the seeded orders use the products (and the vouchers the orders), so the delete would be refused
         var product = await CatalogApi.ProductAsync(owner, "wpc-luxury-door");
         var id = CatalogApi.IdOf(product);
-        factory.StockReader.Available = true;
-        var a = factory.StockReader.Add("A", 2m);
+
+        var a = await StockApi.AddItemAsync(owner, "A", 2m);
         var bomEtag = await CatalogApi.BomEtagAsync(owner, id);
         Assert.Equal(HttpStatusCode.OK, (await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (a, 1m, 0m)), bomEtag)).StatusCode);
         await factory.ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");

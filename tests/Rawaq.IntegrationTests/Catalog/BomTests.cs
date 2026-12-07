@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Rawaq.IntegrationTests.Identity;
+using Rawaq.IntegrationTests.Inventory;
 using Rawaq.IntegrationTests.Infrastructure;
 
 namespace Rawaq.IntegrationTests.Catalog;
@@ -39,7 +40,7 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("Bom.LineItemRequired", await IdentityApi.CodeAsync(noItem));
         Assert.Equal("Bom.MinutesInvalid", await IdentityApi.CodeAsync(minutes));
         Assert.Equal("Bom.TooManyLines", await IdentityApi.CodeAsync(many));
-        Assert.Equal(0, await factory.CountAsync($"SELECT count(*) FROM catalog.bom_lines WHERE product_id = '{id}'"));
+        Assert.Equal(8, await factory.CountAsync($"SELECT count(*) FROM catalog.bom_lines WHERE product_id = '{id}'"));
     }
 
     [Fact]
@@ -47,9 +48,8 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var id = CatalogApi.IdOf(await CatalogApi.ProductAsync(owner, "pvc-plain-door"));
-        factory.StockReader.Available = true;
-        var a = factory.StockReader.Add("بروفايل A", 2.000m, "متر");
-        var b = factory.StockReader.Add("مفصلة B", 0.500m, "قطعة");
+        var a = await StockApi.AddItemAsync(owner, "بروفايل A", 2.000m);
+        var b = await StockApi.AddItemAsync(owner, "مفصلة B", 0.500m);
         var etag = await CatalogApi.BomEtagAsync(owner, id);
 
         var response = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom([18, 30, 10, 6], (a, 9.4m, 5m), (b, 3m, 0m)), etag);
@@ -83,31 +83,28 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task S03_15_with_a_stock_a_missing_material_is_422_and_without_one_the_same_request_is_201_with_no_cost()
+    public async Task S03_15_a_missing_material_is_422_with_its_id_and_a_known_one_is_costed_with_its_name()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var product = await CatalogApi.CreateProductAsync(owner, "Bomless Door");
         var id = product.GetProperty("id").GetGuid();
         var ghost = Guid.CreateVersion7();
-        factory.StockReader.Available = true;
-        var known = factory.StockReader.Add("Known", 1m);
+        var known = await StockApi.AddItemAsync(owner, "Known", 1m);
 
         var refused = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (known, 1m, 0m), (ghost, 2m, 0m)));
         var problem = await IdentityApi.JsonAsync(refused);
-        factory.StockReader.Available = false;
-        var accepted = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (ghost, 2m, 0m)));
+        var accepted = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (known, 2m, 0m)));
         var bom = await accepted.Content.ReadFromJsonAsync<JsonElement>();
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
         Assert.Equal("Bom.UnknownStockItem", problem.GetProperty("code").GetString());
         Assert.Equal([ghost.ToString()], problem.GetProperty("itemIds").EnumerateArray().Select(i => i.GetString()));
         Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
-        Assert.False(bom.GetProperty("costAvailable").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, bom.GetProperty("materialCost").ValueKind);
+        Assert.True(bom.GetProperty("costAvailable").GetBoolean());
+        Assert.Equal(2m, bom.GetProperty("materialCost").GetDecimal());
         var line = bom.GetProperty("lines")[0];
-        Assert.Equal(JsonValueKind.Null, line.GetProperty("itemName").ValueKind);
-        Assert.Equal(JsonValueKind.Null, line.GetProperty("lineCost").ValueKind);
-        Assert.Equal(2m, line.GetProperty("qtyWithWaste").GetDecimal());
+        Assert.Equal("Known", line.GetProperty("itemName").GetString());
+        Assert.Equal(2m, line.GetProperty("lineCost").GetDecimal());
         Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM catalog.bom_lines WHERE product_id = '{id}'"));
     }
 
@@ -161,13 +158,12 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var id = CatalogApi.IdOf(await CatalogApi.ProductAsync(owner, "pvc-plain-door"));
-        factory.StockReader.Available = true;
-        var a = factory.StockReader.Add("A", 2m);
-        var b = factory.StockReader.Add("B", 1m);
+        var a = await StockApi.AddItemAsync(owner, "A", 2m);
+        var b = await StockApi.AddItemAsync(owner, "B", 1m);
         var etag = await CatalogApi.BomEtagAsync(owner, id);
         var versionBefore = (await CatalogApi.BomsAsync(owner)).EnumerateArray().Single(r => r.GetProperty("productId").GetGuid() == id).GetProperty("version").GetUInt32();
         var cachedLines = (await owner.GetFromJsonAsync<JsonElement>($"/api/v1/boms/{id}")).GetProperty("lines").GetArrayLength();
-        Assert.Equal(0, cachedLines);
+        Assert.Equal(8, cachedLines);
 
         var first = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (a, 1m, 0m)), etag);
         var versionMid = (await CatalogApi.BomsAsync(owner)).EnumerateArray().Single(r => r.GetProperty("productId").GetGuid() == id).GetProperty("version").GetUInt32();
@@ -191,8 +187,8 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var id = CatalogApi.IdOf(await CatalogApi.ProductAsync(owner, "pvc-plain-door"));
-        var a = Guid.CreateVersion7();
-        var b = Guid.CreateVersion7();
+        var a = await StockApi.AddItemAsync(owner, "A");
+        var b = await StockApi.AddItemAsync(owner, "B");
         var first = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (a, 1m, 0m), (b, 2m, 0m)), await CatalogApi.BomEtagAsync(owner, id));
 
         var swapped = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (b, 2m, 0m), (a, 1m, 0m)), first.Headers.ETag!.ToString());
@@ -229,7 +225,7 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var id = CatalogApi.IdOf(await CatalogApi.ProductAsync(owner, "pvc-plain-door"));
-        var a = Guid.CreateVersion7();
+        var a = await StockApi.AddItemAsync(owner, "A");
         var saved = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (a, 1m, 0m)), await CatalogApi.BomEtagAsync(owner, id));
         var product = await CatalogApi.ProductAsync(owner, "pvc-plain-door");
         Assert.Equal(HttpStatusCode.OK, (await CatalogApi.UpdateProductAsync(owner, product, ("active", false))).StatusCode);
@@ -245,7 +241,7 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_bom_list_has_a_row_per_bom_with_the_process_minutes_and_no_cost_without_the_inventory_part()
+    public async Task The_bom_list_has_a_row_per_bom_with_the_seed_lines_the_process_minutes_and_the_material_cost_from_the_real_stock()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
 
@@ -255,8 +251,9 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
         var plain = boms.EnumerateArray().Single(r => r.GetProperty("productName").GetString() == "باب PVC سادة");
         Assert.Equal(18m, plain.GetProperty("processMinutes").GetProperty("cutting").GetDecimal());
         Assert.Equal(64m, plain.GetProperty("processTotal").GetDecimal());
-        Assert.Equal(0, plain.GetProperty("lineCount").GetInt32());
-        Assert.False(plain.GetProperty("costAvailable").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, plain.GetProperty("materialCost").ValueKind);
+        Assert.Equal(8, plain.GetProperty("lineCount").GetInt32());
+        Assert.True(plain.GetProperty("costAvailable").GetBoolean());
+        Assert.Equal(27.05m, plain.GetProperty("materialCost").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("lines").ValueKind);
     }
 }

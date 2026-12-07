@@ -98,8 +98,13 @@ If-Match: {{cost.response.headers.ETag}}
 
 ### ============================ قوائم المواد (bom) ============================
 
-### 12) صف لكل منتج عنده قائمة: عدد البنود، دقائق المراحل، processTotal، materialCost (فاضي و costAvailable=false طالما المخزون 07 مش موجود)
+### 12) صف لكل منتج عنده قائمة: عدد البنود، دقائق المراحل، processTotal، materialCost (بالـ SQL JOIN مع المخزون 07)، costAvailable (دائماً true بعد 07)، lines (null بدون include)
 GET {{api}}/boms
+Authorization: Bearer {{token}}
+
+### 12ب) نفس القائمة مع بنود كل قائمة بطلب واحد (يمنع طلب GET /boms/{productId} لكل منتج). lines: نفس شكل بنود البند 13 (lineNo, itemId, itemName, unit, qtyPerDoor, wastePct, qtyWithWaste, unitCost, lineCost).
+### include غير lines ← 400. استعلامان أو ثلاثة بغض النظر عن عدد القوائم.
+GET {{api}}/boms?include=lines
 Authorization: Bearer {{token}}
 
 ### 13) قائمة مواد منتج مع ETag: البنود (lineNo, itemId, itemName, unit, qtyPerDoor, wastePct, qtyWithWaste, unitCost, lineCost)، processMinutes، processTotal. 404 إذا ما في قائمة
@@ -109,7 +114,7 @@ Authorization: Bearer {{token}}
 
 ### 14) حفظ قائمة المواد (bom.edit). البنود بتنستبدل كاملة ورقم البند = ترتيبها. الأول: 201 بدون If-Match وبيحتاج bom.create كمان (403 Auth.Forbidden). بعده: 200 مع If-Match
 ### 400: Bom.DuplicateItem (مادة مكررة) / Bom.QtyInvalid (الكمية > 0) / Bom.WasteInvalid (الهدر 0 إلى 100) / Bom.LineItemRequired / Bom.TooManyLines (100) / Bom.MinutesInvalid (0 إلى 9999)
-### 422 Bom.UnknownStockItem لمادة مش موجودة (بيتفحص لما المخزون 07 يكون موجود)
+### 422 Bom.UnknownStockItem لمادة مش موجودة في المخزون (itemIds بالمواد الناقصة)
 PUT {{api}}/boms/00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{token}}
 If-Match: {{bom.response.headers.ETag}}
