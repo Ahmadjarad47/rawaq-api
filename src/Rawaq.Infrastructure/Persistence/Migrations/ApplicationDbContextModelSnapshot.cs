@@ -2608,6 +2608,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_orders_order_no");
 
+                    b.HasIndex("OrderDate")
+                        .HasDatabaseName("ix_orders_receivable")
+                        .HasFilter("status <> 'cancelled' AND due > 0");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("OrderDate"), new[] { "CustomerId", "DueAmount" });
+
                     b.HasIndex("CustomerId", "OrderDate")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_orders_customer_id_order_date");

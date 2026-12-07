@@ -61,6 +61,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         // The newest-first list with no sort step, and the monthly revenue range (09).
         builder.HasIndex(o => new { o.OrderDate, o.No }).IsDescending(true, true);
 
+        // The receivables aging (09) reads the unpaid orders only, and from the index alone: the condition keeps it to a shrinking minority, the included columns avoid the table.
+        builder.HasIndex(o => o.OrderDate).IncludeProperties("CustomerId", "DueAmount").HasFilter("status <> 'cancelled' AND due > 0").HasDatabaseName("ix_orders_receivable");
+
         // Not in the model (EF cannot express it): the trigram index on lower(order_no || ' ' || site) is raw SQL in the Orders migration.
     }
 }

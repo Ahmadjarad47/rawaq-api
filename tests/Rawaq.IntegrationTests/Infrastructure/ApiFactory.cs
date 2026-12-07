@@ -292,6 +292,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimiting:Login:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:PublicWrite:Tokens", "100000");
         builder.UseSetting("RateLimiting:PublicWrite:PerMinute", "100000");
+        builder.UseSetting("RateLimiting:PublicRead:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:AnalyticsIngest:PermitLimit", "100000");
         builder.UseSetting("Events:ProcessorEnabled", "false");
         builder.UseSetting("Serilog:WriteTo:1:Args:serverUrl", "http://localhost:1");
 

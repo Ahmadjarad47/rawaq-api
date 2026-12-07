@@ -99,6 +99,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IRawSql, Rawaq.Infrastructure.Insights.RawSql>();
         services.AddScoped<IDbLocks, DbLocks>();
         services.AddScoped<INumberAllocator, NumberAllocator>();
         services.AddScoped<IAuditTrail, AuditTrail>();

@@ -134,3 +134,15 @@
 
 ## 9. خارج النطاق
 قائمة الأرباح والخسائر المحاسبية الكاملة (قيود، مصاريف عامة)، تصدير التقارير PDF/Excel، المقارنة بين فترات، تنبؤات، منطق المساعد الذكي ومحرك ETA (في المتصفح)، تقارير تحليلات الموقع (الجزء 10).
+
+## 10. انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07)
+- **SQL الخام:** عقد `IRawSql` بالتطبيق (`QueryAsync<T>(sql, parameters)`) والتنفيذ بالبنية التحتية فوق `Database.SqlQueryRaw` (فبيمر على خط أوامر EF، و`SqlCounter` بيشوفه). بسبب اتفاقية الأسماء snake_case لازم **أسماء الأعمدة المستعارة بالـ SQL تكون snake_case للخاصية** (`AS orders_missing_cost` ⇒ `OrdersMissingCost`)؛ المعاملات موضعية `{0}` `{1}`.
+- **«اليوم» بمفتاح الكاش:** سجلات الاستعلام (`GetDashboardQuery(Today)` …) بتاخد `Today` من `IClock` بالـ endpoint، فمفتاح `ICachedQuery` ثابت بالسجل نفسه وبيتغيّر مع تاريخ الكويت. `insights/delivery?date=` بيحط التاريخ المطلوب مكان اليوم (ويحسب الأسبوع منه).
+- **وسوم إضافية:** اللوحة بتاخد `master-data` كمان (ترتيب وتفعيل أنواع الأبواب)، والجودة `master-data` (تسميات بنود الفحص). **`Product` صار بيبطّل `eta`** (متوسط دقائق الـ BOM بيحسب المنتجات الفعّالة فقط).
+- **تعريفات حسمتها:** `revenueMonth` = مبيعات شهر الكويت الحالي حسب `order_date` وتحصيل نفس الشهر حسب `paid_on` (آخر نقطة بالرسم الشهري)؛ `salesByType.pct` نسبة صحيحة من مجموع الأنواع **الفعّالة** فقط؛ `overdue.top` و`dueSoon.top` خمسة طلبات (حسب الاستحقاق ثم الرقم)، و`lateDays` بالقريب = 0؛ `lowStock.top` ستة أصناف (الناقد `out` أولاً ثم الاسم)؛ `nextDue` متل `nextDeliveryOrders` بالواجهة: طلب فعّال **قبل التسليم** (مرحلة < 4)، الأقرب استحقاقاً من اليوم وطالع، وإلا أحدث متأخر؛ التعادل برقم الطلب.
+- **الأرباح:** `from` بالرد = أول يوم محسوب (`null` لـ `all`)؛ لوحة الربح بالـ dashboard دايماً `all`؛ `byCustomer[].key` معرّف العميل uuid والاسم بـ `customerName`؛ `qty` عدد صحيح طويل. مفتاح الكاش فيه `period` و`customerLimit` و`today`.
+- **الجودة:** الفترة بتضيّق «أول فحص لكل طلب» كمان (الفحص الأول **ضمن الفترة**)؛ `from > to` ⇒ 400 على الحقل `to` (التحقق)؛ تسميات باريتو من بند الفحص المكاش (`IMasterDataReader`) مش من JOIN، والبند المحذوف من القائمة يظهر برمزه. بدون فترة باريتو بيقرأ الفهرس الجزئي `ix_inspection_results_failed` بدون JOIN.
+- **الأخطاء:** `Insights.InvalidPeriod` (400) بس؛ باقي الفلاتر (`months`، `end`، `customerLimit`، `from/to`) بالتحقق العادي ⇒ 400 على الحقل.
+- **الردود:** كل تقرير `ETag` من تجزئة المحتوى (`"h-…"`) و`304` مع `If-None-Match`، و`Cache-Control: private, no-cache` (لقطة التقدير `public, max-age=30`). `stock`/`minStock` بالقيم كما هي (`numeric(14,3)`)، و`stations` بمجموع الفعّالة، و`minutesPerDoor` بمتوسط الدقائق الموجبة مقرّباً.
+- **الفهرس:** `ix_orders_receivable` على `sales.orders (order_date) INCLUDE (customer_id, due) WHERE status <> 'cancelled' AND due > 0` بـ migration `Insights`؛ اختبار EXPLAIN بـ 60,000 طلب بيثبت إنو أعمار الذمم بتقرأه.
+- **الاختبارات:** المتوقع بكل سيناريو بيجي من نسخة C# مستقلة من دوال الواجهة (`InsightsApi`: `profitStats`، `groupProfit`، `receivablesAging`، `monthlyRevenue`، `statusCounts`…) على صفوف مقروءة مباشرة من القاعدة؛ واختبار إنو عدد جمل SQL لكل تقرير ثابت مهما كبر عدد الطلبات (لا حلقات على الصفوف).

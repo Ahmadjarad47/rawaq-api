@@ -1,0 +1,65 @@
+### الجزء 09: المؤشرات والتقارير ولقطة التقدير العامة (قراءة فقط)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: dashboard.view (اللوحة والمبيعات الشهرية) · accounting.view (الأرباح وأعمار الذمم) · quality.view (الجودة وباريتو) · delivery.view (التوصيل) · لقطة التقدير العامة مجهولة.
+### كل الروابط GET فقط، مخزّنة بالكاش (وسم reports وما يخصها)، وتعيد ETag من تجزئة الرد و304 مع If-None-Match.
+### "اليوم" بتوقيت الكويت. المبالغ بـ3 منازل، النسب المئوية بمنزلة (الأرباح) أو أعداد صحيحة (التحصيل، FPY، باريتو، الأنواع).
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) ملخص اللوحة (dashboard.view): statusCounts{all,pending,inProgress,completed,cancelled,overdue} · stageCounts[6] · revenue · revenueMonth · salesByType · profit · overdue{count,top} · dueSoon{count,top} · lowStock{count,out,top} · nextDue
+GET {{api}}/insights/dashboard
+Authorization: Bearer {{token}}
+
+### 2) المبيعات والتحصيل الشهري (dashboard.view): months من 1 إلى 36 (12 افتراضياً)، end بصيغة YYYY-MM (الشهر الحالي افتراضياً). الأقدم أولاً، بلا أشهر ناقصة
+GET {{api}}/insights/revenue/monthly?months=12
+Authorization: Bearer {{token}}
+
+### 3) شهرين فقط تنتهي بشهر محدد
+GET {{api}}/insights/revenue/monthly?months=2&end=2026-06
+Authorization: Bearer {{token}}
+
+### 4) الأرباح (accounting.view): period = month | d30 | year | all (month افتراضياً)، customerLimit من 1 إلى 50 (8 افتراضياً)
+GET {{api}}/insights/profit?period=all&customerLimit=8
+Authorization: Bearer {{token}}
+
+### 5) فترة غير معروفة: 400 Insights.InvalidPeriod
+GET {{api}}/insights/profit?period=foo
+Authorization: Bearer {{token}}
+
+### 6) أعمار الذمم (accounting.view): المتبقي لكل عميل حسب عمر الطلب منذ تاريخه. b30 حتى 30 يوماً، b60 حتى 60، b90 أكثر
+GET {{api}}/insights/receivables-aging
+Authorization: Bearer {{token}}
+
+### 7) مؤشرات الجودة وباريتو (quality.view): kpis{total,firstPassYield,rejects,reworks,passes} · pareto[{itemCode,ar,en,category,count,pct}]
+GET {{api}}/insights/quality
+Authorization: Bearer {{token}}
+
+### 8) الجودة لفترة (على تاريخ الفحص، الطرفان شاملان)
+GET {{api}}/insights/quality?from=2026-11-01&to=2026-11-30
+Authorization: Bearer {{token}}
+
+### 9) مؤشرات التوصيل (delivery.view): today · week (الأحد إلى السبت) · failed · open (planned + on-the-way) · weekStart
+GET {{api}}/insights/delivery
+Authorization: Bearer {{token}}
+
+### 10) التوصيل ليوم محدد
+GET {{api}}/insights/delivery?date=2026-12-02
+Authorization: Bearer {{token}}
+
+### 11) إعادة الطلب بنفس ETag: 304 بلا جسم (ضع قيمة ETag من الرد السابق)
+GET {{api}}/insights/dashboard
+Authorization: Bearer {{token}}
+If-None-Match: "h-replace-with-the-etag-of-the-previous-answer"
+
+### 12) لقطة تقدير موعد التسليم (مجهول، حد public-read): { today, stock{materialKey:qty}, minStock{materialKey:min}, openOrdersLoad, stations{cutting,assembly,finishing,packing}, minutesPerDoor{…} }
+###     بلا أسعار ولا تكاليف ولا أسماء ولا عملاء ولا أرقام طلبات. Cache-Control: public, max-age=30
+GET {{api}}/public/eta-snapshot
