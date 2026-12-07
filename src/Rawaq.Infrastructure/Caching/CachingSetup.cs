@@ -20,6 +20,7 @@ public static class CachingSetup
         // for the blocking XREAD: StackExchange.Redis cannot block on a shared connection.
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 5000)));
         services.AddSingleton(_ => new EventStreamConnection(ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 10_000, resp2: true))));
+        services.AddSingleton(_ => new AnalyticsStreamConnection(ConnectionMultiplexer.Connect(RedisOptions(redisConnection, asyncTimeoutMs: 10_000, resp2: true))));
 
         // L2 and the backplane each keep their own connection (pub/sub does not share well with a busy command connection).
         var cacheOptions = RedisOptions(redisConnection, asyncTimeoutMs: 5000);

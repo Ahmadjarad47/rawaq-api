@@ -1,3 +1,4 @@
+using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
@@ -70,6 +71,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<PageHit> PageHits => Set<PageHit>();
 
     public DbSet<Customer> Customers => Set<Customer>();
 

@@ -16,7 +16,7 @@
 | 07 | المخزون والسندات والمشتريات | [07-inventory.md](07-inventory.md) | `inventory` | مُسلَّم |
 | 08 | العمليات (إنتاج، جودة، توصيل) | [08-operations.md](08-operations.md) | `operations` | مُسلَّم |
 | 09 | المؤشرات والتقارير و`eta-snapshot` | [09-insights.md](09-insights.md) | — (قراءة فقط) | مُسلَّم |
-| 10 | تحليلات الموقع الحيّة | [10-analytics.md](10-analytics.md) | `analytics` | مُخطط |
+| 10 | تحليلات الموقع الحيّة | [10-analytics.md](10-analytics.md) | `analytics` | مُسلَّم |
 
 ترتيب البناء 00 → 10. استثناءين مقصودين: **تحويل العرض لطلب** (`POST /quotes/{id}/convert` وFK `quotes.order_id`) بينبنى بآخر 06؛
 و**FK `bom_lines.stock_item_id`** + `IStockItemReader` الحقيقي + بنود BOM التجريبية بينبنوا مع 07.

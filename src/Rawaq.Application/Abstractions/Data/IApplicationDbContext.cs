@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
@@ -52,6 +53,9 @@ public interface IApplicationDbContext
     DbSet<Team> Teams { get; }
 
     DbSet<Job> Jobs { get; }
+
+    /// <summary>Read only: the page hits of the web analytics (part 10) are written by binary COPY, never through the context.</summary>
+    DbSet<PageHit> PageHits { get; }
 
     DbSet<Customer> Customers { get; }
 

@@ -253,6 +253,33 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["stations", "teams", "jobs", "inspections", "orders", "eta", "reports", "master-data"]);
     }
 
+    /// <summary>
+    /// Empties the analytics tables (every partition of the page hits and the daily rollup), the live state in Redis (the day counters, sessions, active set, history, sampler lock and the hit stream)
+    /// and the <c>analytics</c> cache entries, so a part 10 test starts from a quiet site.
+    /// </summary>
+    public async Task ResetAnalyticsAsync()
+    {
+        await ExecuteAsync("TRUNCATE analytics.page_hits, analytics.daily_stats;");
+        var redis = Services.GetRequiredService<IConnectionMultiplexer>();
+        var db = redis.GetDatabase();
+        foreach (var endpoint in redis.GetEndPoints())
+        {
+            var server = redis.GetServer(endpoint);
+            if (server.IsReplica)
+            {
+                continue;
+            }
+
+            foreach (var key in server.Keys(pattern: "an:*").ToArray())
+            {
+                await db.KeyDeleteAsync(key);
+            }
+        }
+
+        await db.KeyDeleteAsync("rawaq:analytics");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["analytics", "reports"]);
+    }
+
     public async Task<long> CountAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(DatabaseConnectionString);
@@ -294,6 +321,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimiting:PublicWrite:PerMinute", "100000");
         builder.UseSetting("RateLimiting:PublicRead:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:AnalyticsIngest:PermitLimit", "100000");
+        builder.UseSetting("Analytics:SnapshotCacheMilliseconds", "0");
         builder.UseSetting("Events:ProcessorEnabled", "false");
         builder.UseSetting("Serilog:WriteTo:1:Args:serverUrl", "http://localhost:1");
 

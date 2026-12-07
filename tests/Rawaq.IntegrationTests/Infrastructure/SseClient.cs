@@ -50,6 +50,17 @@ public sealed class SseClient : IAsyncDisposable
         return new SseClient(response, new StreamReader(await response.Content.ReadAsStreamAsync()));
     }
 
+    /// <summary>Gets a ticket of the given scope as the client's user and opens a stream at <paramref name="path"/> (for example the analytics stream).</summary>
+    public static async Task<SseClient> ConnectToAsync(HttpClient client, string path, string scope)
+    {
+        var ticket = await TicketAsync(client, scope);
+        var request = new HttpRequestMessage(HttpMethod.Get, $"{path}?ticket={Uri.EscapeDataString(ticket)}");
+        request.Headers.Add("Accept", "text/event-stream");
+        var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        return new SseClient(response, new StreamReader(await response.Content.ReadAsStreamAsync()));
+    }
+
     public async Task<SseMessage> NextAsync(TimeSpan? timeout = null)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);

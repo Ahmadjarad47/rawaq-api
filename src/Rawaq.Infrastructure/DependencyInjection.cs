@@ -9,6 +9,8 @@ using Rawaq.Application.Abstractions.Authentication;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Application.Abstractions.Time;
+using Rawaq.Application.Abstractions.Analytics;
+using Rawaq.Infrastructure.Analytics;
 using Rawaq.Infrastructure.Authentication;
 using Rawaq.Infrastructure.Caching;
 using Rawaq.Infrastructure.Events;
@@ -58,6 +60,7 @@ public static class DependencyInjection
         AddSales(services);
         AddInventory(services);
         AddOperations(services);
+        AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -166,6 +169,31 @@ public static class DependencyInjection
     {
         services.AddSingleton<IChangeMap, OperationsChangeMap>();
         services.AddScoped<OperationsSeeder>();
+    }
+
+    /// <summary>
+    /// Part 10: the live web analytics. The hit script and the snapshot over Redis, the queue and the batch writer (binary COPY), the stream broker with its pulse and sampler loops,
+    /// the partition and rollup jobs, and the development traffic generator (off unless <c>Analytics:DevTraffic</c>).
+    /// </summary>
+    private static void AddAnalytics(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<AnalyticsOptions>(configuration.GetSection(AnalyticsOptions.Section));
+        services.TryAddSingleton<IAnalyticsLiveState, RedisAnalyticsLiveState>();
+        services.AddSingleton<PageHitChannel>();
+        services.AddSingleton<IPageHitSink>(sp => sp.GetRequiredService<PageHitChannel>());
+        services.AddSingleton<PageHitBatchWriter>();
+        services.AddHostedService(sp => sp.GetRequiredService<PageHitBatchWriter>());
+        services.AddSingleton<AnalyticsSnapshotService>();
+        services.AddSingleton<AnalyticsBroker>();
+        services.AddHostedService(sp => sp.GetRequiredService<AnalyticsBroker>());
+        services.AddHostedService<AnalyticsPulseService>();
+        services.AddSingleton<ActiveHistorySampler>();
+        services.AddHostedService(sp => sp.GetRequiredService<ActiveHistorySampler>());
+        services.AddSingleton<AnalyticsPartitions>();
+        services.AddHostedService<AnalyticsPartitionJob>();
+        services.AddSingleton<AnalyticsRollup>();
+        services.AddHostedService<AnalyticsRollupJob>();
+        services.AddHostedService<DevTrafficGenerator>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

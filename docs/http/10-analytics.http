@@ -1,0 +1,80 @@
+### الجزء 10: تحليلات الموقع الحيّة
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: الاستقبال مجهول (حد analytics-ingest: 60 طلب/د لكل IP) · البث والتقارير dashboard.view.
+### العقد حرفياً كما في domain/analytics/analytics.ts: الأحداث snapshot (عند كل اتصال) وhit (لكل زيارة) وpulse (كل ~2 ث)، وأول إطار retry: 3000، وتعليق keep-alive كل 15 ث، وبلا أسطر id.
+### لا IP ولا User-Agent بيتخزّن. DNT: 1 وSec-GPC: 1 والروبوتات: 204 بدون تسجيل. الوقت من الخادم دايماً.
+### Analytics:DevTraffic=true (appsettings.Development.json) بيشغّل مولّد زيارات تجريبي بنفس مسار الاستقبال، ومطفأ بالإنتاج.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) زيارة (مجهول): الجسم text/plain (ما بيرسله sendBeacon) أو JSON، حتى 2 كيلوبايت. region اختياري (unknown). القيم من القوائم:
+###    page: home|doors|door|configurator|projects|about|contact|quote · source: google|instagram|direct|whatsapp|tiktok|referral · device: mobile|desktop|tablet
+###    step: visit|catalog|configurator|quote|order · region: capital|hawalli|farwaniya|ahmadi|jahra|mubarak|unknown
+POST {{api}}/public/analytics/hits
+Content-Type: text/plain;charset=UTF-8
+
+{ "sessionId": "a1b2c3d4-e5f6-4789-a012-3456789abcde", "page": "doors", "source": "instagram", "device": "mobile", "step": "catalog", "region": "hawalli" }
+
+### 2) نفس الزيارة بـ JSON وبدون region (بتتخزّن unknown)
+POST {{api}}/public/analytics/hits
+Content-Type: application/json
+
+{ "sessionId": "a1b2c3d4-e5f6-4789-a012-3456789abcde", "page": "quote", "source": "instagram", "device": "mobile", "step": "quote" }
+
+### 3) قيمة خارج القائمة: 400 Analytics.InvalidHit
+POST {{api}}/public/analytics/hits
+Content-Type: text/plain
+
+{ "sessionId": "a1b2c3d4-e5f6-4789-a012-3456789abcde", "page": "admin", "source": "google", "device": "tv", "step": "visit" }
+
+### 4) جسم مش JSON أو أكبر من 2 كيلوبايت: 400 Analytics.InvalidBody
+POST {{api}}/public/analytics/hits
+Content-Type: text/plain
+
+not json
+
+### 5) Do Not Track: 204 بدون أي تسجيل
+POST {{api}}/public/analytics/hits
+Content-Type: text/plain
+DNT: 1
+
+{ "sessionId": "a1b2c3d4-e5f6-4789-a012-3456789abcde", "page": "home", "source": "google", "device": "desktop", "step": "visit" }
+
+### 6) تذكرة بث لمرة واحدة بنطاق analytics (60 ثانية). تطلب تذكرة جديدة مع كل اتصال أو إعادة اتصال
+# @name ticket
+POST {{api}}/events/ticket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "scope": "analytics" }
+
+@ticketValue = {{ticket.response.body.$.ticket}}
+
+### 7) البث الحيّ (SSE): في المتصفح new EventSource('/api/v1/analytics/stream?ticket=...'). تحتاج dashboard.view
+###    الإطارات: retry: 3000 ثم event: snapshot (حالة اليوم كاملة، regions فيها unknown، live بطول 72) ثم event: hit وevent: pulse وتعليق : keep-alive
+GET {{api}}/analytics/stream?ticket={{ticketValue}}
+Accept: text/event-stream
+
+### 8) التذكرة مستعملة أو ناقصة: 401 Sse.TicketInvalid · مستخدم بلا dashboard.view: 403
+GET {{api}}/analytics/stream?ticket={{ticketValue}}
+
+### 9) الأيام الملخّصة ليلياً (dashboard.view): from وto (الأخير اليوم والأول قبله بـ29 يوماً)، حتى 400 يوم، الأقدم أولاً، كل المفاتيح موجودة
+GET {{api}}/analytics/daily?from=2026-11-01&to=2026-11-30
+Authorization: Bearer {{token}}
+
+### 10) زيارات يوم (dashboard.view): day (اليوم افتراضياً) وlimit حتى 200، الأحدث أولاً، بمؤشر after من الرد السابق
+GET {{api}}/analytics/hits?limit=50
+Authorization: Bearer {{token}}
+
+### 11) الصفحة التالية
+GET {{api}}/analytics/hits?limit=50&after=PASTE_NEXT_CURSOR
+Authorization: Bearer {{token}}
