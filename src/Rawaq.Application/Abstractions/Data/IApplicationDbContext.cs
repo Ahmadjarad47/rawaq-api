@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Domain.Analytics;
+using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
@@ -58,6 +59,10 @@ public interface IApplicationDbContext
     DbSet<PageHit> PageHits { get; }
 
     DbSet<Customer> Customers { get; }
+
+    DbSet<Conversation> Conversations { get; }
+
+    DbSet<ConversationMessage> ConversationMessages { get; }
 
     DbSet<Contact> Contacts { get; }
 

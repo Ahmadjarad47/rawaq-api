@@ -32,6 +32,9 @@ using Rawaq.Infrastructure.Persistence.Locking;
 using Rawaq.Infrastructure.Persistence.Numbering;
 using Rawaq.Infrastructure.Time;
 using Rawaq.Infrastructure.Persistence.Outbox;
+using Anthropic;
+using Rawaq.Application.Abstractions.Assistant;
+using Rawaq.Infrastructure.Assistant;
 
 namespace Rawaq.Infrastructure;
 
@@ -57,6 +60,7 @@ public static class DependencyInjection
         AddMasterData(services);
         AddCatalog(services);
         AddCrm(services, configuration);
+        AddAssistant(services, configuration);
         AddSales(services);
         AddInventory(services);
         AddOperations(services);
@@ -139,6 +143,29 @@ public static class DependencyInjection
     {
         services.AddSingleton<IChangeMap, CatalogChangeMap>();
         services.AddScoped<CatalogSeeder>();
+    }
+
+    /// <summary>
+    /// Part 11: the limits and the model. With <c>Anthropic:ApiKey</c> set the Claude client is used; without it the assistant is off (R1) and the app still starts.
+    /// </summary>
+    private static void AddAssistant(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(configuration.GetSection(AssistantSettings.Section).Get<AssistantSettings>() ?? new AssistantSettings());
+        var anthropic = configuration.GetSection(AnthropicOptions.Section).Get<AnthropicOptions>() ?? new AnthropicOptions();
+        services.AddSingleton(anthropic);
+        if (!anthropic.IsConfigured)
+        {
+            services.AddSingleton<IAssistantModel, DisabledAssistantModel>();
+            return;
+        }
+
+        services.AddSingleton<IAnthropicClient>(_ => new AnthropicClient
+        {
+            ApiKey = anthropic.ApiKey,
+            Timeout = TimeSpan.FromSeconds(anthropic.TimeoutSeconds),
+            MaxRetries = 2,
+        });
+        services.AddSingleton<IAssistantModel, AnthropicAssistantModel>();
     }
 
     /// <summary>Part 04: the ChangeMap (customers, contacts, activities), the activity log, the nightly retention job and the development seeder.</summary>

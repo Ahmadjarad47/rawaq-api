@@ -20,7 +20,7 @@ internal static class ProfitSql
             FROM sales.orders o
             JOIN sales.order_items i ON i.order_id = o.id
             LEFT JOIN uc ON uc.product_id = i.product_id
-            WHERE o.status <> 'cancelled' AND ({0}::date IS NULL OR o.order_date >= {0}::date)
+            WHERE o.status <> 'cancelled' AND ({0}::date IS NULL OR o.order_date >= {0}::date) AND ({1}::date IS NULL OR o.order_date <= {1}::date)
             GROUP BY o.id, o.total)
         SELECT COALESCE(sum(total) FILTER (WHERE costed), 0) AS revenue,
                COALESCE(sum(cost) FILTER (WHERE costed), 0) AS cost,
@@ -36,7 +36,7 @@ internal static class ProfitSql
         JOIN sales.orders o ON o.id = i.order_id
         JOIN catalog.products p ON p.id = i.product_id
         JOIN uc ON uc.product_id = i.product_id
-        WHERE o.status <> 'cancelled' AND ({0}::date IS NULL OR o.order_date >= {0}::date)
+        WHERE o.status <> 'cancelled' AND ({0}::date IS NULL OR o.order_date >= {0}::date) AND ({1}::date IS NULL OR o.order_date <= {1}::date)
         GROUP BY p.type
         """;
 
@@ -47,22 +47,22 @@ internal static class ProfitSql
         JOIN sales.orders o ON o.id = i.order_id
         JOIN crm.customers c ON c.id = o.customer_id
         JOIN uc ON uc.product_id = i.product_id
-        WHERE o.status <> 'cancelled' AND ({0}::date IS NULL OR o.order_date >= {0}::date)
+        WHERE o.status <> 'cancelled' AND ({0}::date IS NULL OR o.order_date >= {0}::date) AND ({2}::date IS NULL OR o.order_date <= {2}::date)
         GROUP BY o.customer_id, c.name
         ORDER BY sum(i.qty * i.unit_price) DESC, c.name
         LIMIT {1}
         """;
 
-    public static async Task<ProfitStatsResponse> StatsAsync(IRawSql sql, DateOnly? from, CancellationToken cancellationToken)
+    public static async Task<ProfitStatsResponse> StatsAsync(IRawSql sql, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
     {
-        var row = (await sql.QueryAsync<ProfitStatsRow>(Stats, [from], cancellationToken)).Single();
+        var row = (await sql.QueryAsync<ProfitStatsRow>(Stats, [from, to], cancellationToken)).Single();
         var profit = row.Revenue - row.Cost;
         return new ProfitStatsResponse(Money.Round(row.Revenue), Money.Round(row.Cost), Money.Round(profit), Money.Percent(profit, row.Revenue), (int)row.OrdersCosted, (int)row.OrdersMissingCost);
     }
 
-    public static async Task<IReadOnlyList<ProfitRowResponse>> ByTypeAsync(IRawSql sql, DateOnly? from, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<ProfitRowResponse>> ByTypeAsync(IRawSql sql, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
     {
-        var rows = await sql.QueryAsync<ProfitGroupRow>(ByType, [from], cancellationToken);
+        var rows = await sql.QueryAsync<ProfitGroupRow>(ByType, [from, to], cancellationToken);
         return
         [
             .. rows.OrderByDescending(r => r.Revenue).ThenBy(r => r.Key, StringComparer.Ordinal)
@@ -70,9 +70,9 @@ internal static class ProfitSql
         ];
     }
 
-    public static async Task<IReadOnlyList<CustomerProfitRowResponse>> ByCustomerAsync(IRawSql sql, DateOnly? from, int limit, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<CustomerProfitRowResponse>> ByCustomerAsync(IRawSql sql, DateOnly? from, DateOnly? to, int limit, CancellationToken cancellationToken)
     {
-        var rows = await sql.QueryAsync<ProfitGroupRow>(ByCustomer, [from, limit], cancellationToken);
+        var rows = await sql.QueryAsync<ProfitGroupRow>(ByCustomer, [from, limit, to], cancellationToken);
         return
         [
             .. rows.Select(r => new CustomerProfitRowResponse(Guid.Parse(r.Key), r.Name, r.Qty, Money.Round(r.Revenue), Money.Round(r.Cost), Money.Round(r.Revenue - r.Cost), Money.Percent(r.Revenue - r.Cost, r.Revenue))),
