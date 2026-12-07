@@ -9,6 +9,8 @@ public static class StationErrors
 
     public static readonly Error NameInvalid = Error.Validation("Station.NameInvalid", "اسم المحطة مطلوب (حتى 80 حرفاً) والاسم الإنجليزي حتى 80.");
 
+    public static readonly Error SortOrderInvalid = Error.Validation("Station.SortOrderInvalid", "ترتيب المحطة عدد صحيح من 0 إلى 1000.");
+
     public static readonly Error KindInvalid = Error.Validation("Station.KindInvalid", "نوع المحطة: cutting أو assembly أو finishing أو packing.");
 
     /// <summary>R6.</summary>

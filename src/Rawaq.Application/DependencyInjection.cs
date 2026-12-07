@@ -18,6 +18,10 @@ using Rawaq.Application.Features.Inventory.StockItems.Common;
 using Rawaq.Application.Features.Inventory.StockMoves.Common;
 using Rawaq.Application.Features.Inventory.Vouchers.Common;
 using Rawaq.Domain.Inventory;
+using Rawaq.Domain.Operations;
+using Rawaq.Application.Features.Operations.Inspections.Common;
+using Rawaq.Application.Features.Operations.Jobs.Common;
+using Rawaq.Application.Features.Operations.Teams.Common;
 using Rawaq.Domain.Sales;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
@@ -92,6 +96,12 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<StockItem>, BomLinesUsageCounter>();
         services.AddScoped<IUsageCounter<Order>, VouchersPerOrderCounter>();
         services.AddLookupUsageCounter<StockCategoryUsageCounter>();
+
+        // Operations (part 08): the inspections and jobs of an order keep it from being deleted, the jobs of a team keep the team, and the inspection results keep the check items they used.
+        services.AddScoped<IUsageCounter<Order>, InspectionsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Order>, JobsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Team>, JobsPerTeamCounter>();
+        services.AddLookupUsageCounter<CheckItemResultsUsageCounter>();
 
         return services;
     }

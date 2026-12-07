@@ -18,6 +18,9 @@ public static class TeamErrors
     /// <summary>R13.</summary>
     public static readonly Error MemberInvalid = Error.Validation("Team.MemberInvalid", "اسم كل عضو مطلوب (حتى 80 حرفاً)، حتى 20 عضواً.");
 
+    /// <summary>A team with jobs cannot change kind: its jobs are of the kind it had.</summary>
+    public static readonly Error KindLocked = Error.Conflict("Team.KindLocked", "لا يمكن تغيير نوع فريق له مهام.");
+
     /// <summary>R13. <c>usage</c> lists where the team is used.</summary>
     public static Error InUse(IReadOnlyList<UsageEntry> usage) =>
         Error.Conflict("Team.InUse", "الفريق له مهام ولا يمكن حذفه. عطّله بدلاً من ذلك.").WithExtension("usage", usage);

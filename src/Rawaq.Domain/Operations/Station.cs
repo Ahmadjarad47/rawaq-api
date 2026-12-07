@@ -42,6 +42,11 @@ public sealed class Station : AuditableEntity
             return StationErrors.KindInvalid;
         }
 
+        if (d.SortOrder is < 0 or > 1000)
+        {
+            return StationErrors.SortOrderInvalid;
+        }
+
         return d.DoorsPerDay is >= MinDoorsPerDay and <= MaxDoorsPerDay ? Result.Success() : StationErrors.InvalidCapacity;
     }
 

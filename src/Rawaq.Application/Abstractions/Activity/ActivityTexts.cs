@@ -40,6 +40,24 @@ public static class ActivityTexts
 
     public static ActivityText PurchaseOrderCancelled(string no) => new($"تم إلغاء أمر الشراء {no}", $"Purchase order {no} cancelled");
 
+    /// <summary>A quality inspection of an order and what it decided (spec 08 R11).</summary>
+    public static ActivityText InspectionRecorded(string orderNo, string outcome) => outcome switch
+    {
+        "pass" => new($"فحص الجودة للطلب {orderNo}: اجتاز الفحص", $"Quality inspection of {orderNo}: passed"),
+        "rework" => new($"فحص الجودة للطلب {orderNo}: يحتاج إعادة عمل", $"Quality inspection of {orderNo}: needs rework"),
+        _ => new($"فحص الجودة للطلب {orderNo}: مرفوض", $"Quality inspection of {orderNo}: rejected"),
+    };
+
+    /// <summary>A delivery or installation job finished (spec 08 R18).</summary>
+    public static ActivityText JobCompleted(string orderNo, bool installation) => installation
+        ? new($"تم تركيب الطلب {orderNo}", $"Order {orderNo} installed")
+        : new($"تم توصيل الطلب {orderNo}", $"Order {orderNo} delivered");
+
+    /// <summary>A delivery or installation job failed (spec 08 R18).</summary>
+    public static ActivityText JobFailed(string orderNo, bool installation) => installation
+        ? new($"تعذّر تركيب الطلب {orderNo}", $"Installation of {orderNo} failed")
+        : new($"تعذّر توصيل الطلب {orderNo}", $"Delivery of {orderNo} failed");
+
     /// <summary>Money as the front end shows it: three decimals, then the currency.</summary>
     public static string Money(decimal amount, string currency) =>
         $"{amount.ToString("0.000", CultureInfo.InvariantCulture)} {currency}";
