@@ -33,6 +33,8 @@ public interface IApplicationDbContext
 
     DbSet<Quote> Quotes { get; }
 
+    DbSet<Order> Orders { get; }
+
     DbSet<Customer> Customers { get; }
 
     DbSet<Contact> Contacts { get; }

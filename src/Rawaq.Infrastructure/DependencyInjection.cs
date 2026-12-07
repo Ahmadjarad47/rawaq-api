@@ -139,11 +139,12 @@ public static class DependencyInjection
         services.AddScoped<CrmSeeder>();
     }
 
-    /// <summary>Part 05: the ChangeMap (topic quotes) and the development seeder.</summary>
+    /// <summary>Parts 05 and 06: the ChangeMap (topics quotes and orders) and the development seeders.</summary>
     private static void AddSales(IServiceCollection services)
     {
         services.AddSingleton<IChangeMap, SalesChangeMap>();
         services.AddScoped<SalesSeeder>();
+        services.AddScoped<OrderSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

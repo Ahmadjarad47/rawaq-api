@@ -21,6 +21,12 @@ public static class Permissions
     public const string QuotesEdit = "quotes.edit";
     public const string QuotesDelete = "quotes.delete";
 
+    public const string OrdersView = "orders.view";
+    public const string OrdersCreate = "orders.create";
+    public const string OrdersEdit = "orders.edit";
+    public const string OrdersDelete = "orders.delete";
+    public const string OrdersExport = "orders.export";
+
     public const string CustomersView = "customers.view";
     public const string CustomersCreate = "customers.create";
     public const string CustomersEdit = "customers.edit";
@@ -43,6 +49,7 @@ public static class Permissions
     public const string CatalogDelete = "catalog.delete";
 
     public const string AccountingView = "accounting.view";
+    public const string AccountingCreate = "accounting.create";
     public const string AccountingEdit = "accounting.edit";
     public const string AccountingDelete = "accounting.delete";
 

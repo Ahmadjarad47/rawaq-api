@@ -1576,6 +1576,281 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int>("DoorCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("door_count");
+
+                    b.Property<decimal>("DueAmount")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("due")
+                        .HasComputedColumnSql("total - paid", true)
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("No")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("order_no");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateOnly>("OrderDate")
+                        .HasColumnType("date")
+                        .HasColumnName("order_date");
+
+                    b.Property<decimal>("Paid")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("paid");
+
+                    b.Property<string>("Site")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("site");
+
+                    b.Property<short>("Stage")
+                        .HasColumnType("smallint")
+                        .HasColumnName("stage");
+
+                    b.Property<DateTimeOffset>("StageChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stage_changed_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_orders");
+
+                    b.HasIndex("No")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_order_no");
+
+                    b.HasIndex("CustomerId", "OrderDate")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_orders_customer_id_order_date");
+
+                    b.HasIndex("OrderDate", "No")
+                        .IsDescending()
+                        .HasDatabaseName("ix_orders_order_date_order_no");
+
+                    b.HasIndex("Status", "DueDate")
+                        .HasDatabaseName("ix_orders_status_due_date")
+                        .HasFilter("status IN ('pending','in-progress')");
+
+                    b.HasIndex("Status", "Stage")
+                        .HasDatabaseName("ix_orders_status_stage");
+
+                    b.ToTable("orders", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_orders_due_date", "due_date >= order_date");
+
+                            t.HasCheckConstraint("ck_orders_site", "char_length(site) BETWEEN 1 AND 150");
+
+                            t.HasCheckConstraint("ck_orders_stage", "stage BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("ck_orders_status", "status IN ('pending','in-progress','completed','cancelled')");
+
+                            t.HasCheckConstraint("ck_orders_status_stage", "(status <> 'pending' OR stage = 0) AND (status <> 'completed' OR stage = 5) AND (stage <> 5 OR status IN ('completed','cancelled'))");
+
+                            t.HasCheckConstraint("ck_orders_totals", "total >= 0 AND paid >= 0 AND paid <= total AND door_count >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("color");
+
+                    b.Property<string>("ColorKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("door-color")
+                        .HasColumnName("color_kind");
+
+                    b.Property<short?>("Height")
+                        .HasColumnType("smallint")
+                        .HasColumnName("height");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("LineTotalAmount")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("line_total")
+                        .HasComputedColumnSql("qty * unit_price", true)
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Qty")
+                        .HasColumnType("integer")
+                        .HasColumnName("qty");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<short?>("Width")
+                        .HasColumnType("smallint")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_items");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_order_items_product_id");
+
+                    b.HasIndex("ColorKind", "Color")
+                        .HasDatabaseName("ix_order_items_color_kind_color");
+
+                    b.HasIndex("OrderId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_items_order_id_line_no");
+
+                    b.ToTable("order_items", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_order_items_color_kind", "color_kind = 'door-color'");
+
+                            t.HasCheckConstraint("ck_order_items_qty", "qty BETWEEN 1 AND 10000");
+
+                            t.HasCheckConstraint("ck_order_items_size", "(width IS NULL OR width BETWEEN 1 AND 1000) AND (height IS NULL OR height BETWEEN 1 AND 1000)");
+
+                            t.HasCheckConstraint("ck_order_items_unit_price", "unit_price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date")
+                        .HasColumnName("paid_on");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_payments");
+
+                    b.HasIndex("PaidOn")
+                        .HasDatabaseName("ix_order_payments_paid_on");
+
+                    b.HasIndex("OrderId", "PaidOn")
+                        .HasDatabaseName("ix_order_payments_order_id_paid_on");
+
+                    b.ToTable("order_payments", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_order_payments_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_order_payments_method", "method IN ('cash','knet','transfer','cheque')");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Sales.Quote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2095,6 +2370,50 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_site_projects_lookups_sector_kind_sector");
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Crm.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_orders_customers_customer_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderItem", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany("Items")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_items_orders_order_id");
+
+                    b.HasOne("Rawaq.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_items_products_product_id");
+
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("ColorKind", "Color")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_order_items_lookups_color_kind_color");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderPayment", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_payments_orders_order_id");
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Sales.QuoteLine", b =>
                 {
                     b.HasOne("Rawaq.Domain.Sales.Quote", null)
@@ -2133,6 +2452,13 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rawaq.Domain.Identity.User", b =>
                 {
                     b.Navigation("Overrides");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Sales.Quote", b =>
