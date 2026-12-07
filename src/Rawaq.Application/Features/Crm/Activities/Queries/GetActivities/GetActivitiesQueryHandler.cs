@@ -14,7 +14,7 @@ internal sealed class GetActivitiesQueryHandler(IApplicationDbContext db) : IQue
     {
         var limit = Math.Clamp(query.Limit ?? GetActivitiesQuery.DefaultLimit, 1, GetActivitiesQuery.MaxLimit);
         IQueryable<Activity> activities = db.Activities.AsNoTracking();
-        if (query.Kind is { } kind)
+        if (!string.IsNullOrEmpty(query.Kind) && Enum.TryParse<ActivityKind>(query.Kind, ignoreCase: true, out var kind))
         {
             activities = activities.Where(a => a.Kind == kind);
         }

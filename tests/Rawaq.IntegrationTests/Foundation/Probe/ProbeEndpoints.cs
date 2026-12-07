@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Api.Endpoints;
 using Rawaq.Api.Infrastructure;
+using Rawaq.Application.Abstractions.Activity;
 using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Behaviors;
@@ -131,6 +132,26 @@ public sealed class ProbeEndpoints : IEndpoint
                 return Result.Failure(Error.Conflict("Probe.Failed", "فشل الأمر بعد الحفظ."));
             }, ct);
             return result.ToHttpResult();
+        });
+
+        // S4.11: an activity line written in an ITransactionalCommand that then fails: nothing may remain (no line, no event).
+        probe.MapPost("activity-fail", async (ApplicationDbContext db, IActivityLog activity, CancellationToken ct) =>
+        {
+            var behavior = new TransactionBehavior<ProbeFailCommand, Result>(db);
+            var result = await behavior.Handle(new ProbeFailCommand("activity"), async (_, token) =>
+            {
+                activity.Write(Rawaq.Domain.Crm.ActivityKind.Order, ActivityTexts.OrderCreated("ORD-2026-99999"), new ActivitySubject("orders", Guid.NewGuid(), "ORD-2026-99999"));
+                await db.SaveChangesAsync(token);
+                return Result.Failure(Error.Conflict("Probe.Failed", "فشل الأمر بعد الحفظ."));
+            }, ct);
+            return result.ToHttpResult();
+        });
+
+        probe.MapPost("activity-ok", async (ApplicationDbContext db, IActivityLog activity, CancellationToken ct) =>
+        {
+            activity.Write(Rawaq.Domain.Crm.ActivityKind.Payment, ActivityTexts.PaymentAdded("ORD-2026-99998", 12.5m), new ActivitySubject("orders", Guid.NewGuid(), "ORD-2026-99998"));
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
         });
 
         probe.MapPost("numbers/{scope}", async (string scope, bool? rollback, ApplicationDbContext db, INumberAllocator numbers, CancellationToken ct) =>

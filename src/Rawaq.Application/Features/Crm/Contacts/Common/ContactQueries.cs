@@ -23,10 +23,10 @@ internal static class ContactQueries
         if (SearchPattern.PhoneContains(q!) is { } byPhone)
         {
             return contacts.Where(c =>
-                EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName) || EF.Functions.Like(EF.Property<string>(c, "PhoneDigits"), byPhone));
+                EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName, SearchPattern.EscapeCharacter) || EF.Functions.Like(EF.Property<string>(c, "PhoneDigits"), byPhone, SearchPattern.EscapeCharacter));
         }
 
-        return contacts.Where(c => EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName));
+        return contacts.Where(c => EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName, SearchPattern.EscapeCharacter));
     }
 
     public static IQueryable<Contact> ByName(this IQueryable<Contact> contacts) => contacts.OrderBy(c => c.Name).ThenBy(c => c.Id);

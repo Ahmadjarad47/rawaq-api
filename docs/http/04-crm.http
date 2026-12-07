@@ -1,0 +1,131 @@
+### الجزء 04: العملاء وجهات الاتصال وسجل النشاط (CRM)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الأول سجّل الدخول وانسخ @token. الصلاحيات: customers.view/create/edit/delete/export، contacts.* بنفس الشكل، وسجل النشاط dashboard.view.
+### التعديل والحذف بيطلبوا If-Match بقيمة ETag. بيانات التطوير: 12 عميل و5 جهات اتصال و4 أسطر نشاط (Seed:Demo).
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### ============================ العملاء ============================
+
+### 1) القائمة مع إحصائيات الطلبات. q بالاسم (مع تطبيع الهمزات) والهاتف (3 أرقام فأكثر) والمدينة والإيميل، type كود نوع العميل،
+### status: active|inactive|all (الافتراضي all)، sort: name|created|orders|total|outstanding (و - للتنازلي)، page، pageSize (حتى 200)
+### الرد: { items: [{ id, name, type, phone, email, city, status, createdAt, orders, total, paid, outstanding, version }], page, pageSize, total }
+GET {{api}}/customers?status=active&sort=-outstanding&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/customers?q=الخليج
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/customers?q=9912&type=individual
+Authorization: Bearer {{token}}
+
+### 2) قائمة اختيار العميل لنموذج الطلب: النشطين فقط (+ includeId حتى لو معطّل)، limit حتى 50 (الافتراضي 20). الرد: [{ id, name, phone, status }]
+GET {{api}}/customers/options?q=نخيل&limit=10
+Authorization: Bearer {{token}}
+
+### 3) عميل واحد (ETag). غيّر الـ id من القائمة
+# @name customer
+GET {{api}}/customers/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 4) إحصائيات العميل: { orders, total, paid, outstanding } (الطلبات الملغاة بالعدد فقط، تكتمل بالجزء 06)
+GET {{api}}/customers/00000000-0000-0000-0000-000000000000/stats
+Authorization: Bearer {{token}}
+
+### 5) إضافة عميل (customers.create). الاسم مطلوب (150)، الهاتف 7 أرقام على الأقل، الإيميل اختياري بصيغة صحيحة،
+### type كود نوع عميل فعّال (contractor|developer|showroom|individual)، status اختياري (الافتراضي active). الهاتف غير فريد. 201 + ETag + Location
+### الأخطاء: 400 لكل حقل (errors.name / errors.phone / errors.email)، 422 Customer.TypeUnknown و Customer.TypeInactive
+POST {{api}}/customers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "شركة النور للمقاولات", "type": "contractor", "phone": "+965 2200 3300", "email": "info@noor.example", "city": "حولي", "status": "active", "notes": "ملاحظة اختيارية" }
+
+### 6) تعديل (customers.edit، If-Match، الجسم كامل). التعطيل بـ status = inactive. النوع المعطّل القديم مسموح إذا ما تغيّر
+PUT {{api}}/customers/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{customer.response.headers.ETag}}
+Content-Type: application/json
+
+{ "name": "شركة النور للمقاولات", "type": "contractor", "phone": "+965 2200 3300", "email": null, "city": "الجهراء", "status": "active", "notes": null }
+
+### 7) حذف (customers.delete، If-Match). اللي عنده طلبات: 409 Customer.InUse مع usage [{ source: "orders", n }] والبديل التعطيل
+DELETE {{api}}/customers/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{customer.response.headers.ETag}}
+
+### 8) تصدير CSV (customers.export) بنفس فلاتر القائمة: name,type,phone,email,city,status,orders,total,paid,outstanding (UTF-8 مع BOM، حد 50,000 صف)
+GET {{api}}/customers/export?status=active&sort=name
+Authorization: Bearer {{token}}
+
+### ============================ جهات الاتصال ============================
+
+### 9) الدفتر بالاسم. q بالاسم والهاتف. الرد: { items: [{ id, name, phone, role, company, notes, createdAt, version }], page, pageSize, total }
+GET {{api}}/contacts?page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/contacts?q=هدى
+Authorization: Bearer {{token}}
+
+### 10) جهة اتصال واحدة (ETag)
+# @name contact
+GET {{api}}/contacts/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 11) إضافة جهة اتصال (contacts.create): الاسم مطلوب (120) والهاتف 7 أرقام على الأقل. الشركة نص حر
+POST {{api}}/contacts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "سلمان الفهد", "phone": "+965 9111 2222", "role": "مندوب", "company": "شركة س", "notes": null }
+
+### 12) تعديل (contacts.edit، If-Match)
+PUT {{api}}/contacts/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{contact.response.headers.ETag}}
+Content-Type: application/json
+
+{ "name": "سلمان الفهد", "phone": "+965 9111 2222", "role": "مدير مبيعات", "company": "شركة س", "notes": null }
+
+### 13) حذف فعلي (contacts.delete، If-Match)
+DELETE {{api}}/contacts/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{contact.response.headers.ETag}}
+
+### 14) تصدير CSV (contacts.export): name,phone,role,company,notes
+GET {{api}}/contacts/export?q=
+Authorization: Bearer {{token}}
+
+### ============================ سجل النشاط (dashboard.view) ============================
+### بيكتبه الخادم بس (مع العملية بنفس المعاملة)، وبيتحذف الأقدم من 180 يوم (Activities:RetentionDays) بمهمة ليلية.
+### حدث SSE: topic = activities، action = created، والواجهة بتجيب السطر الجديد بـ GET /activities/{id}
+
+### 15) الأحدث أولاً بالمؤشر. limit (حتى 100، الافتراضي 20)، kind: order|stage|payment|quote|customer|stock|production|quality|delivery
+### الرد: { items: [{ id, at, kind, text, textEn, ref, topic, entityId }], nextCursor, hasMore }
+# @name activities
+GET {{api}}/activities?limit=2
+Authorization: Bearer {{token}}
+
+### 16) الصفحة التالية (الأقدم): after = nextCursor
+GET {{api}}/activities?limit=2&after={{activities.response.body.$.nextCursor}}
+Authorization: Bearer {{token}}
+
+### 17) الأحدث من مؤشر السطر الأحدث اللي عندك: since (المؤشر = base64url لـ ticks|id). الرد بنفس الترتيب و nextCursor = null
+GET {{api}}/activities?since=PUT_CURSOR_HERE
+Authorization: Bearer {{token}}
+
+### 18) سطر واحد (لما يوصل حدث activities)
+GET {{api}}/activities/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}

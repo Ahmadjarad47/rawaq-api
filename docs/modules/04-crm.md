@@ -1,6 +1,6 @@
 # الجزء 04: العملاء وجهات الاتصال وسجل النشاط (CRM) — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مسودة** (معتمدة مسبقاً من المالك ضمن الخطة، 2026-12-06).
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُسلَّم (2026-12-07)** (معتمدة مسبقاً من المالك ضمن الخطة، 2026-12-06).
 >
 > المراجع (للفهم فقط): `rawaq-web/src/app/domain/customers/customer.ts`، `domain/contacts/contact.ts`، `domain/activity/activity.ts`،
 > `core/activity.facade.ts`، `features/admin/customers/*`، `features/admin/contacts/*`، `domain/orders/order.ts` (`customerStats`، `customerHasOrders`)، `data/mock/seed.ts`.
@@ -178,3 +178,15 @@
 
 ## 9. خارج النطاق
 ربط جهة الاتصال بعميل (الشركة نص حر)، دمج العملاء المكررين، سجل تواصل لكل عميل، استيراد CSV، حدود ائتمان العملاء.
+
+**انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07):**
+- **`PhoneKey` و`ArabicSearch`** بالدومين (`Domain/Crm/PhoneKey.cs`، `Domain/Common/ArabicSearch.cs`، والأخير بيعطي نص SQL الـ`translate` نفسه لعمود `name_search`). **`ICustomerPhoneMatcher`** (`Application/Abstractions/Crm`) جديد: بيطبّق R7 (النشط الأقدم ثم الأقدم) وبيرجّع العميل متتبَّعاً، حتى يستعمله التحويل بالجزء 06.
+- **`Activity` مش `Entity`** (بدون `xmin` وبدون تدقيق): كلاس بسيط بـ`Id` UUIDv7. الـ`ChangeMap` بيشتغل على أي نوع، والإصدار بحدث `activities` بيكون 0.
+- **فهرس `phone_digits` الـbtree** (للمطابقة التامة) وفهرس **المدينة+الإيميل** التعبيري مكتوبين `migrationBuilder.Sql` بـ migration `Crm` (EF ما بيعبّر عنهم، وفهرسين على نفس العمود بيندمجوا). استعلام البحث بيكتب نفس التعبير (`COALESCE(city,'') || ' ' || COALESCE(lower(email),'')`) فبيبقى الفرع مفهرساً؛ الاختبار S4.5 بيلتقط الـSQL الفعلي اللي بيبعته الـAPI وبيعيده بـ`EXPLAIN` على 50,000 عميل (بعد `VACUUM`، متل الـautovacuum).
+- **`LIKE` بحرف هروب صريح** (`\`): المزوّد ما بيحط هروب افتراضي، فـ`%` و`_` و`\` بنص البحث حرفية. البحث `q` ما بينخزّن بالكاش (معدل إصابة منخفض)، والقوائم من غير `q` مخزّنة (وسم `customers`/`contacts`، 5 د).
+- **`ICustomerOrderStats`** بيرجّع `CustomerOrderTotals` بـ`init` properties (مش constructor) حتى يصير الـjoin على الاستعلام الفرعي قابلاً للترجمة؛ القائمة بتعمل LEFT JOIN والفرز بـSQL (الاختبار S4.9 بيستبدله بجدول اختبار ويتأكد من الترتيب بالـSQL).
+- **أخطاء التحقق بالحقول المتداخلة:** مفاتيح `errors` صارت camelCase لكل جزء من المسار (`lines[0].width`).
+- **`customer.status` الناقص:** بالإنشاء يعني `active`، وبالتعديل يعني "بدون تغيير". `kind` بـ`GET /activities` نص (kebab) بيتحقق منه (400 إذا غير معروف).
+- **النشاط:** `GET /activities` مخزّن 60 ث (وسم `activities`)؛ `limit` الافتراضي 20 والأقصى 100؛ مع `since` بيرجع الأحدث بس (آخر `limit`) وبدون `nextCursor`. مهمة الاحتفاظ `ActivityRetentionService` (03:00 الكويت، قفل advisory، دفعات 5000 بـ`DELETE … LIMIT`) و`RunOnceAsync(retention)` متاحة للاختبار.
+- **البذرة:** معرّفات ثابتة `01900000-0000-7000-8000-{0x100+n:x12}` للعملاء (c1..c12) و`{0x200+n}` لجهات الاتصال (t1..t5)؛ `CrmSeeder` (فقط مع `Seed:Demo`، كل جدول لو كان فاضي)؛ تواريخ الإنشاء بتتحرّك للخلف بعد الحفظ (`ExecuteUpdate`).
+- **الاختبارات:** `FakeCustomerUsage` (عدّاد `orders` للحذف المحمي) و`FakeCustomerOrderStats` (جدول `test.probe_customer_stats`) بدل الجزء 06؛ `probe/activity-fail` و`probe/activity-ok` لـS4.11.

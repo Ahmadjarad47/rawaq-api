@@ -13,6 +13,7 @@ using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Domain.Catalog;
+using Rawaq.Domain.Crm;
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Infrastructure.Outbox;
 using Rawaq.Infrastructure.Persistence;
@@ -67,6 +68,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The stand-in product usage counter (see <see cref="FakeProductUsage"/>).</summary>
     public FakeProductUsage ProductUsage => Services.GetRequiredService<FakeProductUsage>();
 
+    /// <summary>The stand-in customer usage counter (see <see cref="FakeCustomerUsage"/>).</summary>
+    public FakeCustomerUsage CustomerUsage => Services.GetRequiredService<FakeCustomerUsage>();
+
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
@@ -86,6 +90,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedIdentityAsync();
         await Services.SeedMasterDataAsync();
         await Services.SeedCatalogAsync();
+        await Services.SeedCrmAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -178,10 +183,24 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await ExecuteAsync("TRUNCATE masterdata.site_projects, masterdata.lookups, masterdata.settings CASCADE;");
         await Services.SeedMasterDataAsync();
         await Services.SeedCatalogAsync();
+        await Services.SeedCrmAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports"]);
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports", "customers", "contacts", "activities"]);
         StockReader.Reset();
         ProductUsage.Count = 0;
+        CustomerUsage.Count = 0;
+        await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
+    /// <summary>Empties the CRM tables, seeds them again (the development customers, contacts and activity lines), clears their cache entries, the audit, outbox and event stream.</summary>
+    public async Task ResetCrmAsync()
+    {
+        await ExecuteAsync("TRUNCATE crm.customers, crm.contacts, crm.activities, test.probe_customer_stats;");
+        await Services.SeedCrmAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers", "contacts", "activities", "reports"]);
+        CustomerUsage.Count = 0;
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -237,6 +256,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IStockItemReader>(sp => sp.GetRequiredService<FakeStockItemReader>());
             services.AddSingleton<FakeProductUsage>();
             services.AddSingleton<IUsageCounter<Product>>(sp => sp.GetRequiredService<FakeProductUsage>());
+            services.RemoveAll<Rawaq.Application.Abstractions.Crm.ICustomerOrderStats>();
+            services.AddScoped<Rawaq.Application.Abstractions.Crm.ICustomerOrderStats, FakeCustomerOrderStats>();
+            services.AddSingleton<FakeCustomerUsage>();
+            services.AddSingleton<IUsageCounter<Customer>>(sp => sp.GetRequiredService<FakeCustomerUsage>());
             services.AddTransient<IEndpoint, ProbeEndpoints>();
 
             services.AddSingleton<RedisStreamPublisher>();
@@ -277,6 +300,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             created_at timestamptz NOT NULL, created_by uuid NULL, updated_at timestamptz NULL, updated_by uuid NULL);
         CREATE TABLE IF NOT EXISTS test.probe_restricted (id uuid PRIMARY KEY, name text NOT NULL);
         CREATE TABLE IF NOT EXISTS test.probe_orders (id uuid PRIMARY KEY, name text NOT NULL);
+        CREATE TABLE IF NOT EXISTS test.probe_customer_stats (customer_id uuid PRIMARY KEY, orders int NOT NULL, total numeric(12,3) NOT NULL, paid numeric(12,3) NOT NULL);
         """;
 }
 

@@ -41,8 +41,8 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.HasPinnedLookup(nameof(Customer.Type), LookupKinds.CustomerType);
 
         builder.HasIndex("NameSearch").HasMethod("gin").HasOperators("gin_trgm_ops");
-        builder.HasIndex("PhoneDigits").HasMethod("gin").HasOperators("gin_trgm_ops").HasDatabaseName("ix_customers_phone_digits_trgm");
-        builder.HasIndex("PhoneDigits").HasDatabaseName("ix_customers_phone_digits");
+        builder.HasIndex("PhoneDigits").HasMethod("gin").HasOperators("gin_trgm_ops");
+        // Not in the model (EF cannot express them): the btree on phone_digits and the city/e-mail expression index are raw SQL in the Crm migration.
         builder.HasIndex(c => c.Type);
         builder.HasIndex(c => new { c.Status, c.Name });
     }

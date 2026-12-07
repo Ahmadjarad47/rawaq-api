@@ -45,14 +45,14 @@ internal static class CustomerQueries
         if (SearchPattern.PhoneContains(q) is { } byPhone)
         {
             return customers.Where(c =>
-                EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName)
-                || EF.Functions.Like((c.City ?? string.Empty) + " " + (c.Email!.ToLower() ?? string.Empty), byPlace)
-                || EF.Functions.Like(EF.Property<string>(c, "PhoneDigits"), byPhone));
+                EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName, SearchPattern.EscapeCharacter)
+                || EF.Functions.Like((c.City ?? string.Empty) + " " + (c.Email!.ToLower() ?? string.Empty), byPlace, SearchPattern.EscapeCharacter)
+                || EF.Functions.Like(EF.Property<string>(c, "PhoneDigits"), byPhone, SearchPattern.EscapeCharacter));
         }
 
         return customers.Where(c =>
-            EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName)
-            || EF.Functions.Like((c.City ?? string.Empty) + " " + (c.Email!.ToLower() ?? string.Empty), byPlace));
+            EF.Functions.Like(EF.Property<string>(c, "NameSearch"), byName, SearchPattern.EscapeCharacter)
+            || EF.Functions.Like((c.City ?? string.Empty) + " " + (c.Email!.ToLower() ?? string.Empty), byPlace, SearchPattern.EscapeCharacter));
     }
 
     /// <summary>The filtered customers left-joined with their order totals (R5).</summary>
@@ -63,9 +63,9 @@ internal static class CustomerQueries
         select new CustomerRow
         {
             Customer = c,
-            Orders = s == null ? 0 : s.Orders,
-            Total = s == null ? 0m : s.Total,
-            Paid = s == null ? 0m : s.Paid,
+            Orders = (int?)s!.Orders ?? 0,
+            Total = (decimal?)s!.Total ?? 0m,
+            Paid = (decimal?)s!.Paid ?? 0m,
         };
 
     /// <summary>Sorts by <c>name</c> (default), <c>created</c>, <c>orders</c>, <c>total</c> or <c>outstanding</c>; <c>-</c> in front for descending. Ties break by name then id.</summary>

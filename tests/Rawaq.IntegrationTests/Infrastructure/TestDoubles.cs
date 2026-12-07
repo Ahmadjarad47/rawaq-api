@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Rawaq.Infrastructure.Outbox;
 
 namespace Rawaq.IntegrationTests.Infrastructure;
@@ -15,6 +16,11 @@ public sealed class SwitchableStreamPublisher(RedisStreamPublisher inner) : IStr
 /// <summary>Counts the SQL commands the API sends to PostgreSQL (to prove a request was answered without touching the database).</summary>
 public sealed class SqlCounter : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
 {
+    /// <summary>When true, every reader command is kept in <see cref="Captured"/> (text and parameters) so a test can replay it with EXPLAIN.</summary>
+    public bool Capture { get; set; }
+
+    public System.Collections.Concurrent.ConcurrentQueue<(string Text, (string Name, object? Value)[] Parameters)> Captured { get; } = new();
+
     private long _count;
 
     public long Count => Interlocked.Read(ref _count);
@@ -26,6 +32,11 @@ public sealed class SqlCounter : Microsoft.EntityFrameworkCore.Diagnostics.DbCom
         CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _count);
+        if (Capture)
+        {
+            Captured.Enqueue((command.CommandText, [.. command.Parameters.Cast<System.Data.Common.DbParameter>().Select(p => (p.ParameterName, p.Value))]));
+        }
+
         return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
     }
 
@@ -87,4 +98,37 @@ public sealed class FakeProductUsage : Rawaq.Application.Abstractions.Data.IUsag
     public string Source => "orders";
 
     public Task<int> CountAsync(Rawaq.Domain.Catalog.Product target, CancellationToken cancellationToken) => Task.FromResult(Count);
+}
+
+/// <summary>A stand-in for the orders part (06): a customer usage counter that answers <see cref="Count"/> (source <c>orders</c>).</summary>
+public sealed class FakeCustomerUsage : Rawaq.Application.Abstractions.Data.IUsageCounter<Rawaq.Domain.Crm.Customer>
+{
+    public int Count { get; set; }
+
+    public string Source => "orders";
+
+    public Task<int> CountAsync(Rawaq.Domain.Crm.Customer target, CancellationToken cancellationToken) => Task.FromResult(Count);
+}
+
+/// <summary>One row of the test table <c>test.probe_customer_stats</c> (what the orders part will compute from sales.orders).</summary>
+public sealed class ProbeStatRow
+{
+    public Guid CustomerId { get; set; }
+
+    public int Orders { get; set; }
+
+    public decimal Total { get; set; }
+
+    public decimal Paid { get; set; }
+}
+
+/// <summary>
+/// A stand-in for the orders part (06): the customer statistics come from the test table <c>test.probe_customer_stats</c>, composed into the
+/// same SQL as the customer list, so sorting by the totals is proven to happen in the database.
+/// </summary>
+public sealed class FakeCustomerOrderStats(Rawaq.Infrastructure.Persistence.ApplicationDbContext db) : Rawaq.Application.Abstractions.Crm.ICustomerOrderStats
+{
+    public IQueryable<Rawaq.Application.Abstractions.Crm.CustomerOrderTotals> Totals() =>
+        db.Database.SqlQuery<ProbeStatRow>($"SELECT customer_id, orders, total, paid FROM test.probe_customer_stats")
+            .Select(r => new Rawaq.Application.Abstractions.Crm.CustomerOrderTotals { CustomerId = r.CustomerId, Orders = r.Orders, Total = r.Total, Paid = r.Paid });
 }

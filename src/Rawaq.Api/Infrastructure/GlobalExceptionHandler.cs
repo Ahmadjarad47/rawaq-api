@@ -22,7 +22,7 @@ public sealed partial class GlobalExceptionHandler(
         ProblemDetails problem = exception switch
         {
             ValidationException validation => new HttpValidationProblemDetails(
-                validation.Errors.ToDictionary(e => JsonNamingPolicy.CamelCase.ConvertName(e.Key), e => e.Value))
+                validation.Errors.ToDictionary(e => CamelCasePath(e.Key), e => e.Value))
             {
                 Status = StatusCodes.Status400BadRequest,
                 Detail = "بعض الحقول غير صحيحة.",
@@ -81,6 +81,10 @@ public sealed partial class GlobalExceptionHandler(
             Exception = exception,
         });
     }
+
+    /// <summary>Camel-cases every segment of a property path: <c>Lines[0].Width</c> becomes <c>lines[0].width</c>.</summary>
+    private static string CamelCasePath(string path) =>
+        string.Join('.', path.Split('.').Select(segment => JsonNamingPolicy.CamelCase.ConvertName(segment)));
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception")]
     private static partial void LogUnhandled(ILogger logger, Exception exception);

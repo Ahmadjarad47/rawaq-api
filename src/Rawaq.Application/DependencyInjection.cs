@@ -58,6 +58,7 @@ public static class DependencyInjection
         // CRM (part 04): customers count as users of customer types; the order statistics answer zeros until the orders part replaces them.
         services.AddLookupUsageCounter<CustomerTypeUsageCounter>();
         services.TryAddScoped<ICustomerOrderStats, ZeroCustomerOrderStats>();
+        services.AddScoped<ICustomerPhoneMatcher, CustomerPhoneMatcher>();
 
         return services;
     }

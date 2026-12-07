@@ -11,6 +11,9 @@ public static class SearchPattern
     /// <summary>Texts shorter than this are ignored (R9).</summary>
     public const int MinLength = 2;
 
+    /// <summary>The escape character of the LIKE patterns (passed explicitly: the default of the provider is none).</summary>
+    public const string EscapeCharacter = "\\";
+
     /// <summary>The digits of a query count as a phone search from this many (R9).</summary>
     public const int MinPhoneDigits = 3;
 
