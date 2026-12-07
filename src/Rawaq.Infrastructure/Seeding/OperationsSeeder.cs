@@ -1,0 +1,184 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Time;
+using Rawaq.Application.Common.Time;
+using Rawaq.Domain.Common;
+using Rawaq.Domain.Operations;
+using Rawaq.Infrastructure.Persistence;
+
+namespace Rawaq.Infrastructure.Seeding;
+
+/// <summary>
+/// The data part 08 starts with (spec 08 section 6). Always (every environment, while the stations table is empty): the four stations of the line, because the estimates need a production line and the
+/// screen only edits it. Development only (<c>Seed:Demo=true</c>): the four teams, the ten jobs <c>j1..j10</c> and the twelve inspections <c>qi1..qi12</c> of the front end seeds, tied to the seed orders by
+/// their number, each group while its own table is empty. The rows go in directly: no stage effect is applied (the order stages come from the part 06 seed), and the job days that fall on a Friday or a
+/// Saturday move to the nearest working day (forward for today and later, back for the past). Needs the order seed first.
+/// </summary>
+public sealed class OperationsSeeder(ApplicationDbContext db, IDbLocks locks, IClock clock, IConfiguration configuration, IHostEnvironment environment)
+{
+    private const string SeedLock = "operations:seed";
+
+    public async Task SeedAsync(CancellationToken cancellationToken)
+    {
+        var demo = configuration.GetValue<bool>("Seed:Demo");
+        if (demo && environment.IsProduction())
+        {
+            throw new InvalidOperationException("Seed:Demo must not be enabled in production.");
+        }
+
+        var result = await db.InTransactionAsync(async token =>
+        {
+            await locks.AcquireAsync(SeedLock, token);
+            if (!await db.Stations.AnyAsync(token))
+            {
+                SeedStations();
+                await db.SaveChangesAsync(token);
+            }
+
+            if (!demo)
+            {
+                return Result.Success();
+            }
+
+            if (!await db.Teams.AnyAsync(token))
+            {
+                SeedTeams();
+                await db.SaveChangesAsync(token);
+            }
+
+            var orders = await OrdersAsync(token);
+            if (!await db.Jobs.AnyAsync(token))
+            {
+                await SeedJobsAsync(orders, token);
+            }
+
+            if (!await db.Inspections.AnyAsync(token))
+            {
+                await SeedInspectionsAsync(orders, token);
+            }
+
+            return Result.Success();
+        }, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            throw new InvalidOperationException($"Operations seeding failed: {result.Error.Code}");
+        }
+    }
+
+    private void SeedStations()
+    {
+        foreach (var seed in OperationsSeedCatalog.Stations)
+        {
+            var station = Station.Create(new StationDraft(seed.Name, seed.NameEn, seed.Kind, seed.DoorsPerDay, true, seed.Number), seed.Number);
+            db.Stations.Add(station.IsSuccess ? station.Value : throw new InvalidOperationException($"Bad station seed {seed.Number}: {station.Error.Code}"));
+        }
+    }
+
+    private void SeedTeams()
+    {
+        foreach (var seed in OperationsSeedCatalog.Teams)
+        {
+            var team = Team.Create(new TeamDraft(seed.Name, seed.NameEn, seed.Kind, seed.Members, true));
+            db.Teams.Add(team.IsSuccess ? team.Value : throw new InvalidOperationException($"Bad team seed {seed.Number}: {team.Error.Code}"));
+        }
+    }
+
+    private async Task SeedJobsAsync(Dictionary<int, (Guid Id, string No)> orders, CancellationToken cancellationToken)
+    {
+        var teams = await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Name, t => t.Id, cancellationToken);
+        var today = clock.Today;
+        var now = clock.UtcNow;
+        foreach (var seed in OperationsSeedCatalog.Jobs)
+        {
+            if (!orders.TryGetValue(seed.OrderNumber, out var order) || teams.Count < OperationsSeedCatalog.Teams.Count)
+            {
+                continue;
+            }
+
+            var date = WorkingDay(today.AddDays(seed.DayOffset), seed.DayOffset >= 0 ? 1 : -1);
+            var created = Job.Create(new JobDraft(order.Id, teams[OperationsSeedCatalog.Teams[seed.TeamNumber - 1].Name], seed.Kind, date, seed.Window, seed.Address, seed.Notes));
+            var job = created.IsSuccess ? created.Value : throw new InvalidOperationException($"Bad job seed {seed.Number}: {created.Error.Code}");
+            if (seed.Status != JobStatus.Planned)
+            {
+                Require(job.ChangeStatus(seed.Status, seed.Status == JobStatus.Done ? KuwaitDays.StartOf(date).AddHours(14) < now ? KuwaitDays.StartOf(date).AddHours(14) : now : now), $"job {seed.Number}");
+            }
+
+            db.Jobs.Add(job);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SeedInspectionsAsync(Dictionary<int, (Guid Id, string No)> orders, CancellationToken cancellationToken)
+    {
+        var today = clock.Today;
+        foreach (var seed in OperationsSeedCatalog.Inspections)
+        {
+            if (!orders.TryGetValue(seed.OrderNumber, out var order))
+            {
+                continue;
+            }
+
+            var results = OperationsSeedCatalog.ItemsFor(seed.OrderNumber)
+                .Select(code => new InspectionResultDraft(code, !seed.Failed.Contains(code), seed.Failed.Contains(code) ? "يحتاج معالجة" : null))
+                .ToList();
+            var draft = new InspectionDraft(order.Id, today.AddDays(-seed.DaysAgo), seed.Inspector, seed.Outcome, seed.Notes, results);
+            var inspection = Inspection.Record(draft, InspectionRules.QualityStage, today);
+            db.Inspections.Add(inspection.IsSuccess ? inspection.Value : throw new InvalidOperationException($"Bad inspection seed {seed.Number}: {inspection.Error.Code}"));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The nearest day that is not a Friday or a Saturday, searching in <paramref name="step"/> direction.</summary>
+    private static DateOnly WorkingDay(DateOnly day, int step)
+    {
+        while (JobRules.IsWeekend(day))
+        {
+            day = day.AddDays(step);
+        }
+
+        return day;
+    }
+
+    /// <summary>The seed orders by their number (1..28): the order whose number ends with <c>-NNNNN</c> (the year is part of it).</summary>
+    private async Task<Dictionary<int, (Guid Id, string No)>> OrdersAsync(CancellationToken cancellationToken)
+    {
+        var wanted = OperationsSeedCatalog.Jobs.Select(j => j.OrderNumber).Concat(OperationsSeedCatalog.Inspections.Select(i => i.OrderNumber)).Distinct().ToList();
+        var orders = await db.Orders.AsNoTracking().Select(o => new { o.Id, o.No }).ToListAsync(cancellationToken);
+        var result = new Dictionary<int, (Guid Id, string No)>();
+        foreach (var n in wanted)
+        {
+            var suffix = "-" + n.ToString("00000", System.Globalization.CultureInfo.InvariantCulture);
+            var found = orders.FirstOrDefault(o => o.No.EndsWith(suffix, StringComparison.Ordinal));
+            if (found is not null)
+            {
+                result[n] = (found.Id, found.No);
+            }
+        }
+
+        return result;
+    }
+
+    private static void Require(Result result, string what)
+    {
+        if (result.IsFailure)
+        {
+            throw new InvalidOperationException($"Bad operations seed ({what}): {result.Error.Code}");
+        }
+    }
+}
+
+public static class OperationsSeedingExtensions
+{
+    /// <summary>Seeds the stations always and the development teams, jobs and inspections (only with Seed:Demo). Safe to run on every start.</summary>
+    public static async Task SeedOperationsAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<OperationsSeeder>().SeedAsync(cancellationToken);
+    }
+}

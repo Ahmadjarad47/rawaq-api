@@ -2081,6 +2081,422 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Operations.Inspection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<short>("DefectsCount")
+                        .HasColumnType("smallint")
+                        .HasColumnName("defects_count");
+
+                    b.Property<DateOnly>("InspectionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("inspection_date");
+
+                    b.Property<string>("Inspector")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("inspector");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("outcome");
+
+                    b.Property<short>("StageAfter")
+                        .HasColumnType("smallint")
+                        .HasColumnName("stage_after");
+
+                    b.Property<short>("StageBefore")
+                        .HasColumnType("smallint")
+                        .HasColumnName("stage_before");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inspections");
+
+                    b.HasIndex("InspectionDate", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_inspections_date");
+
+                    b.HasIndex("OrderId", "InspectionDate", "Id")
+                        .HasDatabaseName("ix_inspections_order_date");
+
+                    b.ToTable("inspections", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_inspections_defects_count", "defects_count >= 0");
+
+                            t.HasCheckConstraint("ck_inspections_inspector", "char_length(inspector) BETWEEN 1 AND 80");
+
+                            t.HasCheckConstraint("ck_inspections_notes", "notes IS NULL OR char_length(notes) <= 500");
+
+                            t.HasCheckConstraint("ck_inspections_outcome", "outcome IN ('pass','rework','reject')");
+
+                            t.HasCheckConstraint("ck_inspections_stages", "stage_before BETWEEN 0 AND 5 AND stage_after BETWEEN 0 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.InspectionResult", b =>
+                {
+                    b.Property<Guid>("InspectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inspection_id");
+
+                    b.Property<string>("ItemCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("item_code");
+
+                    b.Property<string>("ItemKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("check-item")
+                        .HasColumnName("item_kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<bool>("Pass")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pass");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.HasKey("InspectionId", "ItemCode")
+                        .HasName("pk_inspection_results");
+
+                    b.HasIndex("ItemCode")
+                        .HasDatabaseName("ix_inspection_results_failed")
+                        .HasFilter("NOT pass");
+
+                    b.HasIndex("ItemKind", "ItemCode")
+                        .HasDatabaseName("ix_inspection_results_item");
+
+                    b.ToTable("inspection_results", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_inspection_results_item_kind", "item_kind = 'check-item'");
+
+                            t.HasCheckConstraint("ck_inspection_results_note", "note IS NULL OR char_length(note) <= 200");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.Job", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("JobDate")
+                        .HasColumnType("date")
+                        .HasColumnName("job_date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Window")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("time_window");
+
+                    b.HasKey("Id")
+                        .HasName("pk_jobs");
+
+                    b.HasIndex("JobDate")
+                        .HasDatabaseName("ix_jobs_open")
+                        .HasFilter("status IN ('planned','on-the-way')");
+
+                    b.HasIndex("OrderId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_jobs_live_per_order_kind")
+                        .HasFilter("status <> 'failed'");
+
+                    b.HasIndex("TeamId", "JobDate")
+                        .HasDatabaseName("ix_jobs_team_date");
+
+                    b.HasIndex("OrderId", "Kind", "Status")
+                        .HasDatabaseName("ix_jobs_order_kind_status");
+
+                    b.ToTable("jobs", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_jobs_address", "char_length(address) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_jobs_done", "status <> 'done' OR completed_at IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_jobs_kind", "kind IN ('delivery','installation')");
+
+                            t.HasCheckConstraint("ck_jobs_notes", "notes IS NULL OR char_length(notes) <= 300");
+
+                            t.HasCheckConstraint("ck_jobs_status", "status IN ('planned','on-the-way','done','failed')");
+
+                            t.HasCheckConstraint("ck_jobs_time_window", "time_window IN ('am','pm')");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.Station", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DoorsPerDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("doors_per_day");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_en");
+
+                    b.Property<short>("SortOrder")
+                        .HasColumnType("smallint")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stations");
+
+                    b.HasIndex("Kind")
+                        .HasDatabaseName("ix_stations_active")
+                        .HasFilter("active");
+
+                    b.ToTable("stations", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_stations_doors_per_day", "doors_per_day BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("ck_stations_kind", "kind IN ('cutting','assembly','finishing','packing')");
+
+                            t.HasCheckConstraint("ck_stations_name", "char_length(name) BETWEEN 1 AND 80");
+
+                            t.HasCheckConstraint("ck_stations_name_en", "name_en IS NULL OR char_length(name_en) <= 80");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.Team", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_en");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_teams");
+
+                    b.HasIndex("Kind", "Active")
+                        .HasDatabaseName("ix_teams_kind");
+
+                    b.ToTable("teams", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_teams_kind", "kind IN ('delivery','installation')");
+
+                            t.HasCheckConstraint("ck_teams_name", "char_length(name) BETWEEN 1 AND 80");
+
+                            t.HasCheckConstraint("ck_teams_name_en", "name_en IS NULL OR char_length(name_en) <= 80");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.TeamMember", b =>
+                {
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.HasKey("TeamId", "Position")
+                        .HasName("pk_team_members");
+
+                    b.ToTable("team_members", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_team_members_name", "char_length(name) BETWEEN 1 AND 80");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2946,6 +3362,61 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_site_projects_lookups_sector_kind_sector");
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Operations.Inspection", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_inspections_orders_order_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.InspectionResult", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Operations.Inspection", null)
+                        .WithMany("Results")
+                        .HasForeignKey("InspectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_inspection_results_inspections_inspection_id");
+
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("ItemKind", "ItemCode")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_inspection_results_lookups_item_kind_item_code");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.Job", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_jobs_orders_order_id");
+
+                    b.HasOne("Rawaq.Domain.Operations.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_jobs_teams_team_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.TeamMember", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Operations.Team", null)
+                        .WithMany("Members")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_team_members_teams_team_id");
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>
                 {
                     b.HasOne("Rawaq.Domain.Crm.Customer", null)
@@ -3047,6 +3518,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rawaq.Domain.Inventory.Voucher", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.Inspection", b =>
+                {
+                    b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.Team", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>

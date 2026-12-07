@@ -3,6 +3,7 @@ using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
+using Rawaq.Domain.Operations;
 using Rawaq.Domain.Sales;
 using Rawaq.Domain.Identity;
 using Rawaq.Domain.MasterData;
@@ -43,6 +44,14 @@ public interface IApplicationDbContext
     DbSet<Voucher> Vouchers { get; }
 
     DbSet<PurchaseOrder> PurchaseOrders { get; }
+
+    DbSet<Station> Stations { get; }
+
+    DbSet<Inspection> Inspections { get; }
+
+    DbSet<Team> Teams { get; }
+
+    DbSet<Job> Jobs { get; }
 
     DbSet<Customer> Customers { get; }
 

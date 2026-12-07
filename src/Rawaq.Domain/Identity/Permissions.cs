@@ -76,6 +76,19 @@ public static class Permissions
     public const string PurchasingDelete = "purchasing.delete";
     public const string PurchasingApprove = "purchasing.approve";
 
+    public const string ProductionView = "production.view";
+    public const string ProductionCreate = "production.create";
+    public const string ProductionEdit = "production.edit";
+    public const string ProductionDelete = "production.delete";
+
+    public const string QualityView = "quality.view";
+    public const string QualityCreate = "quality.create";
+
+    public const string DeliveryView = "delivery.view";
+    public const string DeliveryCreate = "delivery.create";
+    public const string DeliveryEdit = "delivery.edit";
+    public const string DeliveryDelete = "delivery.delete";
+
     public static readonly IReadOnlyList<string> Modules =
     [
         "dashboard", "quotes", "orders", "customers", "catalog", "contacts", "stock", "bom",
