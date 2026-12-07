@@ -54,10 +54,15 @@ public static class CachingSetup
         FailSafeMaxDuration = TimeSpan.FromHours(2),
         FailSafeThrottleDuration = TimeSpan.FromSeconds(30),
 
-        FactorySoftTimeout = TimeSpan.FromMilliseconds(150),
-        FactoryHardTimeout = TimeSpan.FromSeconds(3),
+        // No factory timeouts and no eager refresh: each lets the factory run on in the background after the caller has its
+        // answer, and the factories here run on the request's scoped DbContext (query handlers). After the request that context
+        // is disposed (ObjectDisposedException, "an exception occurred while iterating over the results of a query"); before it,
+        // the request and the background factory would use one context at the same time.
+        FactorySoftTimeout = Timeout.InfiniteTimeSpan,
+        FactoryHardTimeout = Timeout.InfiniteTimeSpan,
+        AllowTimedOutFactoryBackgroundCompletion = false,
+        EagerRefreshThreshold = null,
 
-        EagerRefreshThreshold = 0.8f,
         JitterMaxDuration = TimeSpan.FromSeconds(3),
 
         DistributedCacheSoftTimeout = TimeSpan.FromMilliseconds(50),

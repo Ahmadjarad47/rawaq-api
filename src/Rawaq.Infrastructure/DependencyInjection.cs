@@ -92,6 +92,10 @@ public static class DependencyInjection
             {
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", Schemas.Public);
                 npgsql.EnableRetryOnFailure(maxRetryCount: 3);
+
+                // Explicit (and EF's default): a query that loads several collections (a user's role permissions and overrides)
+                // stays one statement, one consistent snapshot. A query that is better split says AsSplitQuery() itself.
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery);
             })
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
@@ -201,6 +205,7 @@ public static class DependencyInjection
         services.Configure<EventsOptions>(configuration.GetSection(EventsOptions.Section));
         services.AddSingleton<IEventTicketService, RedisTicketService>();
         services.TryAddSingleton<IStreamPublisher, RedisStreamPublisher>();
+        services.AddSingleton<OutboxSignal>();
         services.AddSingleton<OutboxBatchProcessor>();
         services.AddHostedService<OutboxProcessor>();
         services.AddSingleton<OutboxCleanupService>();

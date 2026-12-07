@@ -4,12 +4,14 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using NpgsqlTypes;
 using Rawaq.Application.Abstractions.Events;
+using Rawaq.Infrastructure.Persistence.Interceptors;
 
 namespace Rawaq.Infrastructure.Persistence.Outbox;
 
 /// <summary>
-/// Inserts <c>outbox.messages</c> rows and sends <c>pg_notify('outbox')</c> on the context's own connection and transaction,
-/// so they commit (or roll back) together with the business change. Postgres delivers the notification at commit only.
+/// Inserts <c>outbox.messages</c> rows on the context's own connection and transaction, so they commit (or roll back) together
+/// with the business change, and wakes this instance's processor once that transaction has committed (nothing on a rollback).
+/// Deliberately no <c>pg_notify</c> in the transaction (see <see cref="OutboxSignal"/>).
 /// </summary>
 public static class OutboxWriter
 {
@@ -17,6 +19,7 @@ public static class OutboxWriter
 
     public static async Task WriteAsync(
         DbContext db,
+        OutboxSignal signal,
         IReadOnlyCollection<(string Type, ChangeNotification Payload)> messages,
         DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -50,7 +53,6 @@ public static class OutboxWriter
                 batch.BatchCommands.Add(command);
             }
 
-            batch.BatchCommands.Add(new NpgsqlBatchCommand("SELECT pg_notify('outbox', '')"));
             await using (batch)
             {
                 await batch.ExecuteNonQueryAsync(cancellationToken);
@@ -59,6 +61,19 @@ public static class OutboxWriter
         finally
         {
             await db.Database.CloseConnectionAsync();
+        }
+
+        if (db.Database.CurrentTransaction is not null && db is IAfterCommitScope scope)
+        {
+            scope.RunAfterCommit(() =>
+            {
+                signal.Notify();
+                return Task.CompletedTask;
+            });
+        }
+        else
+        {
+            signal.Notify();
         }
     }
 }

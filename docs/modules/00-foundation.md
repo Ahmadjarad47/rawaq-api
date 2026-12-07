@@ -82,7 +82,8 @@
 - `ICachedQuery<T> { CacheKey; Tags; Duration }`. النتيجة الناجحة بس بتنكاش. **الاستعلامات اللي فيها بحث حر `q` ما بتنكاش** (نسبة إصابة واطية).
 - المفاتيح: `rawaq:v1:{area}:{query}:{hash(params)}` (hash = xxHash64 لمعاملات الاستعلام المرتّبة). ما في بيانات خاصة بمستخدم إلا والمفتاح فيه `userId`.
 - الخيارات الافتراضية: L1 ذاكرة بمدة أمان **≤ 60 ث** (`MemoryCacheDuration`)، L2 Redis، **backplane** على Redis pub/sub (قناة `rawaq`)،
-  fail-safe (حد أقصى ساعتين، throttle 30 ث)، `FactorySoftTimeout` 150 ms و`FactoryHardTimeout` 3 ث، eager refresh عند 0.8، jitter ≤ 3 ث،
+  fail-safe (حد أقصى ساعتين، throttle 30 ث)، jitter ≤ 3 ث، **بدون** `FactorySoftTimeout`/`FactoryHardTimeout` وبدون eager refresh (كلهم بيكمّلوا الـ factory
+  بالخلفية بعد ما يرجع الطلب، والـ factory بيستعمل الـ DbContext تبع الطلب: بعد الطلب بيكون انمسح، وقبلها بيصير استعمال متزامن لنفس الـ context)،
   timeouts الـ L2: soft 50 ms / hard 500 ms مع عمليات L2 بالخلفية. الحماية من التدافع (single-flight لكل مفتاح) مدمجة.
 - المدد الافتراضية: قائمة 5 د، سجل واحد 10 د، حزمة البيانات الأساسية والكتالوج العام 1 س، التقارير 2 د.
 - **الإبطال بعد الـ commit وبالـ tag فقط**: `CacheInvalidationInterceptor : AfterCommitInterceptor` بيقرا الـ ChangeTracker وقت `SavingChanges`،
@@ -138,8 +139,9 @@
 
 ### 4.4 الصندوق الصادر → Redis Stream
 - `DomainEventsInterceptor` بيكتب صفوف `outbox.messages` **بنفس المعاملة**: `change` من الـ ChangeMap، و`activity`/`session-revoked` عبر `IEventPublisher`.
-  بعدها `SELECT pg_notify('outbox','')` بنفس المعاملة (Postgres بيسلّمها عند الـ commit فقط).
-- `OutboxProcessor : BackgroundService`: بيصحى على `LISTEN outbox` (اتصال Npgsql مخصص) أو كل 1 ث. بمعاملة:
+  بعد الـ commit (ومش قبله) بيصحّي معالج نفس النسخة بإشارة بالذاكرة (`OutboxSignal`). **ما في `pg_notify` بالمعاملة**: الـ NOTIFY بياخد قفل عام على قاعدة البيانات
+  وقت الـ commit وبيمسكه لحد ما ينكتب الـ WAL على القرص، فكل الكتابات المتزامنة بتصير تعمل commit وحدة ورا التانية، وأي fsync بطيء بيوقّفها كلها.
+- `OutboxProcessor : BackgroundService`: بيصحى على `OutboxSignal` (commit على نفس النسخة) أو كل 1 ث (صفوف نسخة تانية أو بعد انهيار). بمعاملة:
   `SELECT … WHERE processed_at IS NULL ORDER BY occurred_at, id LIMIT 200 FOR UPDATE SKIP LOCKED` → لكل صف `XADD rawaq:events MAXLEN ~ 20000 * …`
   (pipeline) → `UPDATE processed_at = now()` → commit. فشل Redis: `attempts+1`، `error`، تراجع أسّي لحد 30 ث، **ما بينرمى شي**.
 - التسليم **مرة على الأقل**: انهيار بين XADD والـ commit بيكرر الحدث؛ العميل بيتجاهل `eventId` مكرر، وكل الأحداث "أعد الجلب" فما في ضرر.
@@ -279,7 +281,7 @@
 - **المصادقة بالجزء 00 مصغّرة:** JWT Bearer مبني على `Jwt:Issuer|Audience|SigningKey` (مطالبات `sub`، `sid`، `name`، بدون ربط المطالبات الواردة)؛ تسجيل الدخول والجلسات بالجزء 01.
 - **تحديد المعدل:** السياسات الأربع معرّفة (`RateLimitPolicies`) وبتتركّب على الروابط من الأجزاء اللاحقة؛ `/events/ticket` على `public-read`. القيم من `RateLimiting:*`.
 - **تغطية الاختبارات:** الكيان التجريبي والروابط (`/api/v1/probe/*`) داخل مشروع الاختبارات فقط. المضيف الرئيسي بالاختبارات بدون `OutboxProcessor` (النشر بـ `DrainOutboxAsync` حتى تكون حتمية)؛ المعالج نفسه
-  (LISTEN/NOTIFY + إعادة التشغيل) بيتجرّب على مضيف ثاني. انقطاع Redis (S00.2 و S00.11) بيتغطى بفحص صحة على اتصال مغلق وبناشر قابل للإيقاف بدل إيقاف حاوية Redis المشتركة.
+  (الاستطلاع كل ثانية + إعادة التشغيل) بيتجرّب على مضيف ثاني. انقطاع Redis (S00.2 و S00.11) بيتغطى بفحص صحة على اتصال مغلق وبناشر قابل للإيقاف بدل إيقاف حاوية Redis المشتركة.
 
 - **تعديلات من الجزء 01 على الأساس:** `ICacheService.GetOrSetStrictAsync` (قراءة أمان بدون fail-safe/soft-timeout/eager refresh)؛ `Error.Extensions` + `WithExtension` (حقول إضافية بـ problem+json)؛ `AuditLogEntry` انتقل لـ `Rawaq.Domain.Auditing`؛ `IApplicationDbContext` صار فيه `Users` و`Roles` و`Sessions` و`RefreshTokens` و`AuditLog`؛ `DenyAllPermissionResolver` انحذف (الحقيقي `AccessPermissionResolver`)؛ المصادقة المصغّرة استُبدلت بالكاملة (جلسة + حالة المستخدم بكل طلب)؛ `ApiFactory.ClientFor`/`Permissions.Grant` بتكتب مستخدماً حقيقياً بدل رمز مفبرك؛ S00.21 على مضيف خاص بالحد 10.
 

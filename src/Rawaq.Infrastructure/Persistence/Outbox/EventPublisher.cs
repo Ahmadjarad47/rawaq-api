@@ -5,7 +5,7 @@ using Rawaq.Application.Abstractions.Time;
 namespace Rawaq.Infrastructure.Persistence.Outbox;
 
 /// <summary><see cref="IEventPublisher"/>: writes the outbox row right away on the request's transaction (it must be open).</summary>
-public sealed class EventPublisher(ApplicationDbContext db, IUserContext user, IClock clock) : IEventPublisher
+public sealed class EventPublisher(ApplicationDbContext db, IUserContext user, IClock clock, OutboxSignal signal) : IEventPublisher
 {
     public Task PublishActivityAsync(Guid id, object data, CancellationToken cancellationToken = default) =>
         WriteAsync(
@@ -34,6 +34,6 @@ public sealed class EventPublisher(ApplicationDbContext db, IUserContext user, I
             throw new InvalidOperationException("IEventPublisher must run inside the business transaction (an ITransactionalCommand).");
         }
 
-        return OutboxWriter.WriteAsync(db, [(type, notification)], clock.UtcNow, cancellationToken);
+        return OutboxWriter.WriteAsync(db, signal, [(type, notification)], clock.UtcNow, cancellationToken);
     }
 }

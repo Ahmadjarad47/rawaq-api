@@ -15,7 +15,8 @@ namespace Rawaq.Infrastructure.Persistence.Interceptors;
 public sealed class OutboxInterceptor(
     ChangeMapRegistry registry,
     IUserContext user,
-    IClock clock) : SaveChangesInterceptor
+    IClock clock,
+    OutboxSignal signal) : SaveChangesInterceptor
 {
     private List<EntityChange> _saving = [];
 
@@ -40,7 +41,7 @@ public sealed class OutboxInterceptor(
             var messages = ChangeCollector.Collapse(changes)
                 .Select(c => (OutboxTypes.Change, new ChangeNotification(c.Topic, c.Id, c.Action, c.Version, now, user.UserId)))
                 .ToList();
-            await OutboxWriter.WriteAsync(context, messages, now, cancellationToken);
+            await OutboxWriter.WriteAsync(context, signal, messages, now, cancellationToken);
         }
 
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
