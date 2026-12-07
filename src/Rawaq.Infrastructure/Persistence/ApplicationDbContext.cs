@@ -1,4 +1,5 @@
 using Rawaq.Domain.Analytics;
+using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
@@ -75,6 +76,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<PageHit> PageHits => Set<PageHit>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+
+    public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
 
     public DbSet<Contact> Contacts => Set<Contact>();
 

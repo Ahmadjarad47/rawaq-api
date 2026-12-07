@@ -10,15 +10,29 @@ internal sealed class GetProfitQueryHandler(IRawSql sql) : IQueryHandler<GetProf
 {
     public async ValueTask<Result<ProfitResponse>> Handle(GetProfitQuery query, CancellationToken cancellationToken)
     {
-        if (!ProfitPeriods.IsKnown(query.PeriodKey))
+        DateOnly? from;
+        DateOnly? to = null;
+        if (query.IsRange)
+        {
+            if (query.From is not { } start || query.To is not { } end || !DateRanges.IsValid(start, end))
+            {
+                return InsightsErrors.InvalidRange;
+            }
+
+            (from, to) = (start, end);
+        }
+        else if (!ProfitPeriods.IsKnown(query.PeriodKey))
         {
             return InsightsErrors.InvalidPeriod;
         }
+        else
+        {
+            from = ProfitPeriods.Start(query.PeriodKey, query.Today);
+        }
 
-        var from = ProfitPeriods.Start(query.PeriodKey, query.Today);
-        var stats = await ProfitSql.StatsAsync(sql, from, cancellationToken);
-        var byType = await ProfitSql.ByTypeAsync(sql, from, cancellationToken);
-        var byCustomer = await ProfitSql.ByCustomerAsync(sql, from, query.Limit, cancellationToken);
-        return new ProfitResponse(query.PeriodKey, from, stats, byType, byCustomer);
+        var stats = await ProfitSql.StatsAsync(sql, from, to, cancellationToken);
+        var byType = await ProfitSql.ByTypeAsync(sql, from, to, cancellationToken);
+        var byCustomer = await ProfitSql.ByCustomerAsync(sql, from, to, query.Limit, cancellationToken);
+        return new ProfitResponse(query.PeriodKey, from, stats, byType, byCustomer, to);
     }
 }

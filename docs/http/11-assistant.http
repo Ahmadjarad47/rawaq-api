@@ -1,0 +1,94 @@
+### الجزء 11: مساعد الإدارة الذكي (Claude Opus 5.5) — المحادثات والأسئلة والحالة والاستهلاك
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: assistant.view (الشات: محادثاتك فقط) · assistant.approve (تقرير الاستهلاك لكل المستخدمين).
+### بدون مفتاح Anthropic: status.enabled=false والسؤال 503 Assistant.Disabled (القراءة شغّالة). المفتاح: dotnet user-secrets set "Anthropic:ApiKey" "<key>" --project src/Rawaq.Api
+### الأدوات بتشتغل بصلاحيات السائل: الأداة اللي ما عندك صلاحيتها ما بتنعرض على النموذج أصلاً.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) الحالة: مفعّل؟ أي نموذج؟ وحدودك اليوم { enabled, model, limits:{dailyQuestions, usedToday, maxQuestionsPerConversation} }
+GET {{api}}/assistant/status
+Authorization: Bearer {{token}}
+
+### 2) محادثة جديدة (العنوان اختياري؛ بدونه بياخد بداية أول سؤال) → 201 + ETag
+# @name created
+POST {{api}}/assistant/conversations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "مراجعة المبيعات" }
+
+@conversation = {{created.response.body.$.id}}
+
+### 3) سؤال: الجواب بث text/event-stream (start → tool… → delta… → done | error). بدون مفتاح: 503 Assistant.Disabled
+POST {{api}}/assistant/conversations/{{conversation}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "text": "قارن مبيعات الشهر الماضي بالشهر اللي قبله حسب نوع الباب، وشو الطلبات المتأخرة هلق؟" }
+
+### 4) محادثاتي، الأحدث أولاً (cursor: ?after=<nextCursor>)
+GET {{api}}/assistant/conversations?limit=20
+Authorization: Bearer {{token}}
+
+### 5) محادثة مع رسائلها (النص + الأدوات المستعملة) + ETag
+# @name chat
+GET {{api}}/assistant/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+
+### 6) إعادة تسمية (If-Match من ETag الطلب السابق)
+PATCH {{api}}/assistant/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{chat.response.headers.ETag}}
+
+{ "title": "مبيعات نوفمبر" }
+
+### 7) بدون If-Match: 428
+PATCH {{api}}/assistant/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "بدون نسخة" }
+
+### 8) سؤال فاضي: 400 على text
+POST {{api}}/assistant/conversations/{{conversation}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "text": "   " }
+
+### 9) تقرير الاستهلاك (assistant.approve): الأسئلة والتوكنز لكل مستخدم، الشهر الحالي افتراضياً
+GET {{api}}/assistant/usage
+Authorization: Bearer {{token}}
+
+### 10) المبيعات لأي فترة (الجزء 09، أداة get_sales): groupBy = day | week | month | door-type | product | customer
+GET {{api}}/insights/sales?from=2026-01-01&to=2026-11-30&groupBy=month
+Authorization: Bearer {{token}}
+
+### 11) أكتر المنتجات مبيعاً بفترة
+GET {{api}}/insights/sales?from=2026-09-01&to=2026-11-30&groupBy=product&limit=10
+Authorization: Bearer {{token}}
+
+### 12) الأرباح لفترة حرة (أداة get_profit): from وto سوا → period=custom
+GET {{api}}/insights/profit?from=2026-11-01&to=2026-11-30
+Authorization: Bearer {{token}}
+
+### 13) حذف المحادثة مع رسائلها (If-Match)
+# @name before_delete
+GET {{api}}/assistant/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+
+###
+DELETE {{api}}/assistant/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+If-Match: {{before_delete.response.headers.ETag}}

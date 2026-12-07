@@ -11,6 +11,8 @@ public enum ErrorType
     PreconditionFailed = 5,
     Unauthorized = 6,
     PreconditionRequired = 7,
+    Unavailable = 8,
+    TooManyRequests = 9,
 }
 
 /// <summary>
@@ -40,6 +42,12 @@ public sealed record Error(string Code, string Description, ErrorType Type, IRea
     public static Error Unauthorized(string code, string description) => new(code, description, ErrorType.Unauthorized);
 
     public static Error PreconditionRequired(string code, string description) => new(code, description, ErrorType.PreconditionRequired);
+
+    /// <summary>The feature is switched off or an outside service is down (503).</summary>
+    public static Error Unavailable(string code, string description) => new(code, description, ErrorType.Unavailable);
+
+    /// <summary>A quota of the caller is used up (429).</summary>
+    public static Error TooManyRequests(string code, string description) => new(code, description, ErrorType.TooManyRequests);
 
     /// <summary>The record was saved by someone else since the caller read it (stale ETag / version).</summary>
     public static readonly Error StaleVersion = PreconditionFailed(

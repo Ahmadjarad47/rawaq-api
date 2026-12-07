@@ -38,7 +38,7 @@ internal sealed class GetDashboardQueryHandler(IRawSql sql, IMasterDataReader ma
             .Select(t => new SalesByTypeResponse(t.Code, Money.Round(sold.GetValueOrDefault(t.Code)), Money.WholePercent(sold.GetValueOrDefault(t.Code), typeTotal)))
             .ToList();
 
-        var profit = await ProfitSql.StatsAsync(sql, null, cancellationToken);
+        var profit = await ProfitSql.StatsAsync(sql, null, null, cancellationToken);
 
         var overdue = new OrderBriefListResponse(counts.Overdue, [.. (await DashboardSql.OverdueAsync(sql, today, cancellationToken)).Select(r => Brief(r, today))]);
         var dueSoon = new OrderBriefListResponse(
