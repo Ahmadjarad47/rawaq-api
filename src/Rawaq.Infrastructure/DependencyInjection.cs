@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Rawaq.Application.Abstractions.Activity;
 using Rawaq.Application.Abstractions.Auditing;
 using Rawaq.Application.Abstractions.Authentication;
 using Rawaq.Application.Abstractions.Data;
@@ -13,6 +14,7 @@ using Rawaq.Infrastructure.Caching;
 using Rawaq.Infrastructure.Events;
 using Rawaq.Infrastructure.Health;
 using Rawaq.Infrastructure.Catalog;
+using Rawaq.Infrastructure.Crm;
 using Rawaq.Infrastructure.Identity;
 using Rawaq.Infrastructure.MasterData;
 using Rawaq.Infrastructure.Seeding;
@@ -48,6 +50,7 @@ public static class DependencyInjection
         AddIdentity(services);
         AddMasterData(services);
         AddCatalog(services);
+        AddCrm(services, configuration);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -121,6 +124,17 @@ public static class DependencyInjection
     {
         services.AddSingleton<IChangeMap, CatalogChangeMap>();
         services.AddScoped<CatalogSeeder>();
+    }
+
+    /// <summary>Part 04: the ChangeMap (customers, contacts, activities), the activity log, the nightly retention job and the development seeder.</summary>
+    private static void AddCrm(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<ActivityOptions>(configuration.GetSection(ActivityOptions.Section));
+        services.AddSingleton<IChangeMap, CrmChangeMap>();
+        services.AddScoped<IActivityLog, ActivityLog>();
+        services.AddSingleton<ActivityRetentionService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ActivityRetentionService>());
+        services.AddScoped<CrmSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

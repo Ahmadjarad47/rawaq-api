@@ -7,7 +7,9 @@ using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Application.Behaviors;
 using Rawaq.Application.Common.Usage;
 using Rawaq.Application.Features.Catalog.Boms.Common;
+using Rawaq.Application.Abstractions.Crm;
 using Rawaq.Application.Features.Catalog.Products.Common;
+using Rawaq.Application.Features.Crm.Customers.Common;
 using Rawaq.Application.Features.MasterData.Lookups.Common;
 using Rawaq.Application.Features.MasterData.Public.Common;
 using Rawaq.Application.Features.Identity.Sessions.Common;
@@ -52,6 +54,10 @@ public static class DependencyInjection
         services.AddLookupUsageCounter<ProductUsageCounter>();
         services.TryAddSingleton<IStockItemReader, UnavailableStockItemReader>();
         services.AddScoped<BomCosting>();
+
+        // CRM (part 04): customers count as users of customer types; the order statistics answer zeros until the orders part replaces them.
+        services.AddLookupUsageCounter<CustomerTypeUsageCounter>();
+        services.TryAddScoped<ICustomerOrderStats, ZeroCustomerOrderStats>();
 
         return services;
     }

@@ -70,6 +70,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await app.Services.SeedIdentityAsync();
     await app.Services.SeedMasterDataAsync();
     await app.Services.SeedCatalogAsync();
+    await app.Services.SeedCrmAsync();
 }
 
 if (behindProxy)

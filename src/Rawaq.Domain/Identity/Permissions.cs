@@ -15,6 +15,24 @@ public static class Permissions
     public const string UsersApprove = "users.approve";
     public const string UsersExport = "users.export";
 
+    public const string DashboardView = "dashboard.view";
+
+    public const string QuotesView = "quotes.view";
+    public const string QuotesEdit = "quotes.edit";
+    public const string QuotesDelete = "quotes.delete";
+
+    public const string CustomersView = "customers.view";
+    public const string CustomersCreate = "customers.create";
+    public const string CustomersEdit = "customers.edit";
+    public const string CustomersDelete = "customers.delete";
+    public const string CustomersExport = "customers.export";
+
+    public const string ContactsView = "contacts.view";
+    public const string ContactsCreate = "contacts.create";
+    public const string ContactsEdit = "contacts.edit";
+    public const string ContactsDelete = "contacts.delete";
+    public const string ContactsExport = "contacts.export";
+
     public const string SetupView = "setup.view";
     public const string SetupCreate = "setup.create";
     public const string SetupEdit = "setup.edit";

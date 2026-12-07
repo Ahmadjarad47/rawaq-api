@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
+using Rawaq.Domain.Crm;
 using Rawaq.Domain.Identity;
 using Rawaq.Domain.MasterData;
 
@@ -28,6 +29,12 @@ public interface IApplicationDbContext
     DbSet<CostProfile> CostProfiles { get; }
 
     DbSet<Bom> Boms { get; }
+
+    DbSet<Customer> Customers { get; }
+
+    DbSet<Contact> Contacts { get; }
+
+    DbSet<Rawaq.Domain.Crm.Activity> Activities { get; }
 
     /// <summary>Read only: the audit log is written by the server (interceptor and <c>IAuditTrail</c>), never by handlers.</summary>
     DbSet<AuditLogEntry> AuditLog { get; }
