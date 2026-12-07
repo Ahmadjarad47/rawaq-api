@@ -1166,6 +1166,511 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Inventory.PoLine", b =>
+                {
+                    b.Property<Guid>("PoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("po_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("Qty")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("qty");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("unit_cost");
+
+                    b.HasKey("PoId", "ItemId")
+                        .HasName("pk_po_lines");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_po_lines_item");
+
+                    b.ToTable("po_lines", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_po_lines_qty", "qty > 0");
+
+                            t.HasCheckConstraint("ck_po_lines_unit_cost", "unit_cost >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.PurchaseOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("ExpectedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_date");
+
+                    b.Property<string>("No")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("no");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateOnly>("PoDate")
+                        .HasColumnType("date")
+                        .HasColumnName("po_date");
+
+                    b.Property<DateTimeOffset?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Supplier")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasDefaultValue("")
+                        .HasColumnName("supplier");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_orders");
+
+                    b.HasIndex("No")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_orders_no");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_purchase_orders_open")
+                        .HasFilter("status IN ('draft','sent')");
+
+                    b.HasIndex("PoDate", "No")
+                        .IsDescending()
+                        .HasDatabaseName("ix_purchase_orders_date");
+
+                    b.ToTable("purchase_orders", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_orders_dates", "expected_date >= po_date");
+
+                            t.HasCheckConstraint("ck_purchase_orders_status", "status IN ('draft','sent','received','cancelled')");
+
+                            t.HasCheckConstraint("ck_purchase_orders_supplier", "status = 'draft' OR char_length(btrim(supplier)) > 0");
+
+                            t.HasCheckConstraint("ck_purchase_orders_total", "total >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.StockItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("CategoryKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("stock-category")
+                        .HasColumnName("category_kind");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("cost");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("MaterialKey")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("material_key");
+
+                    b.Property<decimal>("MinQty")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("min_qty");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameSearch")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("name_search")
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<decimal>("Qty")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("qty");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("supplier");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_items");
+
+                    b.HasIndex("MaterialKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_stock_items_material_key")
+                        .HasFilter("material_key IS NOT NULL");
+
+                    b.HasIndex("NameSearch")
+                        .HasDatabaseName("ix_stock_items_name_search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("NameSearch"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("NameSearch"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("CategoryKind", "Category")
+                        .HasDatabaseName("ix_stock_items_category");
+
+                    b.HasIndex("Qty", "MinQty")
+                        .HasDatabaseName("ix_stock_items_low")
+                        .HasFilter("active AND qty <= min_qty");
+
+                    b.ToTable("stock_items", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_items_category_kind", "category_kind = 'stock-category'");
+
+                            t.HasCheckConstraint("ck_stock_items_cost", "cost >= 0");
+
+                            t.HasCheckConstraint("ck_stock_items_material_key", "material_key IS NULL OR material_key IN ('profile_white','profile_grey','board_wpc','film_walnut','film_oak','film_black','hinges','lock','handle','glass','edge')");
+
+                            t.HasCheckConstraint("ck_stock_items_min_qty", "min_qty >= 0");
+
+                            t.HasCheckConstraint("ck_stock_items_name", "char_length(name) BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("ck_stock_items_qty", "qty >= 0");
+
+                            t.HasCheckConstraint("ck_stock_items_unit", "char_length(unit) BETWEEN 1 AND 20");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.StockMove", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("balance_after");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("Delta")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("delta");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("OnDate")
+                        .HasColumnType("date")
+                        .HasColumnName("on_date");
+
+                    b.Property<decimal>("Qty")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("qty");
+
+                    b.Property<string>("Ref")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ref");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_moves");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("brin_stock_moves_at");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("At"), "brin");
+
+                    b.HasIndex("Ref")
+                        .HasDatabaseName("ix_stock_moves_ref")
+                        .HasFilter("ref IS NOT NULL");
+
+                    b.HasIndex("SourceId")
+                        .HasDatabaseName("ix_stock_moves_source")
+                        .HasFilter("source_id IS NOT NULL");
+
+                    b.HasIndex("At", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_stock_moves_at_id");
+
+                    b.HasIndex("ItemId", "At", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_stock_moves_item_at");
+
+                    b.ToTable("stock_moves", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_moves_balance_after", "balance_after >= 0");
+
+                            t.HasCheckConstraint("ck_stock_moves_delta", "(kind = 'in' AND delta > 0) OR (kind = 'out' AND delta <= 0) OR kind = 'adjust'");
+
+                            t.HasCheckConstraint("ck_stock_moves_kind", "kind IN ('in','out','adjust')");
+
+                            t.HasCheckConstraint("ck_stock_moves_qty", "qty >= 0");
+
+                            t.HasCheckConstraint("ck_stock_moves_source", "source IN ('manual','opening','voucher-issue','voucher-cancel','po-receive')");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.Voucher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<string>("IssuedBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("issued_by");
+
+                    b.Property<string>("No")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("no");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("VoucherDate")
+                        .HasColumnType("date")
+                        .HasColumnName("voucher_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vouchers");
+
+                    b.HasIndex("No")
+                        .IsUnique()
+                        .HasDatabaseName("ux_vouchers_no");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_vouchers_order")
+                        .HasFilter("order_id IS NOT NULL");
+
+                    b.HasIndex("Status", "VoucherDate")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_vouchers_status_date");
+
+                    b.ToTable("vouchers", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_vouchers_cancelled", "status <> 'cancelled' OR cancelled_at IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_vouchers_issued", "status <> 'issued' OR issued_at IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_vouchers_status", "status IN ('draft','issued','cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.VoucherLine", b =>
+                {
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voucher_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("Qty")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("qty");
+
+                    b.HasKey("VoucherId", "ItemId")
+                        .HasName("pk_voucher_lines");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_voucher_lines_item");
+
+                    b.ToTable("voucher_lines", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_voucher_lines_qty", "qty > 0");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.MasterData.AppSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2212,6 +2717,13 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_bom_lines_boms_product_id");
+
+                    b.HasOne("Rawaq.Domain.Inventory.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_lines_stock_items_stock_item_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Catalog.CostProfile", b =>
@@ -2331,6 +2843,70 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_permission_overrides_users_user_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.PoLine", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Inventory.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_po_lines_stock_items_item_id");
+
+                    b.HasOne("Rawaq.Domain.Inventory.PurchaseOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("PoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_po_lines_purchase_orders_po_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.StockItem", b =>
+                {
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryKind", "Category")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_items_lookups_category_kind_category");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.StockMove", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Inventory.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_moves_stock_items_item_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.Voucher", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vouchers_orders_order_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.VoucherLine", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Inventory.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_voucher_lines_stock_items_item_id");
+
+                    b.HasOne("Rawaq.Domain.Inventory.Voucher", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_voucher_lines_vouchers_voucher_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.MasterData.Lookup", b =>
@@ -2461,6 +3037,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rawaq.Domain.Identity.User", b =>
                 {
                     b.Navigation("Overrides");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.PurchaseOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.Voucher", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>

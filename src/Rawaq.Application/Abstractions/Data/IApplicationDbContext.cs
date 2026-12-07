@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
+using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Sales;
 using Rawaq.Domain.Identity;
 using Rawaq.Domain.MasterData;
@@ -34,6 +35,14 @@ public interface IApplicationDbContext
     DbSet<Quote> Quotes { get; }
 
     DbSet<Order> Orders { get; }
+
+    DbSet<StockItem> StockItems { get; }
+
+    DbSet<StockMove> StockMoves { get; }
+
+    DbSet<Voucher> Vouchers { get; }
+
+    DbSet<PurchaseOrder> PurchaseOrders { get; }
 
     DbSet<Customer> Customers { get; }
 

@@ -16,6 +16,8 @@ using Rawaq.Infrastructure.Health;
 using Rawaq.Infrastructure.Catalog;
 using Rawaq.Infrastructure.Crm;
 using Rawaq.Infrastructure.Sales;
+using Rawaq.Infrastructure.Inventory;
+using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Infrastructure.Identity;
 using Rawaq.Infrastructure.MasterData;
 using Rawaq.Infrastructure.Seeding;
@@ -53,6 +55,7 @@ public static class DependencyInjection
         AddCatalog(services);
         AddCrm(services, configuration);
         AddSales(services);
+        AddInventory(services);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -145,6 +148,14 @@ public static class DependencyInjection
         services.AddSingleton<IChangeMap, SalesChangeMap>();
         services.AddScoped<SalesSeeder>();
         services.AddScoped<OrderSeeder>();
+    }
+
+    /// <summary>Part 07: the ChangeMap (topics stock, stock-moves, vouchers, purchase-orders), the row locks and the development seeder.</summary>
+    private static void AddInventory(IServiceCollection services)
+    {
+        services.AddSingleton<IChangeMap, InventoryChangeMap>();
+        services.AddScoped<IStockLocks, StockLocks>();
+        services.AddScoped<InventorySeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

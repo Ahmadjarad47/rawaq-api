@@ -1,6 +1,7 @@
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
+using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
@@ -52,6 +53,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Quote> Quotes => Set<Quote>();
 
     public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<StockItem> StockItems => Set<StockItem>();
+
+    public DbSet<StockMove> StockMoves => Set<StockMove>();
+
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
+
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
 
     public DbSet<Customer> Customers => Set<Customer>();
 

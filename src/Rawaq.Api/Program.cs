@@ -73,6 +73,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await app.Services.SeedCrmAsync();
     await app.Services.SeedSalesAsync();
     await app.Services.SeedOrdersAsync();
+    await app.Services.SeedInventoryAsync();
 }
 
 if (behindProxy)
