@@ -58,6 +58,24 @@ public static class Permissions
     public const string BomEdit = "bom.edit";
     public const string BomDelete = "bom.delete";
 
+    public const string StockView = "stock.view";
+    public const string StockCreate = "stock.create";
+    public const string StockEdit = "stock.edit";
+    public const string StockDelete = "stock.delete";
+    public const string StockExport = "stock.export";
+
+    public const string VouchersView = "vouchers.view";
+    public const string VouchersCreate = "vouchers.create";
+    public const string VouchersEdit = "vouchers.edit";
+    public const string VouchersDelete = "vouchers.delete";
+    public const string VouchersApprove = "vouchers.approve";
+
+    public const string PurchasingView = "purchasing.view";
+    public const string PurchasingCreate = "purchasing.create";
+    public const string PurchasingEdit = "purchasing.edit";
+    public const string PurchasingDelete = "purchasing.delete";
+    public const string PurchasingApprove = "purchasing.approve";
+
     public static readonly IReadOnlyList<string> Modules =
     [
         "dashboard", "quotes", "orders", "customers", "catalog", "contacts", "stock", "bom",
