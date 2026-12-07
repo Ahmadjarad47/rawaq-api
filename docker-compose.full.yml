@@ -1,0 +1,22 @@
+# Full stack: PostgreSQL, Redis, Seq, the API and the web app (nginx serving the SPA and proxying /api to the API).
+#   docker compose -f docker-compose.yml -f docker-compose.full.yml up -d --build
+#   -> web on http://localhost:8080 (admin at /admin, API under /api/v1 through the same origin)
+# Needs the web repo next to this one (../rawaq-web). The API is reachable inside the network as `api` (port 8080), which is
+# the host name the web container's nginx.conf proxies to.
+services:
+  web:
+    build:
+      context: ../rawaq-web
+    image: rawaq-web:dev
+    container_name: rawaq-web
+    ports: ["8080:80"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    environment:
+      # X-Forwarded-For / -Proto from the web container: real client IP for rate limiting, https-aware scheme.
+      ForwardedHeaders__Enabled: "true"
+    # The browser only talks to the web container, so the API port is not published (the proxy trust above is only safe that way).
+    ports: !reset []
