@@ -32,6 +32,9 @@ public static class MasterDataSeedCatalog
 
     public static ProductionSettings Production { get; } = new([0, 1, 2, 3, 4], 8m);
 
+    /// <summary>The engine's former constants (part 12), so no delivery estimate changes before the technician's data arrives.</summary>
+    public static PlanningSettings Planning { get; } = PlanningSettings.Defaults;
+
     public static IReadOnlyList<SiteProjectSeed> Projects { get; } =
     [
         new("villas", "فيلا القرين", "Al-Qurain Villa", "القرين", "Al-Qurain", 24, 2026, "luxury", "walnut"),

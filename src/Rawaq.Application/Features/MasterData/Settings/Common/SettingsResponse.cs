@@ -8,4 +8,5 @@ public sealed record SettingsResponse(
     IReadOnlyList<SizePreset> Presets,
     ContactInfo Contact,
     ProductionSettings Production,
+    PlanningSettings Planning,
     uint Version);

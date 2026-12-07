@@ -9,4 +9,5 @@ public sealed record StockItemDraft(
     decimal Cost,
     string? Supplier,
     string? MaterialKey,
-    bool Active);
+    bool Active,
+    int? LeadDays = null);

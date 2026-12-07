@@ -17,6 +17,7 @@ public sealed record StockItemResponse(
     bool Active,
     string? Supplier,
     string? MaterialKey,
+    int? LeadDays,
     string Level,
     decimal Value,
     uint Version)
@@ -32,6 +33,7 @@ public sealed record StockItemResponse(
         i.Active,
         i.Supplier,
         i.MaterialKey,
+        i.LeadDays,
         StockRules.Level(i.Qty, i.MinQty),
         ValueOf(i.Qty, i.Cost),
         i.Version);

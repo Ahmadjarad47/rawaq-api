@@ -59,6 +59,17 @@ internal sealed class SaveBomCommandHandler(
             return BomErrors.UnknownStockItem(missing);
         }
 
+        // R3 (part 12): a line colour has to be one of the product's colours.
+        if (command.Draft.Lines.Any(l => !string.IsNullOrWhiteSpace(l.Color)))
+        {
+            var colors = await db.Set<ProductColor>().AsNoTracking()
+                .Where(c => c.ProductId == command.ProductId).OrderBy(c => c.SortOrder).Select(c => c.Color).ToListAsync(cancellationToken);
+            if (command.Draft.Lines.Any(l => !string.IsNullOrWhiteSpace(l.Color) && !colors.Contains(l.Color.Trim())))
+            {
+                return BomErrors.UnknownColor(colors);
+            }
+        }
+
         var created = bom is null;
         if (bom is null)
         {
@@ -81,6 +92,6 @@ internal sealed class SaveBomCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new Upserted<BomResponse>(costing.ToResponse(bom, items), created);
+        return new Upserted<BomResponse>(costing.ToResponse(bom, items, await costing.ColorCountAsync(command.ProductId, cancellationToken)), created);
     }
 }

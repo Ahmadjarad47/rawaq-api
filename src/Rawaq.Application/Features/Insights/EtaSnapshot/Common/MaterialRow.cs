@@ -7,4 +7,6 @@ internal sealed class MaterialRow
     public decimal Qty { get; set; }
 
     public decimal MinQty { get; set; }
+
+    public int? LeadDays { get; set; }
 }

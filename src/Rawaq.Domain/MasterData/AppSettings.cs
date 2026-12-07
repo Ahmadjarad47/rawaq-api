@@ -41,14 +41,36 @@ public sealed partial class AppSettings : AuditableEntity
 
     public decimal HoursPerDay { get; private set; }
 
+    public decimal EfficiencyPct { get; private set; } = 100m;
+
+    public int SetupMinutesPerOrder { get; private set; }
+
+    public decimal WaitHours { get; private set; }
+
+    public decimal ReworkPct { get; private set; }
+
+    public int DeliveryDays { get; private set; } = 1;
+
+    public int BigOrderDoors { get; private set; } = 30;
+
+    public int BigOrderDeliveryDays { get; private set; } = 2;
+
+    public int MinLeadDays { get; private set; }
+
+    public int DefaultSupplierLeadDays { get; private set; } = 5;
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
 
     public ProductionSettings Production => new([.. WorkingDays.Select(d => (int)d)], HoursPerDay);
 
-    /// <summary>The first (seeded) document.</summary>
-    public static Result<AppSettings> Create(SizeLimits sizes, IReadOnlyList<SizePreset> presets, ContactInfo contact, ProductionSettings production)
+    public PlanningSettings Planning => new(
+        EfficiencyPct, SetupMinutesPerOrder, WaitHours, ReworkPct, DeliveryDays, BigOrderDoors, BigOrderDeliveryDays, MinLeadDays, DefaultSupplierLeadDays);
+
+    /// <summary>The first (seeded) document. <paramref name="planning"/> defaults to <see cref="PlanningSettings.Defaults"/>.</summary>
+    public static Result<AppSettings> Create(
+        SizeLimits sizes, IReadOnlyList<SizePreset> presets, ContactInfo contact, ProductionSettings production, PlanningSettings? planning = null)
     {
         var settings = new AppSettings();
         var result = settings.UpdateSizes(sizes, presets);
@@ -60,6 +82,11 @@ public sealed partial class AppSettings : AuditableEntity
         if (result.IsSuccess)
         {
             result = settings.UpdateProduction(production);
+        }
+
+        if (result.IsSuccess)
+        {
+            result = settings.UpdatePlanning(planning ?? PlanningSettings.Defaults);
         }
 
         return result.IsSuccess ? settings : result.Error;
@@ -127,6 +154,74 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         return failed;
+    }
+
+    /// <summary>
+    /// R1 (part 12): <c>efficiency</c> 50..100, <c>setup</c> 0..1440, <c>wait</c> 0..240, <c>rework</c> 0..50, <c>delivery</c> 0..30,
+    /// <c>bigOrderDoors</c> 1..10000, <c>bigOrderDelivery</c> (not below delivery days, at most 30), <c>minLead</c> 0..120, <c>supplierLead</c> 0..365.
+    /// </summary>
+    public static IReadOnlyList<string> FailedPlanningRules(PlanningSettings p)
+    {
+        var failed = new List<string>();
+        if (p.EfficiencyPct is < 50 or > 100 || decimal.Round(p.EfficiencyPct, 2) != p.EfficiencyPct)
+        {
+            failed.Add("efficiency");
+        }
+
+        if (p.SetupMinutesPerOrder is < 0 or > 1440)
+        {
+            failed.Add("setup");
+        }
+
+        if (p.WaitHours is < 0 or > 240 || decimal.Round(p.WaitHours, 2) != p.WaitHours)
+        {
+            failed.Add("wait");
+        }
+
+        if (p.ReworkPct is < 0 or > 50 || decimal.Round(p.ReworkPct, 2) != p.ReworkPct)
+        {
+            failed.Add("rework");
+        }
+
+        if (p.DeliveryDays is < 0 or > 30)
+        {
+            failed.Add("delivery");
+        }
+
+        if (p.BigOrderDoors is < 1 or > 10000)
+        {
+            failed.Add("bigOrderDoors");
+        }
+
+        if (p.BigOrderDeliveryDays < p.DeliveryDays || p.BigOrderDeliveryDays > 30)
+        {
+            failed.Add("bigOrderDelivery");
+        }
+
+        if (p.MinLeadDays is < 0 or > 120)
+        {
+            failed.Add("minLead");
+        }
+
+        if (p.DefaultSupplierLeadDays is < 0 or > 365)
+        {
+            failed.Add("supplierLead");
+        }
+
+        return failed;
+    }
+
+    public Result UpdatePlanning(PlanningSettings planning)
+    {
+        if (FailedPlanningRules(planning) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.PlanningInvalid(failed);
+        }
+
+        (EfficiencyPct, SetupMinutesPerOrder, WaitHours, ReworkPct) = (planning.EfficiencyPct, planning.SetupMinutesPerOrder, planning.WaitHours, planning.ReworkPct);
+        (DeliveryDays, BigOrderDoors, BigOrderDeliveryDays) = (planning.DeliveryDays, planning.BigOrderDoors, planning.BigOrderDeliveryDays);
+        (MinLeadDays, DefaultSupplierLeadDays) = (planning.MinLeadDays, planning.DefaultSupplierLeadDays);
+        return Result.Success();
     }
 
     public Result UpdateSizes(SizeLimits sizes, IReadOnlyList<SizePreset> presets)

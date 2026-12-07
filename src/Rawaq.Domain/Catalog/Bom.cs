@@ -11,6 +11,7 @@ public sealed class Bom : AuditableEntity
 {
     public const int MaxLines = 100;
     public const decimal MaxMinutes = 9999m;
+    public const int ColorMaxLength = 40;
     public const decimal MaxQty = 99_999_999.9999m;
 
     private readonly List<BomLine> _lines = [];
@@ -39,7 +40,7 @@ public sealed class Bom : AuditableEntity
 
     public ProcessMinutes ProcessMinutes => new(CuttingMin, AssemblyMin, FinishingMin, PackingMin);
 
-    /// <summary>R11 and R12: every line has an item, a quantity above zero, waste 0 to 100, no item twice, at most 100 lines; minutes 0 to 9999.</summary>
+    /// <summary>R11 and R12 (and R3 of part 12): every line has an item, a quantity above zero, waste 0 to 100, no (item, colour) pair twice, at most 100 lines; minutes 0 to 9999.</summary>
     public static Result Validate(BomDraft draft)
     {
         var lines = draft.Lines ?? [];
@@ -64,9 +65,14 @@ public sealed class Bom : AuditableEntity
             {
                 return BomErrors.WasteInvalid;
             }
+
+            if (line.Color is not null && line.Color.Trim().Length > ColorMaxLength)
+            {
+                return BomErrors.ColorInvalid;
+            }
         }
 
-        if (lines.Select(l => l.ItemId).Distinct().Count() != lines.Count)
+        if (lines.Select(l => (l.ItemId, Color: NormalizeColor(l.Color))).Distinct().Count() != lines.Count)
         {
             return BomErrors.DuplicateItem;
         }
@@ -112,9 +118,11 @@ public sealed class Bom : AuditableEntity
         _lines.Clear();
         for (var i = 0; i < lines.Count; i++)
         {
-            _lines.Add(new BomLine(Id, i + 1, lines[i].ItemId, lines[i].QtyPerDoor, lines[i].WastePct));
+            _lines.Add(new BomLine(Id, i + 1, lines[i].ItemId, lines[i].QtyPerDoor, lines[i].WastePct, NormalizeColor(lines[i].Color), lines[i].ScalesWithArea));
         }
     }
+
+    private static string? NormalizeColor(string? color) => string.IsNullOrWhiteSpace(color) ? null : color.Trim();
 
     private void SetMinutes(ProcessMinutes minutes)
     {

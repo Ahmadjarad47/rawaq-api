@@ -66,7 +66,7 @@ public sealed class InventorySeeder(ApplicationDbContext db, IDbLocks locks, ICl
         var items = new Dictionary<int, StockItem>();
         foreach (var seed in InventorySeedCatalog.Items)
         {
-            var item = StockItem.Create(new StockItemDraft(seed.Name, seed.Category, seed.Unit, seed.Min, seed.Cost, seed.Supplier, seed.MaterialKey, true));
+            var item = StockItem.Create(new StockItemDraft(seed.Name, seed.Category, seed.Unit, seed.Min, seed.Cost, seed.Supplier, seed.MaterialKey, true, seed.LeadDays));
             items[seed.Number] = item.IsSuccess ? item.Value : throw new InvalidOperationException($"Bad stock seed {seed.Number}: {item.Error.Code}");
             db.StockItems.Add(items[seed.Number]);
         }
@@ -189,11 +189,20 @@ public sealed class InventorySeeder(ApplicationDbContext db, IDbLocks locks, ICl
                 continue;
             }
 
-            var lines = seed.Lines.Select(l => new BomLineDraft(ids[InventorySeedCatalog.Items.Single(i => i.Number == l.StockNumber).Name], l.QtyPerDoor, l.WastePct)).ToList();
+            var lines = seed.Lines.Select(l => ToDraft(l, ids)).ToList();
             Require(bom.Update(new BomDraft(lines, bom.ProcessMinutes), now, null), $"BOM {seed.ProductIndex}");
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Sheet materials (profiles, the board, films, edge band, glass) scale with the door area (part 12); hardware and consumables do not.</summary>
+    private static BomLineDraft ToDraft(BomLineSeed l, Dictionary<string, Guid> ids)
+    {
+        var item = InventorySeedCatalog.Items.Single(i => i.Number == l.StockNumber);
+        var key = item.MaterialKey;
+        var scales = key is not null && (key.StartsWith("profile_", StringComparison.Ordinal) || key.StartsWith("film_", StringComparison.Ordinal) || key is "board_wpc" or "edge" or "glass");
+        return new BomLineDraft(ids[item.Name], l.QtyPerDoor, l.WastePct, l.Color, scales);
     }
 
     /// <summary>The seed orders by their number (1..28): the order whose number ends with <c>-NNNNN</c> (the year is part of it).</summary>

@@ -18,6 +18,6 @@ internal sealed class GetBomQueryHandler(IApplicationDbContext db, BomCosting co
         }
 
         var items = await costing.ItemsAsync([.. bom.Lines.Select(l => l.StockItemId)], cancellationToken);
-        return costing.ToResponse(bom, items);
+        return costing.ToResponse(bom, items, await costing.ColorCountAsync(bom.ProductId, cancellationToken));
     }
 }

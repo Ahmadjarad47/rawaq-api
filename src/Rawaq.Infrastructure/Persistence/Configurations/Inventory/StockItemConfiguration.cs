@@ -20,6 +20,7 @@ internal sealed class StockItemConfiguration : IEntityTypeConfiguration<StockIte
             t.HasCheckConstraint("ck_stock_items_min_qty", "min_qty >= 0");
             t.HasCheckConstraint("ck_stock_items_cost", "cost >= 0");
             t.HasCheckConstraint("ck_stock_items_material_key", $"material_key IS NULL OR material_key IN ({keys})");
+            t.HasCheckConstraint("ck_stock_items_lead_days", "lead_days IS NULL OR lead_days BETWEEN 0 AND 365");
             t.HasPinnedKindCheck("stock_items", "category", LookupKinds.StockCategory);
         });
 

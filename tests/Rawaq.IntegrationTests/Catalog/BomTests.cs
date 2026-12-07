@@ -40,7 +40,7 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("Bom.LineItemRequired", await IdentityApi.CodeAsync(noItem));
         Assert.Equal("Bom.MinutesInvalid", await IdentityApi.CodeAsync(minutes));
         Assert.Equal("Bom.TooManyLines", await IdentityApi.CodeAsync(many));
-        Assert.Equal(8, await factory.CountAsync($"SELECT count(*) FROM catalog.bom_lines WHERE product_id = '{id}'"));
+        Assert.Equal(10, await factory.CountAsync($"SELECT count(*) FROM catalog.bom_lines WHERE product_id = '{id}'"));
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
         var etag = await CatalogApi.BomEtagAsync(owner, id);
         var versionBefore = (await CatalogApi.BomsAsync(owner)).EnumerateArray().Single(r => r.GetProperty("productId").GetGuid() == id).GetProperty("version").GetUInt32();
         var cachedLines = (await owner.GetFromJsonAsync<JsonElement>($"/api/v1/boms/{id}")).GetProperty("lines").GetArrayLength();
-        Assert.Equal(8, cachedLines);
+        Assert.Equal(10, cachedLines);
 
         var first = await CatalogApi.PutBomAsync(owner, id, CatalogApi.Bom(null, (a, 1m, 0m)), etag);
         var versionMid = (await CatalogApi.BomsAsync(owner)).EnumerateArray().Single(r => r.GetProperty("productId").GetGuid() == id).GetProperty("version").GetUInt32();
@@ -251,9 +251,9 @@ public sealed class BomTests(ApiFactory factory) : IAsyncLifetime
         var plain = boms.EnumerateArray().Single(r => r.GetProperty("productName").GetString() == "باب PVC سادة");
         Assert.Equal(18m, plain.GetProperty("processMinutes").GetProperty("cutting").GetDecimal());
         Assert.Equal(64m, plain.GetProperty("processTotal").GetDecimal());
-        Assert.Equal(8, plain.GetProperty("lineCount").GetInt32());
+        Assert.Equal(10, plain.GetProperty("lineCount").GetInt32());
         Assert.True(plain.GetProperty("costAvailable").GetBoolean());
-        Assert.Equal(27.05m, plain.GetProperty("materialCost").GetDecimal());
+        Assert.Equal(27.544m, plain.GetProperty("materialCost").GetDecimal());
         Assert.Equal(JsonValueKind.Null, plain.GetProperty("lines").ValueKind);
     }
 }

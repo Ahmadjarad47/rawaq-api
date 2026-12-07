@@ -14,5 +14,6 @@ public sealed record UpdateStockItemCommand(
     string? Supplier,
     string? MaterialKey,
     bool? Active,
+    int? LeadDays,
     bool QtySent,
     uint ExpectedVersion) : ICommand<StockItemResponse>, ITransactionalCommand, IStockItemDraftCommand;

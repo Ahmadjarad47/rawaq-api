@@ -247,10 +247,21 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("line_no");
 
+                    b.Property<string>("Color")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("color");
+
                     b.Property<decimal>("QtyPerDoor")
                         .HasPrecision(12, 4)
                         .HasColumnType("numeric(12,4)")
                         .HasColumnName("qty_per_door");
+
+                    b.Property<bool>("ScalesWithArea")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("scales_with_area");
 
                     b.Property<Guid>("StockItemId")
                         .HasColumnType("uuid")
@@ -267,12 +278,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.HasIndex("StockItemId")
                         .HasDatabaseName("ix_bom_lines_stock_item_id");
 
-                    b.HasIndex("ProductId", "StockItemId")
+                    b.HasIndex("ProductId", "StockItemId", "Color")
                         .IsUnique()
-                        .HasDatabaseName("ix_bom_lines_product_id_stock_item_id");
+                        .HasDatabaseName("ix_bom_lines_product_id_stock_item_id_color");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ProductId", "StockItemId", "Color"), false);
 
                     b.ToTable("bom_lines", "catalog", t =>
                         {
+                            t.HasCheckConstraint("ck_bom_lines_color", "color IS NULL OR char_length(color) BETWEEN 1 AND 40");
+
                             t.HasCheckConstraint("ck_bom_lines_qty", "qty_per_door > 0");
 
                             t.HasCheckConstraint("ck_bom_lines_waste", "waste_pct BETWEEN 0 AND 100");
@@ -1408,6 +1423,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<int?>("LeadDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("lead_days");
+
                     b.Property<string>("MaterialKey")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -1489,6 +1508,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_stock_items_category_kind", "category_kind = 'stock-category'");
 
                             t.HasCheckConstraint("ck_stock_items_cost", "cost >= 0");
+
+                            t.HasCheckConstraint("ck_stock_items_lead_days", "lead_days IS NULL OR lead_days BETWEEN 0 AND 365");
 
                             t.HasCheckConstraint("ck_stock_items_material_key", "material_key IS NULL OR material_key IN ('profile_white','profile_grey','board_wpc','film_walnut','film_oak','film_black','hinges','lock','handle','glass','edge')");
 
@@ -1737,6 +1758,18 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("BigOrderDeliveryDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2)
+                        .HasColumnName("big_order_delivery_days");
+
+                    b.Property<int>("BigOrderDoors")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("big_order_doors");
+
                     b.Property<string>("ContactEmail")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -1763,6 +1796,25 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<int>("DefaultSupplierLeadDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5)
+                        .HasColumnName("default_supplier_lead_days");
+
+                    b.Property<int>("DeliveryDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("delivery_days");
+
+                    b.Property<decimal>("EfficiencyPct")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(100m)
+                        .HasColumnName("efficiency_pct");
+
                     b.Property<decimal>("HoursPerDay")
                         .HasPrecision(4, 1)
                         .HasColumnType("numeric(4,1)")
@@ -1780,6 +1832,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("min_h");
 
+                    b.Property<int>("MinLeadDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("min_lead_days");
+
                     b.Property<int>("MinW")
                         .HasColumnType("integer")
                         .HasColumnName("min_w");
@@ -1788,6 +1846,19 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("presets");
+
+                    b.Property<decimal>("ReworkPct")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("rework_pct");
+
+                    b.Property<int>("SetupMinutesPerOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("setup_minutes_per_order");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1803,6 +1874,13 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<decimal>("WaitHours")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("wait_hours");
+
                     b.PrimitiveCollection<short[]>("WorkingDays")
                         .IsRequired()
                         .HasColumnType("smallint[]")
@@ -1813,17 +1891,35 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("settings", "masterdata", t =>
                         {
+                            t.HasCheckConstraint("ck_settings_big_order_delivery_days", "big_order_delivery_days BETWEEN delivery_days AND 30");
+
+                            t.HasCheckConstraint("ck_settings_big_order_doors", "big_order_doors BETWEEN 1 AND 10000");
+
                             t.HasCheckConstraint("ck_settings_contact_phone", "char_length(contact_phone) BETWEEN 5 AND 30");
 
                             t.HasCheckConstraint("ck_settings_contact_whatsapp", "contact_whatsapp ~ '^[0-9]{8,15}$'");
 
+                            t.HasCheckConstraint("ck_settings_default_supplier_lead_days", "default_supplier_lead_days BETWEEN 0 AND 365");
+
+                            t.HasCheckConstraint("ck_settings_delivery_days", "delivery_days BETWEEN 0 AND 30");
+
+                            t.HasCheckConstraint("ck_settings_efficiency_pct", "efficiency_pct BETWEEN 50 AND 100");
+
                             t.HasCheckConstraint("ck_settings_hours_per_day", "hours_per_day BETWEEN 1 AND 24");
 
+                            t.HasCheckConstraint("ck_settings_min_lead_days", "min_lead_days BETWEEN 0 AND 120");
+
                             t.HasCheckConstraint("ck_settings_presets", "jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= 20");
+
+                            t.HasCheckConstraint("ck_settings_rework_pct", "rework_pct BETWEEN 0 AND 50");
+
+                            t.HasCheckConstraint("ck_settings_setup_minutes_per_order", "setup_minutes_per_order BETWEEN 0 AND 1440");
 
                             t.HasCheckConstraint("ck_settings_singleton", "id = '00000000-0000-7000-8000-000000000001'");
 
                             t.HasCheckConstraint("ck_settings_sizes", "min_w > 0 AND min_h > 0 AND min_w < max_w AND min_h < max_h");
+
+                            t.HasCheckConstraint("ck_settings_wait_hours", "wait_hours BETWEEN 0 AND 240");
 
                             t.HasCheckConstraint("ck_settings_working_days", "cardinality(working_days) BETWEEN 1 AND 7 AND working_days <@ ARRAY[0,1,2,3,4,5,6]::smallint[]");
                         });

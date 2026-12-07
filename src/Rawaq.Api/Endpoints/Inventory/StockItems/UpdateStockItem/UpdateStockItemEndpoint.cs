@@ -14,7 +14,7 @@ internal sealed class UpdateStockItemEndpoint : IEndpoint
                     ? problem!
                     : (await sender.Send(
                             new UpdateStockItemCommand(
-                                id, r.Name ?? string.Empty, r.Category ?? string.Empty, r.Unit ?? string.Empty, r.MinQty, r.Cost, r.Supplier, r.MaterialKey, r.Active, r.Qty is not null || r.OpeningQty is not null, version),
+                                id, r.Name ?? string.Empty, r.Category ?? string.Empty, r.Unit ?? string.Empty, r.MinQty, r.Cost, r.Supplier, r.MaterialKey, r.Active, r.LeadDays, r.Qty is not null || r.OpeningQty is not null, version),
                             ct))
                         .ToETagResult(http.Response, i => i.Version))
             .RequireAuthorization(Permissions.StockEdit)
