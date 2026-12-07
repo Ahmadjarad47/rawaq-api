@@ -27,6 +27,6 @@ public sealed class BomLine
 
     public decimal WastePct { get; private set; }
 
-    /// <summary>Quantity including waste: qty x (1 + waste / 100), to four decimals.</summary>
-    public decimal QtyWithWaste => decimal.Round(QtyPerDoor * (1 + WastePct / 100m), 4);
+    /// <summary>Quantity including waste: qty x (1 + waste / 100), to four decimals (half away from zero, as PostgreSQL rounds).</summary>
+    public decimal QtyWithWaste => decimal.Round(QtyPerDoor * (1 + WastePct / 100m), 4, MidpointRounding.AwayFromZero);
 }

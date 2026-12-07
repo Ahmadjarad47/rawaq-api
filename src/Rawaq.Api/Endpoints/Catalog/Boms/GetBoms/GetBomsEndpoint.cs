@@ -8,9 +8,9 @@ namespace Rawaq.Api.Endpoints.Catalog.Boms.GetBoms;
 internal sealed class GetBomsEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app) =>
-        app.MapGet("boms", async (ISender sender, CancellationToken ct) => (await sender.Send(new GetBomsQuery(), ct)).ToHttpResult())
+        app.MapGet("boms", async (string? include, ISender sender, CancellationToken ct) => (await sender.Send(new GetBomsQuery(include), ct)).ToHttpResult())
             .RequireAuthorization(Permissions.BomView)
             .WithTags(CatalogTags.Boms)
-            .WithSummary("قوائم المواد (bom.view): صف لكل منتج عنده قائمة مع عدد البنود ودقائق المراحل وتكلفة المواد")
-            .WithDescription("materialCost فاضي و costAvailable=false طالما المخزون (الجزء 07) مش موجود.");
+            .WithSummary("قوائم المواد (bom.view): صف لكل منتج عنده قائمة مع عدد البنود ودقائق المراحل وتكلفة المواد. include=lines يضيف بنود كل قائمة (lines) في نفس الرد")
+            .WithDescription("كل صف: productId, productName, lineCount, processMinutes, processTotal, materialCost, costAvailable, version, lines (null بدون include=lines، وإلا نفس بنود GET /boms/{productId}: lineNo, itemId, itemName, unit, qtyPerDoor, wastePct, qtyWithWaste, unitCost, lineCost). include غير lines ← 400. استعلامان أو ثلاثة بغض النظر عن عدد القوائم (JOIN مع المخزون).");
 }

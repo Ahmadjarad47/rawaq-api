@@ -6,8 +6,8 @@ using Rawaq.Domain.Catalog;
 namespace Rawaq.Application.Features.Catalog.Boms.Common;
 
 /// <summary>
-/// Costs a BOM from the stock items the <see cref="IStockItemReader"/> knows (spec 03 section 4): line cost = qty x (1 + waste / 100) x unit cost
-/// (to three decimals), material cost = the sum of the lines. Without the inventory part nothing is costed (<c>costAvailable: false</c>).
+/// Costs a BOM from the stock items (spec 03 section 4, with the real stock of part 07): line cost = qty x (1 + waste / 100) x unit cost (to three decimals, half away from zero as PostgreSQL
+/// rounds, so the SQL sums and the in-memory lines agree), material cost = the sum of the lines. The cost of every BOM and the lines of all of them come from one SQL join each.
 /// </summary>
 internal sealed class BomCosting(IApplicationDbContext db, IStockItemReader stock)
 {
@@ -31,7 +31,10 @@ internal sealed class BomCosting(IApplicationDbContext db, IStockItemReader stoc
         return new BomResponse(bom.ProductId, lines, bom.ProcessMinutes, bom.ProcessMinutes.Total, material, stock.IsAvailable, bom.Version);
     }
 
-    /// <summary>The material cost of every BOM by product id; empty when the cost is not available.</summary>
+    /// <summary>
+    /// The material cost of every BOM by product id (0 for a BOM without lines): one query, the lines joined to the stock items and summed in SQL
+    /// (<c>round(round(qty x (1 + waste / 100), 4) x cost, 3)</c> per line). Empty when the cost is not available.
+    /// </summary>
     public async Task<IReadOnlyDictionary<Guid, decimal>> MaterialCostsAsync(CancellationToken cancellationToken)
     {
         if (!stock.IsAvailable)
@@ -39,25 +42,46 @@ internal sealed class BomCosting(IApplicationDbContext db, IStockItemReader stoc
             return new Dictionary<Guid, decimal>();
         }
 
-        var lines = await db.Set<BomLine>().AsNoTracking()
-            .Select(l => new { l.ProductId, l.StockItemId, l.QtyPerDoor, l.WastePct })
-            .ToListAsync(cancellationToken);
-        var items = await ItemsAsync([.. lines.Select(l => l.StockItemId).Distinct()], cancellationToken);
-
-        var costs = (await db.Boms.AsNoTracking().Select(b => b.Id).ToListAsync(cancellationToken)).ToDictionary(id => id, _ => 0m);
-        foreach (var line in lines)
-        {
-            if (items.TryGetValue(line.StockItemId, out var item) && costs.ContainsKey(line.ProductId))
+        var rows = await db.Boms.AsNoTracking()
+            .Select(b => new
             {
-                costs[line.ProductId] += LineCost(line.QtyPerDoor, line.WastePct, item.Cost);
-            }
-        }
-
-        return costs;
+                b.Id,
+                Cost = (from l in db.Set<BomLine>()
+                        join i in db.StockItems on l.StockItemId equals i.Id
+                        where l.ProductId == b.Id
+                        select Math.Round(Math.Round(l.QtyPerDoor * (1 + l.WastePct / 100m), 4) * i.Cost, 3)).Sum(),
+            })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(r => r.Id, r => r.Cost);
     }
 
+    /// <summary>The lines of every BOM, with the item name, unit and cost, by product id: one query (the lines joined to the stock items), in line order.</summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<BomLineResponse>>> LinesByProductAsync(CancellationToken cancellationToken)
+    {
+        var rows = await (from l in db.Set<BomLine>().AsNoTracking()
+                          join i in db.StockItems.AsNoTracking() on l.StockItemId equals i.Id
+                          orderby l.ProductId, l.LineNo
+                          select new { l.ProductId, l.LineNo, l.StockItemId, i.Name, i.Unit, i.Cost, l.QtyPerDoor, l.WastePct })
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.ProductId).ToDictionary(
+            g => g.Key,
+            g => (IReadOnlyList<BomLineResponse>)[.. g.Select(r => new BomLineResponse(
+                r.LineNo,
+                r.StockItemId,
+                r.Name,
+                r.Unit,
+                r.QtyPerDoor,
+                r.WastePct,
+                QtyWithWaste(r.QtyPerDoor, r.WastePct),
+                r.Cost,
+                LineCost(r.QtyPerDoor, r.WastePct, r.Cost)))]);
+    }
+
+    public static decimal QtyWithWaste(decimal qtyPerDoor, decimal wastePct) =>
+        decimal.Round(qtyPerDoor * (1 + wastePct / 100m), 4, MidpointRounding.AwayFromZero);
+
     public static decimal LineCost(decimal qtyPerDoor, decimal wastePct, decimal unitCost) =>
-        decimal.Round(decimal.Round(qtyPerDoor * (1 + wastePct / 100m), 4) * unitCost, 3);
+        decimal.Round(QtyWithWaste(qtyPerDoor, wastePct) * unitCost, 3, MidpointRounding.AwayFromZero);
 
     private static BomLineResponse ToLine(BomLine line, IReadOnlyDictionary<Guid, StockItemInfo> items)
     {

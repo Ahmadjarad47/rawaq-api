@@ -28,6 +28,18 @@ public static class ActivityTexts
 
     public static ActivityText CustomerCreated(string name) => new($"عميل جديد: {name}", $"New customer: {name}");
 
+    public static ActivityText VoucherIssued(string no, string? orderNo) =>
+        new(orderNo is null ? $"تم صرف مواد بالسند {no}" : $"تم صرف مواد بالسند {no} للطلب {orderNo}", orderNo is null ? $"Materials issued by voucher {no}" : $"Materials issued by voucher {no} for order {orderNo}");
+
+    public static ActivityText VoucherCancelled(string no, bool wasIssued) =>
+        new(wasIssued ? $"تم إلغاء سند الصرف {no} وإعادة الكميات للمخزون" : $"تم إلغاء سند الصرف {no}", wasIssued ? $"Voucher {no} cancelled, quantities returned to stock" : $"Voucher {no} cancelled");
+
+    public static ActivityText PurchaseOrderSent(string no, string supplier) => new($"تم إرسال أمر الشراء {no} إلى {supplier}", $"Purchase order {no} sent to {supplier}");
+
+    public static ActivityText PurchaseOrderReceived(string no) => new($"تم استلام أمر الشراء {no} وإضافة الكميات للمخزون", $"Purchase order {no} received into stock");
+
+    public static ActivityText PurchaseOrderCancelled(string no) => new($"تم إلغاء أمر الشراء {no}", $"Purchase order {no} cancelled");
+
     /// <summary>Money as the front end shows it: three decimals, then the currency.</summary>
     public static string Money(decimal amount, string currency) =>
         $"{amount.ToString("0.000", CultureInfo.InvariantCulture)} {currency}";

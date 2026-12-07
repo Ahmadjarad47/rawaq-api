@@ -13,6 +13,12 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Sales;
 using Rawaq.Application.Features.Crm.Customers.Common;
 using Rawaq.Application.Features.Sales.Orders.Common;
+using Rawaq.Application.Features.Inventory.PurchaseOrders.Common;
+using Rawaq.Application.Features.Inventory.StockItems.Common;
+using Rawaq.Application.Features.Inventory.StockMoves.Common;
+using Rawaq.Application.Features.Inventory.Vouchers.Common;
+using Rawaq.Domain.Inventory;
+using Rawaq.Domain.Sales;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Application.Features.MasterData.Lookups.Common;
@@ -57,7 +63,7 @@ public static class DependencyInjection
 
         // Catalog (part 03): products count as users of door types, families and colours; the stock reader is replaced by part 07.
         services.AddLookupUsageCounter<ProductUsageCounter>();
-        services.TryAddSingleton<IStockItemReader, UnavailableStockItemReader>();
+        services.AddScoped<IStockItemReader, StockItemReader>();
         services.AddScoped<BomCosting>();
 
         // CRM (part 04): customers count as users of customer types; the order statistics are the orders part (06) below.
@@ -73,6 +79,19 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<Customer>, OrdersPerCustomerCounter>();
         services.AddScoped<IUsageCounter<Product>, OrderItemsPerProductCounter>();
         services.AddLookupUsageCounter<OrderColorUsageCounter>();
+
+        // Inventory (part 07): the real stock reader replaces the placeholder of part 03, the ledger, the voucher issuer and the reorder suggester, and the usage counters that protect stock items,
+        // stock categories and orders that vouchers use.
+        services.AddScoped<StockLedger>();
+        services.AddScoped<VoucherIssuer>();
+        services.AddScoped<ReorderSuggester>();
+        services.AddScoped<PoNumbers>();
+        services.AddScoped<IUsageCounter<StockItem>, StockMovesUsageCounter>();
+        services.AddScoped<IUsageCounter<StockItem>, VoucherLinesUsageCounter>();
+        services.AddScoped<IUsageCounter<StockItem>, PoLinesUsageCounter>();
+        services.AddScoped<IUsageCounter<StockItem>, BomLinesUsageCounter>();
+        services.AddScoped<IUsageCounter<Order>, VouchersPerOrderCounter>();
+        services.AddLookupUsageCounter<StockCategoryUsageCounter>();
 
         return services;
     }
