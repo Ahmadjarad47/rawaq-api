@@ -139,6 +139,7 @@ public sealed class ProductTests(ApiFactory factory) : IAsyncLifetime
     public async Task S03_7_deleting_a_product_with_a_bom_and_a_cost_profile_removes_all_three_in_one_transaction_with_audit_and_events()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        await factory.ExecuteAsync("DELETE FROM sales.orders"); // the seeded orders use the products, so the delete would be refused
         var product = await CatalogApi.ProductAsync(owner, "wpc-luxury-door");
         var id = CatalogApi.IdOf(product);
         factory.StockReader.Available = true;

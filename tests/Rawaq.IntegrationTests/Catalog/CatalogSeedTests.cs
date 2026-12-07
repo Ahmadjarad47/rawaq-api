@@ -52,6 +52,7 @@ public sealed class CatalogSeedTests(ApiFactory factory) : IAsyncLifetime
     [Fact]
     public async Task Seeding_again_adds_nothing_while_the_tables_are_not_empty()
     {
+        await factory.ExecuteAsync("DELETE FROM sales.orders");
         await factory.ExecuteAsync("DELETE FROM catalog.products WHERE slug = 'pvc-plain-door'");
 
         await factory.Services.SeedCatalogAsync();

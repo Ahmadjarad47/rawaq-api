@@ -2414,6 +2414,15 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_order_payments_orders_order_id");
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Sales.Quote", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_quotes_orders_order_id");
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Sales.QuoteLine", b =>
                 {
                     b.HasOne("Rawaq.Domain.Sales.Quote", null)

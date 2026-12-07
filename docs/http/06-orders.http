@@ -1,0 +1,108 @@
+### الجزء 06: الطلبات
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: orders.view (القراءة والعدّادات) · orders.create · orders.edit (التعديل والمرحلة والإلغاء وإعادة الفتح) · orders.delete · orders.export (CSV)
+### الدفعات (إضافة وحذف): accounting.create (دور المحاسب). كل كتابة بعد الإنشاء بـ If-Match بقيمة ETag الطلب، والرد على الكتابة فيه ETag الجديد.
+### بيانات التطوير: 28 طلب (ORD-2026-00001..00028) بينهم طلبين متأخرين و3 pending. الحالة بالـ API kebab: pending | in-progress | completed | cancelled.
+### المراحل: 0 measure · 1 production · 2 quality · 3 ready · 4 delivered · 5 installed.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) القائمة (orders.view). status: all|pending|in-progress|completed|cancelled|overdue (متنافية: المتأخر overdue فقط)، active (true/false)،
+### pay: unpaid|partial|paid، stage 0..5، customerId، dueWithinDays 0..365 (نشط ويستحق من اليوم إلى اليوم+N)، from/to (تاريخ الطلب)، q (الرقم والموقع واسم العميل)،
+### sort: newest (الافتراضي) | due | amount، page، pageSize (حتى 200). مخزّن 5 دقائق (المفتاح فيه اليوم) والبحث q لا يُخزَّن.
+### كل صف: { id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version }
+GET {{api}}/orders?status=overdue&sort=due&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### 2) عدّادات التبويبات: { all, pending, inProgress, completed, cancelled, overdue, stages: [n0..n5] } (المتنافية مجموعها all، stages للنشطة فقط)
+GET {{api}}/orders/counts
+Authorization: Bearer {{token}}
+
+### 3) تصدير CSV (orders.export) بنفس فلاتر وفرز القائمة: id,customer,site,status,stage,created,due,doors,total,paid,remaining (UTF-8 مع BOM، حد 50,000 صف)
+GET {{api}}/orders/export?status=in-progress
+Authorization: Bearer {{token}}
+
+### 4) طلب واحد (orders.view) مع ETag: حقول القائمة + notes, customerPhone, items, payments, quote { id, no } أو null, completedAt, cancelledAt. غيّر الـ id من القائمة
+# @name order
+GET {{api}}/orders/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 5) إنشاء (orders.create): pending بالمرحلة 0، الرقم ORD-YYYY-NNNNN، تاريخ الطلب اليوم (الكويت). الرد 201 + Location + ETag + الطلب
+### العميل نشط (422 Order.CustomerNotFound / Order.CustomerInactive)، لكل بند منتج نشط ولونه من ألوانه (422 Order.ProductNotFound / Order.ProductInactive / Order.ColorNotOffered)،
+### dueDate لا يسبق اليوم (422 Order.DueBeforeOrderDate)، 1..100 بند، qty عدد صحيح 1..10000، unitPrice حتى 3 منازل (400 بخطأ لكل حقل: customerId, site, dueDate, items, items[0].qty)
+POST {{api}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "customerId": "01900000-0000-7000-8000-000000000101",
+  "site": "فيلا القرين",
+  "dueDate": "2027-01-15",
+  "notes": null,
+  "items": [
+    { "productId": "00000000-0000-0000-0000-000000000000", "qty": 3, "unitPrice": 60.5, "color": "white", "width": 90, "height": 210 }
+  ]
+}
+
+### 6) تعديل (orders.edit، If-Match): يحافظ على الرقم والدفعات والمرحلة والحالة. بند بـ id يتحدّث والغائب ينحذف وبدون id ينضاف
+### 422 Order.ItemNotFound (id غريب) · 409 Order.Cancelled · 422 Order.TotalBelowPaid
+PUT {{api}}/orders/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "customerId": "01900000-0000-7000-8000-000000000101",
+  "site": "فيلا القرين",
+  "dueDate": "2027-01-15",
+  "notes": "ملاحظة",
+  "items": [
+    { "id": "00000000-0000-0000-0000-000000000000", "productId": "00000000-0000-0000-0000-000000000000", "qty": 3, "unitPrice": 60.5, "color": "beige", "width": 90, "height": 210 }
+  ]
+}
+
+### 7) المرحلة (orders.edit، If-Match): stage 0..5. 5 ← completed، 0 من completed ← pending، فوق 0 ← in-progress. نفس المرحلة: 200 بدون تغيير. الملغي: 409 Order.Cancelled
+PATCH {{api}}/orders/00000000-0000-0000-0000-000000000000/stage
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}
+Content-Type: application/json
+
+{ "stage": 2 }
+
+### 8) إلغاء (orders.edit، If-Match): المرحلة والبيانات تبقى. 409 Order.AlreadyCancelled
+POST {{api}}/orders/00000000-0000-0000-0000-000000000000/cancel
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}
+
+### 9) إعادة فتح (orders.edit، If-Match): الحالة من المرحلة. 409 Order.NotCancelled
+POST {{api}}/orders/00000000-0000-0000-0000-000000000000/reopen
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}
+
+### 10) إضافة دفعة (accounting.create، If-Match للطلب). method: cash|knet|transfer|cheque. الرد 201 + ETag الطلب + الطلب
+### 409 Order.PaymentOnCancelled · 400 (amount) · 422 Order.PaymentExceedsDue (max بالرد) · 422 Order.PaymentInFuture
+POST {{api}}/orders/00000000-0000-0000-0000-000000000000/payments
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}
+Content-Type: application/json
+
+{ "amount": 120.000, "paidOn": "2026-12-07", "method": "knet", "note": "دفعة أولى" }
+
+### 11) حذف دفعة (accounting.create، If-Match للطلب): مسموح على الملغي. الرد 200 + الطلب. 404 Order.PaymentNotFound
+DELETE {{api}}/orders/00000000-0000-0000-0000-000000000000/payments/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}
+
+### 12) حذف طلب (orders.delete، If-Match): 204. 409 Order.HasPayments · 409 Order.InUse (+ usage). الطلب المحوَّل من عرض: العرض يرجع contacted
+DELETE {{api}}/orders/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}

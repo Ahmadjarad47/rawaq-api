@@ -14,6 +14,14 @@ internal sealed class GetQuoteByIdQueryHandler(IApplicationDbContext db) : IQuer
         var quote = await db.Quotes.AsNoTracking()
             .Include(q => q.Lines).ThenInclude(l => l.Accessories)
             .FirstOrDefaultAsync(q => q.Id == query.Id, cancellationToken);
-        return quote is null ? QuoteErrors.NotFound : quote.ToResponse();
+        if (quote is null)
+        {
+            return QuoteErrors.NotFound;
+        }
+
+        var order = quote.OrderId is { } orderId
+            ? await db.Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => new QuoteOrderRef(o.Id, o.No)).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        return quote.ToResponse(order);
     }
 }

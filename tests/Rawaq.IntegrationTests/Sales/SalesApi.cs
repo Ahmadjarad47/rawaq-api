@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Rawaq.IntegrationTests.Catalog;
+using Rawaq.IntegrationTests.Infrastructure;
 
 namespace Rawaq.IntegrationTests.Sales;
 
@@ -59,6 +60,12 @@ public static class SalesApi
 
     public static async Task<JsonElement> QuoteByNoAsync(HttpClient client, string no) =>
         (await QuotesAsync(client)).GetProperty("items").EnumerateArray().Single(q => q.GetProperty("no").GetString() == no);
+
+    /// <summary>A bare order row (no lines, customer c1) that a converted quote row can point at, now that the foreign key exists.</summary>
+    public static Task InsertBareOrderAsync(ApiFactory factory, Guid id) => factory.ExecuteAsync($"""
+        INSERT INTO sales.orders (id, order_no, customer_id, site, status, stage, order_date, due_date, total, paid, door_count, stage_changed_at, created_at)
+        VALUES ('{id}', 'ORD-T-{id.ToString("N")[..8]}', '{Rawaq.Infrastructure.Seeding.CrmSeedCatalog.CustomerId(1)}', 'موقع', 'pending', 0, current_date, current_date, 0, 0, 0, now(), now());
+        """);
 
     public static Guid IdOf(JsonElement item) => item.GetProperty("id").GetGuid();
 

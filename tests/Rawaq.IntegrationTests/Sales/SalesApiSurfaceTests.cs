@@ -8,7 +8,7 @@ using Rawaq.IntegrationTests.Infrastructure;
 
 namespace Rawaq.IntegrationTests.Sales;
 
-/// <summary>The route table of part 05 against spec section 5 (the convert route comes with part 06).</summary>
+/// <summary>The route tables of parts 05 and 06 against their spec section 5.</summary>
 [Collection(ApiCollection.Name)]
 public sealed class SalesApiSurfaceTests(ApiFactory factory)
 {
@@ -20,6 +20,19 @@ public sealed class SalesApiSurfaceTests(ApiFactory factory)
         { "GET", "/api/v1/quotes/{id:guid}", "quotes.view" },
         { "PATCH", "/api/v1/quotes/{id:guid}/status", "quotes.edit" },
         { "DELETE", "/api/v1/quotes/{id:guid}", "quotes.delete" },
+        { "POST", "/api/v1/quotes/{id:guid}/convert", "orders.create" },
+        { "GET", "/api/v1/orders", "orders.view" },
+        { "GET", "/api/v1/orders/counts", "orders.view" },
+        { "GET", "/api/v1/orders/export", "orders.export" },
+        { "GET", "/api/v1/orders/{id:guid}", "orders.view" },
+        { "POST", "/api/v1/orders", "orders.create" },
+        { "PUT", "/api/v1/orders/{id:guid}", "orders.edit" },
+        { "DELETE", "/api/v1/orders/{id:guid}", "orders.delete" },
+        { "PATCH", "/api/v1/orders/{id:guid}/stage", "orders.edit" },
+        { "POST", "/api/v1/orders/{id:guid}/cancel", "orders.edit" },
+        { "POST", "/api/v1/orders/{id:guid}/reopen", "orders.edit" },
+        { "POST", "/api/v1/orders/{id:guid}/payments", "accounting.create" },
+        { "DELETE", "/api/v1/orders/{id:guid}/payments/{paymentId:guid}", "accounting.create" },
     };
 
     private RouteEndpoint Find(string method, string route) =>
@@ -28,7 +41,7 @@ public sealed class SalesApiSurfaceTests(ApiFactory factory)
 
     [Theory]
     [MemberData(nameof(Routes))]
-    public void Every_route_of_spec_05_exists_with_the_documented_permission(string method, string route, string permission)
+    public void Every_route_of_specs_05_and_06_exist_with_the_documented_permission(string method, string route, string permission)
     {
         var endpoint = Find(method, route);
         var policies = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy).Where(p => p is not null).ToList();
@@ -62,6 +75,7 @@ public sealed class SalesApiSurfaceTests(ApiFactory factory)
         var paths = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement.GetProperty("paths");
 
         Assert.Equal("عروض الأسعار", paths.GetProperty("/api/v1/quotes").GetProperty("get").GetProperty("tags")[0].GetString());
+        Assert.Equal("الطلبات", paths.GetProperty("/api/v1/orders").GetProperty("get").GetProperty("tags")[0].GetString());
         Assert.Equal("عروض الأسعار: الإرسال العام", paths.GetProperty("/api/v1/public/quotes").GetProperty("post").GetProperty("tags")[0].GetString());
     }
 }

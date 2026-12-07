@@ -146,6 +146,28 @@ public sealed class Quote : AuditableEntity
         Status is QuoteStatus.New or QuoteStatus.Lost && OrderId is null ? Result.Success() : QuoteErrors.CannotDelete;
 
     /// <summary>
+    /// R14: turns the quote into <c>converted</c> with the order it became (spec 05 section 4.1, step 4). Allowed from new, contacted and lost, and only for a
+    /// quote with lines. Needs the lines loaded.
+    /// </summary>
+    public Result Convert(Guid orderId, DateTimeOffset now)
+    {
+        if (Status == QuoteStatus.Converted)
+        {
+            return QuoteErrors.AlreadyConverted;
+        }
+
+        if (_lines.Count == 0)
+        {
+            return QuoteErrors.NoLines;
+        }
+
+        OrderId = orderId;
+        Status = QuoteStatus.Converted;
+        StatusChangedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>
     /// Spec 06 R15: the order this quote became was deleted, so the quote goes back to <c>contacted</c> with no order (the database check keeps
     /// <c>converted</c> and the order together).
     /// </summary>

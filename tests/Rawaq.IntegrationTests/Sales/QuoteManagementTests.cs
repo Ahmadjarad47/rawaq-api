@@ -159,6 +159,7 @@ public sealed class QuoteManagementTests(ApiFactory factory) : IAsyncLifetime
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var spam = await SalesApi.QuoteByNoAsync(owner, "Q-0001");
         var contacted = await SalesApi.QuoteByNoAsync(owner, "Q-0002");
+        await SalesApi.InsertBareOrderAsync(factory, Guid.Parse("01900000-0000-7000-8000-00000000b002"));
         await factory.ExecuteAsync("""
             INSERT INTO sales.quotes (id, no, customer_name, phone, source, status, total, door_count, order_id, status_changed_at, created_at)
             VALUES ('01900000-0000-7000-8000-00000000b001', 'Q-0099', 'محوّل', '+965 9999 9999', 'contact', 'converted', 0, 0, '01900000-0000-7000-8000-00000000b002', now(), now());

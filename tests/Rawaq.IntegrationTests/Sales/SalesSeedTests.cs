@@ -49,10 +49,13 @@ public sealed class SalesSeedTests(ApiFactory factory) : IAsyncLifetime
         await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync(insert + "'Q-0001', 'x', '+965 9999 9999', 'contact', 'new', 0, 0, NULL, now(), now())"));
         await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync(insert + "'Q-0050', 'x', '+965 9999 9999', 'contact', 'converted', 0, 0, NULL, now(), now())"));
         await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync(insert + "'Q-0050', 'x', '+965 9999 9999', 'contact', 'new', 0, 0, gen_random_uuid(), now(), now())"));
+        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync(insert + "'Q-0050', 'x', '+965 9999 9999', 'contact', 'converted', 0, 0, gen_random_uuid(), now(), now())")); // the foreign key to sales.orders
 
         var order = Guid.NewGuid();
+        await SalesApi.InsertBareOrderAsync(factory, order);
         await factory.ExecuteAsync(insert + $"'Q-0050', 'x', '+965 9999 9999', 'contact', 'converted', 0, 0, '{order}', now(), now())");
         await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync(insert + $"'Q-0051', 'x', '+965 9999 9999', 'contact', 'converted', 0, 0, '{order}', now(), now())"));
+        await Assert.ThrowsAnyAsync<Exception>(() => factory.ExecuteAsync($"DELETE FROM sales.orders WHERE id = '{order}'")); // RESTRICT while a quote points at it
 
         var quoteId = await factory.ScalarAsync("SELECT id FROM sales.quotes WHERE no = 'Q-0002'");
         var lineId = await factory.ScalarAsync($"SELECT id FROM sales.quote_lines WHERE quote_id = '{quoteId}'");

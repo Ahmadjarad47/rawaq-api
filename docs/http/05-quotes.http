@@ -1,7 +1,7 @@
 ### الجزء 05: عروض الأسعار
 ### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
 ### الإرسال من الموقع العام مجهول (بدون توكن). إدارة العروض: quotes.view (القراءة) وquotes.edit (الحالة) وquotes.delete (الحذف).
-### التحويل لطلب (POST /quotes/{id}/convert) بينبنى بآخر الجزء 06. بيانات التطوير: Q-0001 (تواصل، جديد) وQ-0002 (المصمّم، تم التواصل).
+### التحويل لطلب (POST /quotes/{id}/convert، orders.create) بالبند 8 تحت (بُني بآخر الجزء 06). بيانات التطوير: Q-0001 (تواصل، جديد) وQ-0002 (المصمّم، تم التواصل).
 
 @host = http://localhost:5055
 @api = {{host}}/api/v1
@@ -79,5 +79,14 @@ Content-Type: application/json
 
 ### 7) حذف (quotes.delete، If-Match): الجديد أو الخاسر اللي ما انحوّل فقط (سبام)، غيره 409 Quote.CannotDelete
 DELETE {{api}}/quotes/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{quote.response.headers.ETag}}
+
+### 8) تحويل العرض لطلب (orders.create، If-Match للعرض) بمعاملة وحدة: مطابقة العميل بالهاتف (الأقدم النشط، وغير النشط بيرجع نشط) أو إنشاء عميل individual،
+### وإنشاء الطلب (pending/0، البند = سعر الباب + إكسسوارات الباب، site = المدينة أو "—"، dueDate = eta إذا لم يفت وإلا اليوم+14)، والعرض converted مع order.
+### الرد 200 مع ETag العرض الجديد: { quoteId, quoteNo, orderId, orderNo, customerId, customerCreated, quoteVersion }
+### الأخطاء: 409 Quote.AlreadyConverted · 422 Quote.NoLines · 422 Quote.ProductMissing · 404 Quote.NotFound · 428 / 412 (If-Match) · 403 بدون orders.create
+### حذف الطلب لاحقاً (DELETE /orders/{id}) بيرجّع العرض contacted ويفضّي order.
+POST {{api}}/quotes/00000000-0000-0000-0000-000000000000/convert
 Authorization: Bearer {{token}}
 If-Match: {{quote.response.headers.ETag}}

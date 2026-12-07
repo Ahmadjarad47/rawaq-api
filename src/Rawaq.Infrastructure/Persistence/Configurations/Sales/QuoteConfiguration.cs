@@ -22,7 +22,7 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
             t.HasCheckConstraint("ck_quotes_total", "total >= 0");
             t.HasCheckConstraint("ck_quotes_door_count", "door_count >= 0");
 
-            // converted and an order always go together; the foreign key to sales.orders is added with the orders part (06).
+            // converted and an order always go together (the foreign key to sales.orders RESTRICT is below, added with the orders part, 06).
             t.HasCheckConstraint("ck_quotes_converted_order", "(status = 'converted') = (order_id IS NOT NULL)");
         });
 
@@ -41,6 +41,9 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         builder.Property<string>("PhoneDigits").HasColumnName("phone_digits")
             .HasComputedColumnSql("regexp_replace(phone, '[^0-9]', '', 'g')", stored: true)
             .ExcludeFromAudit();
+
+        // R14: a converted quote points at its order; deleting an order that a quote points at is refused by the database (the delete command clears the link first).
+        builder.HasOne<Order>().WithMany().HasForeignKey(q => q.OrderId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(q => q.Lines).WithOne().HasForeignKey(l => l.QuoteId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(q => q.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);

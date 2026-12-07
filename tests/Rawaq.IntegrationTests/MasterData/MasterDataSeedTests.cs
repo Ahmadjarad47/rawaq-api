@@ -52,7 +52,7 @@ public sealed class MasterDataSeedTests(ApiFactory factory) : IAsyncLifetime
     public async Task Seeding_again_adds_what_is_missing_and_never_overwrites_the_owner_edits()
     {
         await factory.ExecuteAsync("UPDATE masterdata.lookups SET name_ar = 'اسم معدّل' WHERE kind = 'sector' AND code = 'villas'");
-        await factory.ExecuteAsync("TRUNCATE crm.customers"); // the seeded customers use the customer types, so the database would refuse the delete
+        await factory.ExecuteAsync("TRUNCATE crm.customers CASCADE"); // the seeded customers use the customer types, so the database would refuse the delete
         await factory.ExecuteAsync("DELETE FROM masterdata.lookups WHERE kind = 'customer-type' AND code = 'individual'");
         await factory.ExecuteAsync("UPDATE masterdata.settings SET hours_per_day = 6");
         await factory.ExecuteAsync("DELETE FROM masterdata.site_projects WHERE doors > 100");

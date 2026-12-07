@@ -124,7 +124,7 @@ public sealed class LookupTests(ApiFactory factory) : IAsyncLifetime
         var walnut = colors.GetProperty("walnut").EnumerateArray().ToDictionary(u => u.GetProperty("source").GetString()!, u => u.GetProperty("n").GetInt32());
         Assert.Equal(1, walnut["site-projects"]);
         Assert.Equal(5, walnut["products"]);
-        Assert.Equal(2, walnut.Count);
+        Assert.Equal(await factory.CountAsync("SELECT count(*) FROM sales.order_items WHERE color = 'walnut'") > 0 ? 3 : 2, walnut.Count);
         Assert.DoesNotContain(colors.GetProperty("lightgrey").EnumerateArray(), u => u.GetProperty("source").GetString() == "check-items");
         Assert.Equal(6, colors.EnumerateObject().Count());
         Assert.Equal(3, categories.GetProperty("surface").EnumerateArray().Single().GetProperty("n").GetInt32());
