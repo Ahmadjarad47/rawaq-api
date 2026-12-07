@@ -17,9 +17,10 @@ internal sealed class GetOrdersQueryHandler(IApplicationDbContext db, ICacheServ
         var request = new PageRequest(query.Page, query.PageSize);
         var filter = query.Filter;
         var today = clock.Today;
+        var includes = OrderIncludes.Parse(query.Include) ?? OrderIncludes.None;
 
         Task<PagedList<OrderListItem>> Load(CancellationToken token) =>
-            OrderQueries.PageAsync(OrderQueries.Rows(db, filter, today), request, today, token);
+            OrderQueries.PageAsync(db, OrderQueries.Rows(db, filter, today), request, today, includes, token);
 
         if (SearchPattern.IsUsable(filter.Q))
         {
@@ -39,7 +40,8 @@ internal sealed class GetOrdersQueryHandler(IApplicationDbContext db, ICacheServ
             ("to", filter.To),
             ("sort", filter.Sort),
             ("page", request.Page),
-            ("size", request.Take));
-        return await cache.GetOrSetAsync(key, Load, ["orders", "customers"], TimeSpan.FromMinutes(5), cancellationToken);
+            ("size", request.Take),
+            ("include", includes.Key));
+        return await cache.GetOrSetAsync(key, Load, includes.Items ? ["orders", "customers", "products"] : ["orders", "customers"], TimeSpan.FromMinutes(5), cancellationToken);
     }
 }

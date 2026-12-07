@@ -106,10 +106,27 @@ internal static class OrderQueries
         });
     }
 
-    public static async Task<PagedList<OrderListItem>> PageAsync(IQueryable<OrderRow> rows, PageRequest request, DateOnly today, CancellationToken cancellationToken)
+    /// <summary>
+    /// One page of the list. With <paramref name="includes"/> the lines and/or the payments of the page's orders come in one extra query each, keyed by the page's order ids (never one per row).
+    /// </summary>
+    public static async Task<PagedList<OrderListItem>> PageAsync(
+        IApplicationDbContext db, IQueryable<OrderRow> rows, PageRequest request, DateOnly today, OrderIncludes includes, CancellationToken cancellationToken)
     {
         var total = await rows.CountAsync(cancellationToken);
         var page = await rows.Skip(request.Skip).Take(request.Take).ToListAsync(cancellationToken);
-        return new PagedList<OrderListItem>([.. page.Select(r => r.ToItem(today))], Math.Max(request.Page, 1), request.Take, total);
+        var ids = page.ConvertAll(r => r.Id);
+        var items = includes.Items && ids.Count > 0 ? await OrderReader.ItemsAsync(db, ids, cancellationToken) : [];
+        var payments = includes.Payments && ids.Count > 0 ? await OrderReader.PaymentsAsync(db, ids, cancellationToken) : [];
+        return new PagedList<OrderListItem>(
+            [
+                .. page.Select(r => r.ToItem(today) with
+                {
+                    Items = includes.Items ? items.GetValueOrDefault(r.Id, []) : null,
+                    Payments = includes.Payments ? payments.GetValueOrDefault(r.Id, []) : null,
+                }),
+            ],
+            Math.Max(request.Page, 1),
+            request.Take,
+            total);
     }
 }

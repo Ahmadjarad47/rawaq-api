@@ -42,17 +42,8 @@ internal static class OrderReader
             return null;
         }
 
-        var items = await (from i in db.Set<OrderItem>().AsNoTracking()
-                           where i.OrderId == id
-                           join p in db.Products.AsNoTracking() on i.ProductId equals p.Id
-                           orderby i.LineNo
-                           select new OrderItemResponse(i.Id, i.LineNo, i.ProductId, p.Name, p.NameEn, i.Color, i.Width, i.Height, i.Qty, i.UnitPrice, i.Qty * i.UnitPrice))
-            .ToListAsync(cancellationToken);
-        var payments = await db.Set<OrderPayment>().AsNoTracking()
-            .Where(p => p.OrderId == id)
-            .OrderBy(p => p.PaidOn).ThenBy(p => p.CreatedAt).ThenBy(p => p.Id)
-            .Select(p => new OrderPaymentResponse(p.Id, p.Amount, p.PaidOn, p.Method, p.Note, p.CreatedAt))
-            .ToListAsync(cancellationToken);
+        var items = (await ItemsAsync(db, [id], cancellationToken)).GetValueOrDefault(id, []);
+        var payments = (await PaymentsAsync(db, [id], cancellationToken)).GetValueOrDefault(id, []);
         var quote = await db.Quotes.AsNoTracking().Where(q => q.OrderId == id).Select(q => new OrderQuoteRef(q.Id, q.No)).FirstOrDefaultAsync(cancellationToken);
 
         return new OrderResponse(
@@ -83,5 +74,28 @@ internal static class OrderReader
             root.CancelledAt,
             root.CreatedAt,
             root.Version);
+    }
+
+    /// <summary>The lines of the given orders with their product names, in line order, in one query (the list's <c>include=items</c> and the detail share it).</summary>
+    public static async Task<Dictionary<Guid, IReadOnlyList<OrderItemResponse>>> ItemsAsync(IApplicationDbContext db, IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken)
+    {
+        var rows = await (from i in db.Set<OrderItem>().AsNoTracking()
+                          where orderIds.Contains(i.OrderId)
+                          join p in db.Products.AsNoTracking() on i.ProductId equals p.Id
+                          orderby i.OrderId, i.LineNo
+                          select new { i.OrderId, Item = new OrderItemResponse(i.Id, i.LineNo, i.ProductId, p.Name, p.NameEn, i.Color, i.Width, i.Height, i.Qty, i.UnitPrice, i.Qty * i.UnitPrice) })
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.OrderId).ToDictionary(g => g.Key, g => (IReadOnlyList<OrderItemResponse>)[.. g.Select(r => r.Item)]);
+    }
+
+    /// <summary>The payments of the given orders, oldest first, in one query.</summary>
+    public static async Task<Dictionary<Guid, IReadOnlyList<OrderPaymentResponse>>> PaymentsAsync(IApplicationDbContext db, IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken)
+    {
+        var rows = await db.Set<OrderPayment>().AsNoTracking()
+            .Where(p => orderIds.Contains(p.OrderId))
+            .OrderBy(p => p.OrderId).ThenBy(p => p.PaidOn).ThenBy(p => p.CreatedAt).ThenBy(p => p.Id)
+            .Select(p => new { p.OrderId, Payment = new OrderPaymentResponse(p.Id, p.Amount, p.PaidOn, p.Method, p.Note, p.CreatedAt) })
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.OrderId).ToDictionary(g => g.Key, g => (IReadOnlyList<OrderPaymentResponse>)[.. g.Select(r => r.Payment)]);
     }
 }

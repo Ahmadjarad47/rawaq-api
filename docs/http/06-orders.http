@@ -23,6 +23,7 @@ Content-Type: application/json
 GET {{api}}/orders?status=overdue&sort=due&page=1&pageSize=50
 Authorization: Bearer {{token}}
 
+### 1b) القائمة مع البنود والدفعات بطلب واحد (بدل GET لكل طلب): include=items,payments (قيمة غير معروفة 400 على الحقل include)GET {{api}}/orders?include=items,payments&pageSize=50Authorization: Bearer {{token}}
 ### 2) عدّادات التبويبات: { all, pending, inProgress, completed, cancelled, overdue, stages: [n0..n5] } (المتنافية مجموعها all، stages للنشطة فقط)
 GET {{api}}/orders/counts
 Authorization: Bearer {{token}}

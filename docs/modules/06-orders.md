@@ -6,7 +6,7 @@
 > `features/admin/dashboard/dashboard.charts.ts` (`monthlyRevenue`)، `data/mock/seed.ts` (`seedOrders`).
 
 ## 1. الهدف
-مجمّع الطلب (Order aggregate) مع البنود والدفعات (لكل واحد معرّف)، والمجاميع المخزّنة (`total`، `paid`، `due`، `door_count`) اللي بيحافظ عليها المجمّع نفسه.
+مجمّع الطلب (Order aggregate) مع البنود والدفعات (لكل واحد معرّف)، والمجاميع المخزّنة (`total`، `paid`، `sort` (`newest`|`due`|`amount`)، `include` (`items`|`payments`|`items,payments`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version, items?, payments?`، `door_count`) اللي بيحافظ عليها المجمّع نفسه.
 آلة المراحل والحالة **متل الواجهة بالظبط** (`withStage`، `cancelOrder`، `reopenOrder`)، وقواعد الدفعات (`checkPayment`) والمسودة (`validateDraft`).
 القوائم بفلاتر وفرز وعدّادات بـ SQL، وتصدير CSV.
 بيعتمد عليه:
@@ -33,7 +33,7 @@
 | `notes` | text | NULL ≤ 2000 |
 | `total` | numeric(12,3) | NOT NULL ≥ 0 — Σ `qty × unit_price` (المجمّع) |
 | `paid` | numeric(12,3) | NOT NULL ≥ 0 — Σ الدفعات (المجمّع)؛ CHECK `paid <= total` |
-| `due` | numeric(12,3) | **generated stored** `total - paid` |
+| `sort` (`newest`|`due`|`amount`)، `include` (`items`|`payments`|`items,payments`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version, items?, payments?` | numeric(12,3) | **generated stored** `total - paid` |
 | `door_count` | int | NOT NULL ≥ 0 — Σ `qty` |
 | `stage_changed_at` | timestamptz | NOT NULL |
 | `completed_at`, `cancelled_at` | timestamptz | NULL؛ بينضبطوا مع انتقالات الحالة |
@@ -99,7 +99,7 @@
 | # | القاعدة | الخطأ |
 |---|---|---|
 | R1 | `order_no = ORD-{سنة order_date}-{n:D5}` من `numbering.counters(scope='order', year)` بنفس المعاملة (بدون فجوات عند rollback). الإنشاء `ITransactionalCommand` | — |
-| R2 | **المسودة** (`validateDraft`): `customerId` مطلوب؛ `site` مش فاضي بعد trim (≤150)؛ `dueDate` مطلوب؛ 1..100 بند؛ `qty` عدد صحيح موجب | 400 لكل حقل (`customer`/`site`/`due`/`items`/`qty`) |
+| R2 | **المسودة** (`validateDraft`): `customerId` مطلوب؛ `site` مش فاضي بعد trim (≤150)؛ `dueDate` مطلوب؛ 1..100 بند؛ `qty` عدد صحيح موجب | 400 لكل حقل (`customer`/`site`/`sort` (`newest`|`due`|`amount`)، `include` (`items`|`payments`|`items,payments`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version, items?, payments?`/`items`/`qty`) |
 | R3 | العميل لازم يكون موجود؛ وإذا جديد على الطلب (إنشاء أو تغيير) لازم يكون **نشط** | 422 `Order.CustomerNotFound` / `Order.CustomerInactive` |
 | R4 | المنتج موجود؛ البند الجديد (بدون `id`) لازم منتجه **نشط**؛ اللون إذا انبعت لازم يكون من ألوان المنتج؛ `unitPrice ≥ 0` بـ 3 منازل كحد أقصى | 422 `Order.ProductNotFound` / `Order.ProductInactive` / `Order.ColorNotOffered`؛ 400 |
 | R5 | `dueDate >= order_date` | 422 `Order.DueBeforeOrderDate` |
@@ -139,7 +139,7 @@
 ## 5. الروابط
 | الرابط | الصلاحية | الطلب | الرد | ملاحظات |
 |---|---|---|---|---|
-| `GET /api/v1/orders` | `orders.view` | `status` (`all`\|`pending`\|`in-progress`\|`completed`\|`cancelled`\|`overdue`)، `active` (bool)، `pay` (`unpaid`\|`partial`\|`paid`)، `stage` (0..5)، `customerId`، `dueWithinDays` (0..365)، `from`/`to` (`order_date`)، `q`، `sort` (`newest`\|`due`\|`amount`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version` | فلاتر الحالة **متنافية** متل `statusKey` (`pending` ما بيشمل المتأخر)؛ `dueWithinDays` = نشط و`due_date` بين اليوم واليوم+N؛ `q` على الرقم/الموقع/اسم العميل (مطبّع، 04 R9)؛ الترتيب الثانوي `order_no`؛ مخزّن |
+| `GET /api/v1/orders` | `orders.view` | `status` (`all`\|`pending`\|`in-progress`\|`completed`\|`cancelled`\|`overdue`)، `active` (bool)، `pay` (`unpaid`\|`partial`\|`paid`)، `stage` (0..5)، `customerId`، `dueWithinDays` (0..365)، `from`/`to` (`order_date`)، `q`، `sort` (`newest`|`due`|`amount`)، `include` (`items`|`payments`|`items,payments`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version, items?, payments?`\|`due`\|`amount`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version` | فلاتر الحالة **متنافية** متل `statusKey` (`pending` ما بيشمل المتأخر)؛ `dueWithinDays` = نشط و`due_date` بين اليوم واليوم+N؛ `q` على الرقم/الموقع/اسم العميل (مطبّع، 04 R9)؛ الترتيب الثانوي `order_no`؛ مخزّن |
 | `GET /api/v1/orders/counts` | `orders.view` | — | `{ all, pending, inProgress, completed, cancelled, overdue, stages: [n0..n5] }` — `stages` للطلبات النشطة بس | استعلام واحد بـ `count(*) FILTER (…)`؛ بدون فلاتر (متل الواجهة)؛ مخزّن |
 | `GET /api/v1/orders/export` | `orders.export` | نفس فلاتر وفرز القائمة | `text/csv; charset=utf-8` مع BOM، `orders-YYYY-MM-DD.csv`: `id,customer,site,status,stage,created,due,doors,total,paid,remaining` (`status` = `statusKey`، `stage` = المفتاح، المبالغ بـ 3 منازل، الهروب متل `ordersCsv`) | stream، حد 50,000 سطر، مش مخزّن |
 | `GET /api/v1/orders/{id}` | `orders.view` | — | `OrderResponse`: حقول القائمة + `notes`، `customerPhone`، `items: [{ id, lineNo, productId, productName, productNameEn, color, width, height, qty, unitPrice, lineTotal }]`، `payments: [{ id, amount, paidOn, method, note, createdAt }]`، `quote: { id, no } \| null`، `completedAt`، `cancelledAt` | `ETag`؛ compiled query |
@@ -227,7 +227,7 @@
 **أخدتها أنا (صحّحني):**
 - **تواريخ الطلب:** `order_date` (تاريخ تجاري، من الخادم) منفصل عن `created_at` (لحظة)؛ الـ API بيرجّع `orderDate`، والواجهة بتربطه بـ `createdAt` القديم.
 - **قيود قاعدة البيانات:**
-  - `due` عمود محسوب؛
+  - `sort` (`newest`|`due`|`amount`)، `include` (`items`|`payments`|`items,payments`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version, items?, payments?` عمود محسوب؛
   - قيود CHECK لاتساق الحالة والمرحلة و`paid <= total`؛
   - `due_date >= order_date`.
 - **القرب من الواجهة:**
@@ -249,8 +249,8 @@
 
 **انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07):**
 - **القفل:** `IOrderStageService` وكل أوامر الطلب بتاخد `IDbLocks` (`pg_advisory_xact_lock` بمفتاح `order:{id}`) بدل `SELECT … FOR UPDATE`، لأن طبقة التطبيق ما بتعرف SQL خام؛ النتيجة نفسها (تسلسل الكتابة) و`xmin` بيحمي بعدها. نقطة النهاية `PATCH /stage` بتستعمل نفس الخدمة بحمولة زيادة (`If-Match`)؛ الواجهة العامة للخدمة `MoveAsync(orderId, targetStage, ct)` زي ما هي.
-- **أسماء الحقول بأخطاء 400:** مفاتيح `errors` بأسماء حقول الطلب (`customerId`، `site`، `dueDate`، `notes`، `items`، `items[0].qty`، `items[0].unitPrice`) مش `customer`/`due`/`qty` المجرّدة. الكمية بتنقرا كرقم (decimal) حتى `1.5` تطلع خطأ حقل عربي، مش جسم مشوّه.
-- **عمود الرقم:** `order_no` (مطابق للمواصفة). الأعمدة المولّدة `due` و`line_total` بتتقرا من الدومين (`Order.Due`، `OrderItem.LineTotal`) وبتنكتب بالقاعدة `stored`.
+- **أسماء الحقول بأخطاء 400:** مفاتيح `errors` بأسماء حقول الطلب (`customerId`، `site`، `dueDate`، `notes`، `items`، `items[0].qty`، `items[0].unitPrice`) مش `customer`/`sort` (`newest`|`due`|`amount`)، `include` (`items`|`payments`|`items,payments`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version, items?, payments?`/`qty` المجرّدة. الكمية بتنقرا كرقم (decimal) حتى `1.5` تطلع خطأ حقل عربي، مش جسم مشوّه.
+- **عمود الرقم:** `order_no` (مطابق للمواصفة). الأعمدة المولّدة `sort` (`newest`|`due`|`amount`)، `include` (`items`|`payments`|`items,payments`)، `page`، `pageSize` (≤200) | `PagedList<OrderListItem>`: `id, no, customerId, customerName, site, status, statusKey, stage, stageKey, orderDate, dueDate, lateDays, doorCount, total, paid, due, paymentState, version, items?, payments?` و`line_total` بتتقرا من الدومين (`Order.Due`، `OrderItem.LineTotal`) وبتنكتب بالقاعدة `stored`.
 - **رقم البند:** البند الموجود بيحتفظ بـ `line_no`، والجديد بياخد (أكبر رقم) + 1، بدون إعادة ترقيم، حتى ما يصطدم الفهرس الفريد `(order_id, line_no)` مع حذف أو تبديل بنفس الحفظ.
 - **التعديل بيلمس الجذر دايماً** (`Touch`) فبيتغيّر الـ `ETag` حتى بدون تغيير بالقيم؛ الدفعات بتحدّث `paid` تراكمياً (بدون تحميل كل الدفعات)، وحذف الدفعة بيعيد حساب `paid` من الباقي.
 - **الدفعة:** بعد التقريب (AwayFromZero) المبلغ ما بيتجاوز المتبقي أبداً (`100.0005` على متبقي 100 بتنحفظ 100.000)، والمبلغ اللي بيتقرّب لصفر (`0.0004`) 400.
@@ -261,3 +261,4 @@
 - **التصدير:** مبني بـ `CsvBuilder` بالذاكرة (حد 50,000 سطر) متل 04، مش stream فعلي.
 - **بذرة التطوير:** مولّد `rng(7)` بنفس ترتيب السحوبات (12 مكتمل، 13 قيد التنفيذ بينهم متأخرين، 3 pending، بدون ملغي)؛ ترقيم `ORD-{سنة تاريخ الطلب}-{n}` والعدّاد لكل سنة = أكبر رقم مستعمل بها؛ تاريخ الدفعة ما بيتجاوز اليوم. `ResetOrdersAsync` بالاختبارات بيعيد البذرة، وأي اختبار قديم بيحذف منتج أو عميل صار يمسح الطلبات المبذورة أولاً.
 - **الاختبارات:** البدائل المؤقتة (`FakeProductUsage`، `FakeCustomerUsage`، `FakeCustomerOrderStats`، وجدول `test.probe_customer_stats`) انشالت لصالح الأعداد الحقيقية. اختبارا الساعة (S6.4، S6.12) بيشغّلوا مضيفاً ثانياً بـ `FakeTimeProvider` وبنفس التوكن.
+- **`include` على القائمة (إضافة بعد التسليم، لإلغاء N+1 بالواجهة):** `GET /orders?include=items,payments` (قائمة بفواصل؛ قيمة غير معروفة ⇒ 400 على الحقل `include`). كل صف بيرجّع `items` و/أو `payments` بنفس شكل `OrderResponse` (البنود بترتيب `lineNo` مع اسم المنتج، الدفعات بالأقدم أولاً)، و`null` بدون `include`. كل `include` بيكلّف استعلاماً واحداً إضافياً للصفحة كلها مفتاحه `order_id IN (ids الصفحة)` (بدون استعلام لكل صف)؛ مفتاح الكاش فيه `include` ووسم `products` مع `items`. اختبار: القائمة = الـ GET الفردي، وعدد الاستعلامات ثابت مع نمو الصفوف.
