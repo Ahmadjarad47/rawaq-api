@@ -1576,6 +1576,272 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Sales.Quote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("city");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("customer_name");
+
+                    b.Property<int>("DoorCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("door_count");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<DateOnly?>("Eta")
+                        .HasColumnType("date")
+                        .HasColumnName("eta");
+
+                    b.Property<string>("No")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("no");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("PhoneDigits")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("phone_digits")
+                        .HasComputedColumnSql("regexp_replace(phone, '[^0-9]', '', 'g')", true)
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quotes");
+
+                    b.HasIndex("CreatedAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_quotes_created_at");
+
+                    b.HasIndex("No")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quotes_no");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quotes_order_id")
+                        .HasFilter("order_id IS NOT NULL");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_quotes_status_created_at");
+
+                    b.ToTable("quotes", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_quotes_converted_order", "(status = 'converted') = (order_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_quotes_customer_name", "char_length(customer_name) BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("ck_quotes_door_count", "door_count >= 0");
+
+                            t.HasCheckConstraint("ck_quotes_phone_digits", "length(phone_digits) >= 8");
+
+                            t.HasCheckConstraint("ck_quotes_source", "source IN ('configurator','contact')");
+
+                            t.HasCheckConstraint("ck_quotes_status", "status IN ('new','contacted','converted','lost')");
+
+                            t.HasCheckConstraint("ck_quotes_total", "total >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.QuoteLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AccessoriesPerDoor")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("accessories_per_door");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("color");
+
+                    b.Property<string>("DoorType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("door_type");
+
+                    b.Property<string>("Family")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("family");
+
+                    b.Property<short>("Height")
+                        .HasColumnType("smallint")
+                        .HasColumnName("height");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("line_total");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("product_name");
+
+                    b.Property<string>("ProductNameEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("product_name_en");
+
+                    b.Property<int>("Qty")
+                        .HasColumnType("integer")
+                        .HasColumnName("qty");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_id");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<short>("Width")
+                        .HasColumnType("smallint")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quote_lines");
+
+                    b.HasIndex("QuoteId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quote_lines_quote_id_line_no");
+
+                    b.ToTable("quote_lines", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_quote_lines_prices", "unit_price >= 0 AND accessories_per_door >= 0 AND line_total >= 0");
+
+                            t.HasCheckConstraint("ck_quote_lines_qty", "qty BETWEEN 1 AND 500");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.QuoteLineAccessory", b =>
+                {
+                    b.Property<Guid>("QuoteLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_line_id");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_en");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("price");
+
+                    b.HasKey("QuoteLineId", "Code")
+                        .HasName("pk_quote_line_accessories");
+
+                    b.ToTable("quote_line_accessories", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_quote_line_accessories_price", "price >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Infrastructure.Persistence.Numbering.NumberCounter", b =>
                 {
                     b.Property<string>("Scope")
@@ -1829,6 +2095,26 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_site_projects_lookups_sector_kind_sector");
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Sales.QuoteLine", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Quote", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quote_lines_quotes_quote_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.QuoteLineAccessory", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.QuoteLine", null)
+                        .WithMany("Accessories")
+                        .HasForeignKey("QuoteLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quote_line_accessories_quote_line_quote_line_id");
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Catalog.Bom", b =>
                 {
                     b.Navigation("Lines");
@@ -1847,6 +2133,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rawaq.Domain.Identity.User", b =>
                 {
                     b.Navigation("Overrides");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.Quote", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.QuoteLine", b =>
+                {
+                    b.Navigation("Accessories");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,6 +1,6 @@
 # الجزء 05: عروض الأسعار — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مسودة** (معتمدة مسبقاً من المالك ضمن الخطة، 2026-12-06).
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُسلَّم (2026-12-07) ما عدا التحويل لطلب (بآخر 06)** (معتمدة مسبقاً من المالك ضمن الخطة، 2026-12-06).
 >
 > المراجع (للفهم فقط): `rawaq-web/src/app/domain/quotes/quote.ts`، `domain/quotes/pricing.ts`، `domain/lookups/lookup.ts` (الإكسسوارات والمقاسات)،
 > `features/site/quotes.facade.ts`، `features/site/configurator/configurator.page.ts`، `features/site/contact/contact.page.ts`، `features/admin/quotes/*`، `data/mock/quotes.seed.ts`.
@@ -176,3 +176,16 @@
 
 ## 9. خارج النطاق
 تعديل أسطر العرض من الأدمن، طباعة/PDF للعرض، إرسال إيميل/واتساب تلقائي للزبون، تصدير CSV للعروض، CAPTCHA (منكتفي بالمعدّل والفخ)، حساب ETA بالخادم (الجزء 09 بيوفّر `eta-snapshot` بس).
+
+**انحرافات/تفاصيل أثناء التنفيذ (المسلَّم، 2026-12-07، التحويل لسا مؤجّل لآخر 06):**
+- **التحويل مؤجّل:** `POST /quotes/{id}/convert` والـFK `quotes.order_id → sales.orders` والسيناريوهات S5.13 إلى S5.17 بتنبني بآخر الجزء 06. عمود `order_id` (nullable، بدون FK)، وقيد `CHECK ((status='converted') = (order_id IS NOT NULL))`، والفهرس الفريد الجزئي `(order_id)` موجودين من الآن (migration `Quotes`). أخطاء `Quote.AlreadyConverted` و`Quote.NoLines` و`Quote.ProductMissing` معرّفة بالدومين وجاهزة. حقل `order` بتفاصيل العرض دائماً `null` لحد 06، ومعها `orderId`. S5.18 اتختبر مع عرض محوَّل مُدخَل بـSQL.
+- **التسعير بالدومين:** `QuotePricing` (`RoundHalf` بـ`MidpointRounding.AwayFromZero` مثل `Math.round`، و`SizeFactor` بـ`double` مثل JS، والنتيجة `decimal`). الحقول `unit_price`/`accessories_per_door`/`line_total` محسوبة من الخادم بس؛ أي خاصية سعر زيادة بجسم الطلب بتتجاهل (غير موجودة بنموذج الطلب).
+- **التحقق من المقاس (R5)** بـFluentValidation غير متزامن (`CustomAsync` على `IMasterDataReader`، مكاش) حتى تطلع الرسالة بالحد (`العرض بين 60 و120 سم`) والمفتاح `lines[0].width`. مفاتيح `errors` بـcamelCase لكل جزء من المسار (تعديل `GlobalExceptionHandler`). باقي القواعد (R1، R6، R11، `source`) بنفس الـvalidator؛ R2 بالدومين (`Quote.LinesForSource`، 400، وبيشمل أكتر من 10 أسطر).
+- **فخ البوتات وحد الجسم بمرشّحات endpoint** (`HoneypotFilter`، `BodySizeLimitFilter`، و`IHoneypotRequest`): الفخ بيرجّع 204 قبل الـhandler (وقبل التحقق، حتى ما يعرف البوت)، والجسم المعلَن (`Content-Length`) فوق 32KB بيرجّع 413 `Request.TooLarge`؛ ومعه `RequestSizeLimit` metadata لـKestrel (للجسم المقطّع). الرد 201 بدون `Location` (`Results.Json`).
+- **الإكسسوارات (R8):** من `IMasterDataReader` (النشطة بس)؛ `glassOnly` بس إذا `shape` العائلة (من lookups `door-family`) = `glass`؛ اللقطة بتاخد الاسم العربي والإنكليزي والسعر وقت الطلب.
+- **`clientTotal` (R9):** بيقارن بدقة 0.0005 وبيكتب تحذير (`LoggerMessage`) بدون تأثير على الرد.
+- **`ETA` (R11):** بين `IClock.Today` و+365 يوم، 400 على الحقل `eta`.
+- **البحث `q` بالقائمة:** `lower(no)` و`lower(customer_name)` (`LIKE` بهروب صريح، بدون ILIKE لأن طبقة التطبيق ما بتعرف Npgsql) وأرقام الهاتف (≥3) على `phone_digits`؛ بدون كاش مع `q`. `from`/`to` بأيام الكويت (`KuwaitDays`).
+- **الأحداث:** إنشاء العرض بيطلع حدثين: `quotes · created` و`activities · created` (سطر النشاط `quote` بنفس المعاملة، `actor_id` NULL للمجهول). `created_by` NULL للمجهول، وسطر `audit_log` (`quote.insert`) بدون منفّذ.
+- **الأسطر والإكسسوارات** مش `Entity` (لا `xmin` ولا تدقيق ولا ChangeMap)، والجذر بس مربوط (`Map<Quote>("quotes")`). الأرقام من `numbering.counters(scope='quote', year=0)` بنفس معاملة الإنشاء؛ البذرة بتضبط العدّاد بـ`GREATEST(value, 2)`.
+- **الاختبارات:** معدّل `public-write` برفع الحد بالمضيف الرئيسي (`RateLimiting:PublicWrite:Tokens=100000`) والسيناريو S5.9 بمضيف خاص بحد 10؛ `ResetSalesAsync` بيفرّغ العروض والعدّاد وبيعيد البذرة.

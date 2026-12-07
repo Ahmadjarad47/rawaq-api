@@ -1,0 +1,53 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Rawaq.Domain.Crm;
+using Rawaq.Domain.Sales;
+using Rawaq.Infrastructure.Persistence.Auditing;
+using Rawaq.Infrastructure.Persistence.Converters;
+
+namespace Rawaq.Infrastructure.Persistence.Configurations.Sales;
+
+internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
+{
+    public void Configure(EntityTypeBuilder<Quote> builder)
+    {
+        var statuses = string.Join(",", KebabCaseEnumConverter<QuoteStatus>.AllTexts.Select(s => $"'{s}'"));
+        var sources = string.Join(",", KebabCaseEnumConverter<QuoteSource>.AllTexts.Select(s => $"'{s}'"));
+        builder.ToTable("quotes", Schemas.Sales, t =>
+        {
+            t.HasCheckConstraint("ck_quotes_status", $"status IN ({statuses})");
+            t.HasCheckConstraint("ck_quotes_source", $"source IN ({sources})");
+            t.HasCheckConstraint("ck_quotes_customer_name", $"char_length(customer_name) BETWEEN 1 AND {Quote.NameMaxLength}");
+            t.HasCheckConstraint("ck_quotes_phone_digits", $"length(phone_digits) >= {Quote.MinPhoneDigits}");
+            t.HasCheckConstraint("ck_quotes_total", "total >= 0");
+            t.HasCheckConstraint("ck_quotes_door_count", "door_count >= 0");
+
+            // converted and an order always go together; the foreign key to sales.orders is added with the orders part (06).
+            t.HasCheckConstraint("ck_quotes_converted_order", "(status = 'converted') = (order_id IS NOT NULL)");
+        });
+
+        builder.HasKey(q => q.Id);
+        builder.Property(q => q.No).HasMaxLength(20);
+        builder.Property(q => q.CustomerName).HasMaxLength(Quote.NameMaxLength);
+        builder.Property(q => q.Phone).HasMaxLength(CrmRules.PhoneMaxLength);
+        builder.Property(q => q.Email).HasMaxLength(CrmRules.EmailMaxLength);
+        builder.Property(q => q.City).HasMaxLength(Quote.CityMaxLength);
+        builder.Property(q => q.Notes).HasMaxLength(CrmRules.NotesMaxLength);
+        builder.Property(q => q.Source).HasConversion<KebabCaseEnumConverter<QuoteSource>>().HasMaxLength(16);
+        builder.Property(q => q.Status).HasConversion<KebabCaseEnumConverter<QuoteStatus>>().HasMaxLength(16);
+        builder.Property(q => q.Eta).HasColumnType("date");
+        builder.Property(q => q.Total).HasPrecision(12, 3);
+
+        builder.Property<string>("PhoneDigits").HasColumnName("phone_digits")
+            .HasComputedColumnSql("regexp_replace(phone, '[^0-9]', '', 'g')", stored: true)
+            .ExcludeFromAudit();
+
+        builder.HasMany(q => q.Lines).WithOne().HasForeignKey(l => l.QuoteId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(q => q.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasIndex(q => q.No).IsUnique();
+        builder.HasIndex(q => new { q.Status, q.CreatedAt }).IsDescending(false, true);
+        builder.HasIndex(q => q.CreatedAt).IsDescending(true);
+        builder.HasIndex(q => q.OrderId).IsUnique().HasFilter("order_id IS NOT NULL");
+    }
+}

@@ -1,0 +1,29 @@
+using Rawaq.Domain.Sales;
+
+namespace Rawaq.Application.Features.Sales.Quotes.Common;
+
+/// <summary>
+/// One quote with its lines, for the detail screen and after a status change. <c>Order</c> is the order the quote became (null until the
+/// conversion, built with part 06).
+/// </summary>
+public sealed record QuoteResponse(
+    Guid Id,
+    string No,
+    string CustomerName,
+    string Phone,
+    string? Email,
+    string? City,
+    string? Notes,
+    QuoteSource Source,
+    QuoteStatus Status,
+    DateOnly? Eta,
+    decimal Total,
+    int DoorCount,
+    Guid? OrderId,
+    QuoteOrderRef? Order,
+    DateTimeOffset StatusChangedAt,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? UpdatedAt,
+    IReadOnlyList<QuoteLineResponse> Lines,
+    uint Version);
+

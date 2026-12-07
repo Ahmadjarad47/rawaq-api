@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
+using Rawaq.Domain.Sales;
 using Rawaq.Domain.Identity;
 using Rawaq.Domain.MasterData;
 
@@ -29,6 +30,8 @@ public interface IApplicationDbContext
     DbSet<CostProfile> CostProfiles { get; }
 
     DbSet<Bom> Boms { get; }
+
+    DbSet<Quote> Quotes { get; }
 
     DbSet<Customer> Customers { get; }
 

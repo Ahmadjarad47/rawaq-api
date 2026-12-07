@@ -15,6 +15,7 @@ using Rawaq.Infrastructure.Events;
 using Rawaq.Infrastructure.Health;
 using Rawaq.Infrastructure.Catalog;
 using Rawaq.Infrastructure.Crm;
+using Rawaq.Infrastructure.Sales;
 using Rawaq.Infrastructure.Identity;
 using Rawaq.Infrastructure.MasterData;
 using Rawaq.Infrastructure.Seeding;
@@ -51,6 +52,7 @@ public static class DependencyInjection
         AddMasterData(services);
         AddCatalog(services);
         AddCrm(services, configuration);
+        AddSales(services);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -135,6 +137,13 @@ public static class DependencyInjection
         services.AddSingleton<ActivityRetentionService>();
         services.AddHostedService(sp => sp.GetRequiredService<ActivityRetentionService>());
         services.AddScoped<CrmSeeder>();
+    }
+
+    /// <summary>Part 05: the ChangeMap (topic quotes) and the development seeder.</summary>
+    private static void AddSales(IServiceCollection services)
+    {
+        services.AddSingleton<IChangeMap, SalesChangeMap>();
+        services.AddScoped<SalesSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

@@ -11,7 +11,7 @@
 | 02 | البيانات الأساسية | [02-master-data.md](02-master-data.md) | `masterdata` | مُسلَّم |
 | 03 | الكتالوج (منتجات، تكاليف، BOM) | [03-catalog.md](03-catalog.md) | `catalog` | مُسلَّم |
 | 04 | العملاء وجهات الاتصال والنشاط | [04-crm.md](04-crm.md) | `crm` | مُسلَّم |
-| 05 | عروض الأسعار | [05-quotes.md](05-quotes.md) | `sales` | مُخطط |
+| 05 | عروض الأسعار | [05-quotes.md](05-quotes.md) | `sales` | مُسلَّم (التحويل لطلب `convert` بانتظار نهاية 06) |
 | 06 | الطلبات | [06-orders.md](06-orders.md) | `sales` | مُخطط |
 | 07 | المخزون والسندات والمشتريات | [07-inventory.md](07-inventory.md) | `inventory` | مُخطط |
 | 08 | العمليات (إنتاج، جودة، توصيل) | [08-operations.md](08-operations.md) | `operations` | مُخطط |

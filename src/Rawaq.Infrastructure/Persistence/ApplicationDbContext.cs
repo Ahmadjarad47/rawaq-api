@@ -1,6 +1,7 @@
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
+using Rawaq.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Domain.Common;
@@ -47,6 +48,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CostProfile> CostProfiles => Set<CostProfile>();
 
     public DbSet<Bom> Boms => Set<Bom>();
+
+    public DbSet<Quote> Quotes => Set<Quote>();
 
     public DbSet<Customer> Customers => Set<Customer>();
 

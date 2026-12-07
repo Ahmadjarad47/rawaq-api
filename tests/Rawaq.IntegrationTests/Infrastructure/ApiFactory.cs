@@ -91,6 +91,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedMasterDataAsync();
         await Services.SeedCatalogAsync();
         await Services.SeedCrmAsync();
+        await Services.SeedSalesAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -184,6 +185,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedMasterDataAsync();
         await Services.SeedCatalogAsync();
         await Services.SeedCrmAsync();
+        await Services.SeedSalesAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports", "customers", "contacts", "activities"]);
         StockReader.Reset();
@@ -198,9 +200,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await ExecuteAsync("TRUNCATE crm.customers, crm.contacts, crm.activities, test.probe_customer_stats;");
         await Services.SeedCrmAsync();
+        await Services.SeedSalesAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["customers", "contacts", "activities", "reports"]);
         CustomerUsage.Count = 0;
+        await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
+    /// <summary>Empties the quotes (and their lines), resets the quote counter, seeds the two development quotes again and clears caches, audit, outbox and events.</summary>
+    public async Task ResetSalesAsync()
+    {
+        await ExecuteAsync("TRUNCATE sales.quotes CASCADE; DELETE FROM numbering.counters WHERE scope = 'quote';");
+        await Services.SeedSalesAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["quotes", "activities", "master-data", "products"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
@@ -242,6 +256,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Tests sign in all the time from one address: the shared host allows plenty. The rate-limit scenarios use their own host.
         builder.UseSetting("RateLimiting:Login:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:PublicWrite:Tokens", "100000");
+        builder.UseSetting("RateLimiting:PublicWrite:PerMinute", "100000");
         builder.UseSetting("Events:ProcessorEnabled", "false");
         builder.UseSetting("Serilog:WriteTo:1:Args:serverUrl", "http://localhost:1");
 

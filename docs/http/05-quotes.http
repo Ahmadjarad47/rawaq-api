@@ -1,0 +1,83 @@
+### الجزء 05: عروض الأسعار
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الإرسال من الموقع العام مجهول (بدون توكن). إدارة العروض: quotes.view (القراءة) وquotes.edit (الحالة) وquotes.delete (الحذف).
+### التحويل لطلب (POST /quotes/{id}/convert) بينبنى بآخر الجزء 06. بيانات التطوير: Q-0001 (تواصل، جديد) وQ-0002 (المصمّم، تم التواصل).
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### ============================ الإرسال العام (مجهول) ============================
+### الخادم بيعيد حساب السعر وبيتجاهل أي سعر جاي من الطلب. حد الجسم 32KB، ومعدّل public-write (10 طلبات ثم +10 بالدقيقة لكل IP): الزيادة 429 مع Retry-After.
+
+### 1) طلب من المصمّم: source = configurator و1 إلى 10 أسطر. السطر: productId (من /public/products) وcolor (من ألوان المنتج) وwidth/height ضمن حدود الإعدادات وqty (1 إلى 500).
+### accessoryIds: غائب = الإكسسوارات الافتراضية، [] = بدون، وإكسسوار مش مسموح (مثل glass لباب غير زجاجي) = 422 Quote.AccessoryNotAllowed.
+### eta اختياري (yyyy-MM-dd، بين اليوم واليوم+365). clientTotal يقارنه الخادم بس (تحذير بالسجل). website فخ بوتات لازم يبقى فاضي (إذا انملى: 204 بدون حفظ).
+### الرد 201 (بدون Location): { id, no, status, source, total, eta, createdAt, lines: [{ productId, productName, productNameEn, type, family, color, width, height, qty, unitPrice, accessories: [{ id, price }], lineTotal }] }
+### الأخطاء: 400 لكل حقل (errors["lines[0].width"]...) · 400 Quote.LinesForSource · 422 Quote.ProductUnavailable / Quote.ColorNotOffered / Quote.AccessoryNotAllowed · 413 Request.TooLarge · 429 RateLimit.Exceeded
+POST {{api}}/public/quotes
+Content-Type: application/json
+
+{
+  "customerName": "منى عبدالرحمن",
+  "phone": "+965 9977 1020",
+  "email": "mona@example.com",
+  "city": "مشرف",
+  "notes": null,
+  "source": "configurator",
+  "eta": null,
+  "lines": [
+    { "productId": "00000000-0000-0000-0000-000000000000", "color": "oak", "width": 100, "height": 230, "qty": 2 },
+    { "productId": "00000000-0000-0000-0000-000000000000", "color": "white", "width": 90, "height": 210, "qty": 1, "accessoryIds": [] }
+  ],
+  "clientTotal": 186,
+  "website": ""
+}
+
+### 2) رسالة من نموذج التواصل: source = contact، بدون أسطر والرسالة (notes) مطلوبة. total = 0
+POST {{api}}/public/quotes
+Content-Type: application/json
+
+{ "customerName": "شركة الأفق للمقاولات", "phone": "+965 2255 0909", "city": "الجهراء", "notes": "نحتاج عرض سعر لـ 60 باب لمشروع عمارات", "source": "contact", "website": "" }
+
+### ============================ الإدارة ============================
+
+### 3) القائمة (quotes.view). status: new|contacted|converted|lost|all (الافتراضي all)، source: configurator|contact، q (الرقم والاسم والهاتف)،
+### from وto (تاريخ الإنشاء بتوقيت الكويت، شاملان)، sort: newest|total|eta، page، pageSize
+### كل صف: { id, no, customerName, phone, city, source, doorCount, total, eta, status, createdAt, orderId, version }
+GET {{api}}/quotes?status=new&sort=newest&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/quotes?q=Q-0002&from=2026-01-01
+Authorization: Bearer {{token}}
+
+### 4) عدّادات التبويبات: { all, new, contacted, converted, lost, openValue } (openValue = مجموع new + contacted)
+GET {{api}}/quotes/counts
+Authorization: Bearer {{token}}
+
+### 5) عرض واحد مع الأسطر والإكسسوارات (اسم عربي وإنكليزي) و order: { id, no } أو null، مع ETag. غيّر الـ id من القائمة
+# @name quote
+GET {{api}}/quotes/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### 6) تغيير الحالة (quotes.edit، If-Match): new→contacted، new→lost، contacted→lost، lost→contacted. نفس الحالة: 200 بدون تغيير
+### غير مسموح: 409 Quote.InvalidTransition · converted: 422 Quote.UseConvert (بالتحويل فقط) · بدون If-Match: 428 · قديم: 412
+PATCH {{api}}/quotes/00000000-0000-0000-0000-000000000000/status
+Authorization: Bearer {{token}}
+If-Match: {{quote.response.headers.ETag}}
+Content-Type: application/json
+
+{ "status": "contacted" }
+
+### 7) حذف (quotes.delete، If-Match): الجديد أو الخاسر اللي ما انحوّل فقط (سبام)، غيره 409 Quote.CannotDelete
+DELETE {{api}}/quotes/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+If-Match: {{quote.response.headers.ETag}}
