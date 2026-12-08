@@ -10,6 +10,9 @@ public static class RateLimitPolicies
     public const string PublicWrite = "public-write";
     public const string PublicRead = "public-read";
     public const string AnalyticsIngest = "analytics-ingest";
+
+    /// <summary>Spec 11 R6: questions to the assistant, per signed-in user (not per IP).</summary>
+    public const string Assistant = "assistant";
 }
 
 /// <summary>
@@ -74,6 +77,17 @@ public static class RateLimiting
                     PermitLimit = configuration.GetValue("RateLimiting:AnalyticsIngest:PermitLimit", 60),
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
+                }));
+
+            // Per user: the stream endpoint is authenticated, so the partition is the token's subject (the IP only as a fallback).
+            options.AddPolicy(RateLimitPolicies.Assistant, http => RateLimitPartition.GetTokenBucketLimiter("user:" + (http.User.FindFirst("sub")?.Value ?? Ip(http)), _ =>
+                new TokenBucketRateLimiterOptions
+                {
+                    TokenLimit = configuration.GetValue("RateLimiting:Assistant:Tokens", 6),
+                    TokensPerPeriod = configuration.GetValue("RateLimiting:Assistant:PerMinute", 6),
+                    ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true,
                 }));
         });
 

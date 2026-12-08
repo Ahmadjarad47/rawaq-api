@@ -89,6 +89,10 @@ public static class Permissions
     public const string DeliveryEdit = "delivery.edit";
     public const string DeliveryDelete = "delivery.delete";
 
+    // Part 11 (management assistant): view = use the chat (own conversations), approve = the usage report of everyone.
+    public const string AssistantView = "assistant.view";
+    public const string AssistantApprove = "assistant.approve";
+
     public static readonly IReadOnlyList<string> Modules =
     [
         "dashboard", "quotes", "orders", "customers", "catalog", "contacts", "stock", "bom",

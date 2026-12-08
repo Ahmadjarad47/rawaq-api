@@ -30,6 +30,9 @@ using Rawaq.Application.Features.MasterData.Public.Common;
 using Rawaq.Application.Features.Identity.Sessions.Common;
 using Rawaq.Application.Features.Identity.Users.Common;
 
+using Rawaq.Application.Features.Assistant.Questions.Common;
+using Rawaq.Application.Features.Assistant.Tools.Common;
+
 namespace Rawaq.Application;
 
 public static class DependencyInjection
@@ -102,6 +105,15 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<Order>, JobsPerOrderCounter>();
         services.AddScoped<IUsageCounter<Team>, JobsPerTeamCounter>();
         services.AddLookupUsageCounter<CheckItemResultsUsageCounter>();
+
+        // Assistant (part 11): the read-only tools (stateless, found by scan), the catalog that filters them by permission, and the answer loop.
+        foreach (var tool in typeof(AssemblyReference).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false } && t.IsAssignableTo(typeof(IAssistantTool))))
+        {
+            services.AddSingleton(typeof(IAssistantTool), tool);
+        }
+
+        services.AddSingleton<ToolCatalog>();
+        services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();
 
         return services;
     }

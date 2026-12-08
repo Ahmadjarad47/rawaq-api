@@ -23,4 +23,19 @@ public sealed class AuditTrail(ApplicationDbContext db, IUserContext user, ICloc
             Ip = IPAddress.TryParse(user.IpAddress, out var ip) ? ip : null,
             TraceId = Activity.Current?.TraceId.ToString(),
         });
+
+    public void Data(string action, string entity, Guid entityId, string? details, Guid? actorId = null, string? actorName = null) =>
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            At = clock.UtcNow,
+            Category = AuditLogEntry.DataCategory,
+            Action = action,
+            ActorId = actorId ?? user.UserId,
+            ActorName = actorName ?? user.UserName,
+            Entity = entity,
+            EntityId = entityId,
+            Details = details is { Length: > 1000 } ? details[..1000] : details,
+            Ip = IPAddress.TryParse(user.IpAddress, out var ip) ? ip : null,
+            TraceId = Activity.Current?.TraceId.ToString(),
+        });
 }

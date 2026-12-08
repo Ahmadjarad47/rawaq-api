@@ -8,6 +8,9 @@ public static class ProfitPeriods
     public const string Year = "year";
     public const string All = "all";
 
+    /// <summary>Spec 11: an explicit from..to range (both given); not accepted as a <c>period</c> value.</summary>
+    public const string Custom = "custom";
+
     public static bool IsKnown(string? period) => period is Month or Last30Days or Year or All;
 
     /// <summary>The first day counted, or null for <c>all</c>.</summary>
