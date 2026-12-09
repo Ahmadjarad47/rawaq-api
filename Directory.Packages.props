@@ -31,6 +31,12 @@
     <PackageVersion Include="System.IO.Hashing" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup Label="Documents">
+    <!-- QuestPDF Community license: free while the company's annual revenue is under 1M USD (spec 13 decision 1). -->
+    <PackageVersion Include="QuestPDF" Version="2026.9.2" />
+    <PackageVersion Include="ClosedXML" Version="0.105.0" />
+  </ItemGroup>
+
   <ItemGroup Label="AI">
     <PackageVersion Include="Anthropic" Version="13.17.0" />
   </ItemGroup>
@@ -43,6 +49,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Tests">
+    <PackageVersion Include="PdfPig" Version="0.1.11" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />

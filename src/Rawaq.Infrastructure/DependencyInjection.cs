@@ -113,6 +113,10 @@ public static class DependencyInjection
         services.AddScoped<IRawSql, Rawaq.Infrastructure.Insights.RawSql>();
         services.AddScoped<IDbLocks, DbLocks>();
         services.AddScoped<INumberAllocator, NumberAllocator>();
+
+        // Documents (part 13): the PDF layout (QuestPDF) and the Excel writer (ClosedXML), both stateless.
+        services.AddSingleton<Rawaq.Application.Abstractions.Documents.IDocumentRenderer, Rawaq.Infrastructure.Documents.QuestPdfDocumentRenderer>();
+        services.AddSingleton<Rawaq.Application.Abstractions.Documents.IWorkbookWriter, Rawaq.Infrastructure.Documents.ClosedXmlWorkbookWriter>();
         services.AddScoped<IAuditTrail, AuditTrail>();
         services.AddScoped<IEventPublisher, EventPublisher>();
     }

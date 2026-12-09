@@ -16,6 +16,10 @@ RUN dotnet publish src/Rawaq.Api/Rawaq.Api.csproj -c Release --no-restore -o /ap
 # Full (non-alpine) runtime image: it ships ICU, needed for Arabic culture (InvariantGlobalization=false).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
+
+# QuestPDF (invoice and receipt PDFs) needs fontconfig on Linux; the fonts themselves are embedded in the assembly.
+RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app .
 USER $APP_UID
 EXPOSE 8080

@@ -11,9 +11,9 @@ internal sealed class ExportAuditEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app) =>
         app.MapGet("audit/export", async (
                 Guid? actorId, string? action, string? category, string? entity, Guid? entityId, DateOnly? from, DateOnly? to, string? q,
-                ISender sender, CancellationToken ct) =>
-                (await sender.Send(new ExportAuditQuery(new AuditFilter(actorId, action, category, entity, entityId, from, to, q)), ct)).ToCsvResult())
+                string? format, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new ExportAuditQuery(new AuditFilter(actorId, action, category, entity, entityId, from, to, q), format), ct)).ToExportResult())
             .RequireAuthorization(Permissions.UsersExport)
             .WithTags(IdentityTags.Audit)
-            .WithSummary("تصدير سجل التدقيق CSV (from و to إلزاميين، حد 10000 صف)");
+            .WithSummary("تصدير سجل التدقيق CSV أو Excel (format=xlsx) (from و to إلزاميين، حد 10000 صف)");
 }

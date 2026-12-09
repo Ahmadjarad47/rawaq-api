@@ -23,6 +23,8 @@ internal static class OrderMapping
         r.Paid,
         r.Total - r.Paid,
         OrderRules.PaymentState(r.Total, r.Paid),
+        r.InvoiceNo,
+        r.InvoicedAt,
         r.Version);
 
     public static OrderDraft ToDraft(this IOrderDraftCommand command) => new(

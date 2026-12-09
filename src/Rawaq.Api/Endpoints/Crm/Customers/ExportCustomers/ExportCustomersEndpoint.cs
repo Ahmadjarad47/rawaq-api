@@ -9,9 +9,9 @@ namespace Rawaq.Api.Endpoints.Crm.Customers.ExportCustomers;
 internal sealed class ExportCustomersEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app) =>
-        app.MapGet("customers/export", async (string? q, string? type, string? status, string? sort, ISender sender, CancellationToken ct) =>
-                (await sender.Send(new ExportCustomersQuery(new CustomerFilter(q, type, status, sort)), ct)).ToCsvResult())
+        app.MapGet("customers/export", async (string? q, string? type, string? status, string? sort, string? format, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new ExportCustomersQuery(new CustomerFilter(q, type, status, sort), format), ct)).ToExportResult())
             .RequireAuthorization(Permissions.CustomersExport)
             .WithTags(CrmTags.Customers)
-            .WithSummary("تصدير العملاء CSV (customers.export) بنفس فلاتر القائمة، حد 50,000 صف");
+            .WithSummary("تصدير العملاء CSV أو Excel (format=xlsx) (customers.export) بنفس فلاتر القائمة، حد 50,000 صف");
 }

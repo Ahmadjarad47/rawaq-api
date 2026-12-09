@@ -29,5 +29,9 @@ internal sealed class OrderRow
 
     public decimal Paid { get; init; }
 
+    public string? InvoiceNo { get; init; }
+
+    public DateTimeOffset? InvoicedAt { get; init; }
+
     public uint Version { get; init; }
 }

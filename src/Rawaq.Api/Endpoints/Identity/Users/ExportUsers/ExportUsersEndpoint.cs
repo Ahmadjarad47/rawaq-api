@@ -10,12 +10,12 @@ internal sealed class ExportUsersEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app) =>
         app.MapGet("users/export", async (
-                string? q, Guid? roleId, string? status, string? department, string? sort, ISender sender, CancellationToken ct) =>
+                string? q, Guid? roleId, string? status, string? department, string? sort, string? format, ISender sender, CancellationToken ct) =>
             {
                 var parsed = KebabCaseEnum.ParseQuery<UserStatus>(status, "status", out var problem);
-                return problem ?? (await sender.Send(new ExportUsersQuery(new UserFilter(q, roleId, parsed, department, sort)), ct)).ToCsvResult();
+                return problem ?? (await sender.Send(new ExportUsersQuery(new UserFilter(q, roleId, parsed, department, sort), format), ct)).ToExportResult();
             })
             .RequireAuthorization(Permissions.UsersExport)
             .WithTags(IdentityTags.Users)
-            .WithSummary("تصدير المستخدمين CSV (نفس فلاتر القائمة)");
+            .WithSummary("تصدير المستخدمين CSV أو Excel (format=xlsx) (نفس فلاتر القائمة)");
 }

@@ -18,6 +18,7 @@ internal sealed class OrderPaymentConfiguration : IEntityTypeConfiguration<Order
 
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.ReceiptNo).HasMaxLength(24);
         builder.Property(p => p.Amount).HasPrecision(12, 3);
         builder.Property(p => p.PaidOn).HasColumnType("date");
         builder.Property(p => p.Method).HasConversion<KebabCaseEnumConverter<PaymentMethod>>().HasMaxLength(12);
@@ -25,5 +26,6 @@ internal sealed class OrderPaymentConfiguration : IEntityTypeConfiguration<Order
 
         builder.HasIndex(p => new { p.OrderId, p.PaidOn });
         builder.HasIndex(p => p.PaidOn);
+        builder.HasIndex(p => p.ReceiptNo).IsUnique();
     }
 }

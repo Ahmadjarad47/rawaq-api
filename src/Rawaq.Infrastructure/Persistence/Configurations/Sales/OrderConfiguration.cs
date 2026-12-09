@@ -18,6 +18,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             t.HasCheckConstraint("ck_orders_stage", $"stage BETWEEN 0 AND {OrderStages.Count - 1}");
             t.HasCheckConstraint("ck_orders_site", $"char_length(site) BETWEEN 1 AND {Order.SiteMaxLength}");
             t.HasCheckConstraint("ck_orders_due_date", "due_date >= order_date");
+            t.HasCheckConstraint("ck_orders_invoice", "(invoice_no IS NULL) = (invoiced_at IS NULL)");
             t.HasCheckConstraint("ck_orders_totals", "total >= 0 AND paid >= 0 AND paid <= total AND door_count >= 0");
 
             // R2/R9/R11: pending is stage 0, completed is stage 5, stage 5 is only completed or cancelled.
@@ -34,6 +35,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Stage).HasColumnType("smallint");
         builder.Property(o => o.OrderDate).HasColumnType("date");
         builder.Property(o => o.DueDate).HasColumnType("date");
+        builder.Property(o => o.InvoiceNo).HasMaxLength(24);
         builder.Property(o => o.Total).HasPrecision(12, 3);
         builder.Property(o => o.Paid).HasPrecision(12, 3);
 
@@ -50,6 +52,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Navigation(o => o.Payments).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasIndex(o => o.No).IsUnique();
+
+        // Part 13: an invoice number belongs to one order (orders without an invoice have none).
+        builder.HasIndex(o => o.InvoiceNo).IsUnique().HasFilter("invoice_no IS NOT NULL");
 
         // Overdue, due soon and the open load for the ETA (09): a small part of the table.
         builder.HasIndex(o => new { o.Status, o.DueDate }).HasFilter("status IN ('pending','in-progress')");

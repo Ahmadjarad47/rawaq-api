@@ -63,6 +63,8 @@ public sealed class OrderSeeder(ApplicationDbContext db, IDbLocks locks, IClock 
         var today = clock.Today;
         var now = clock.UtcNow;
         var created = new List<(Order Order, OrderSeed Seed)>();
+        var receipts = new Dictionary<int, long>();
+        long invoices = 0;
         foreach (var seed in OrderSeedCatalog.Orders)
         {
             var orderDate = today.AddDays(seed.OrderDayOffset);
@@ -77,7 +79,7 @@ public sealed class OrderSeeder(ApplicationDbContext db, IDbLocks locks, IClock 
             foreach (var payment in seed.Payments)
             {
                 var paidOn = today.AddDays(Math.Min(0, payment.DayOffset));
-                Require(order.AddPayment(payment.Amount, paidOn, payment.Method, null, today, now, null), seed);
+                Require(order.AddPayment(OrderPayment.FormatReceiptNo(paidOn.Year, receipts[paidOn.Year] = receipts.GetValueOrDefault(paidOn.Year) + 1), payment.Amount, paidOn, payment.Method, null, today, now, null), seed);
             }
 
             if (seed.Status == OrderStatus.Cancelled)
@@ -87,6 +89,12 @@ public sealed class OrderSeeder(ApplicationDbContext db, IDbLocks locks, IClock 
             else if (seed.Stage > 0)
             {
                 Require(order.MoveToStage(seed.Stage, now, out _), seed);
+            }
+
+            // Part 13: the first three live orders come with an issued invoice, so the invoice and the cancelled stamp can be tried.
+            if (invoices < 3 && seed.Status != OrderStatus.Cancelled && order.CanIssueInvoice().IsSuccess)
+            {
+                Require(order.IssueInvoice(Order.FormatInvoiceNo(today.Year, ++invoices), now, null, out _), seed);
             }
 
             db.Orders.Add(order);
@@ -118,6 +126,12 @@ public sealed class OrderSeeder(ApplicationDbContext db, IDbLocks locks, IClock 
                 cancellationToken);
         }
 
+        await SetCounterAsync("invoice", (short)today.Year, invoices, cancellationToken);
+        foreach (var (year, last) in receipts)
+        {
+            await SetCounterAsync("receipt", (short)year, last, cancellationToken);
+        }
+
         foreach (var year in created.GroupBy(c => c.Order.OrderDate.Year))
         {
             var last = (long)year.Max(c => c.Seed.Number);
@@ -130,6 +144,21 @@ public sealed class OrderSeeder(ApplicationDbContext db, IDbLocks locks, IClock 
                 """,
                 cancellationToken);
         }
+    }
+
+    private async Task SetCounterAsync(string scope, short year, long last, CancellationToken cancellationToken)
+    {
+        if (last <= 0)
+        {
+            return;
+        }
+
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO numbering.counters (scope, year, value) VALUES ({scope}, {year}, {last})
+            ON CONFLICT (scope, year) DO UPDATE SET value = GREATEST(numbering.counters.value, {last})
+            """,
+            cancellationToken);
     }
 
     private static void Require(Result result, OrderSeed seed)
