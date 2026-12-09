@@ -292,8 +292,18 @@ public sealed class InvoicePdfDocument(InvoiceDocument invoice) : IDocument
     private void Footer(IContainer container) =>
         container.BorderTop(0.75f).BorderColor(DocumentTheme.Line).PaddingTop(8).Row(row =>
         {
-            var note = invoice.Kind == InvoiceKind.Proforma ? _t.ProformaNote : _t.CompanyNote(invoice.Company);
-            row.RelativeItem(1.6f).Text(note ?? string.Empty).FontSize(8).FontColor(DocumentTheme.Muted).LineHeight(1.6f);
+            row.RelativeItem(1.6f).Column(notes =>
+            {
+                if (_t.CompanyNote(invoice.Company) is { Length: > 0 } note)
+                {
+                    notes.Item().Text(note).FontSize(8).FontColor(DocumentTheme.Muted).LineHeight(1.6f);
+                }
+
+                if (invoice.Kind == InvoiceKind.Proforma)
+                {
+                    notes.Item().PaddingTop(2).Text(_t.ProformaNote).FontSize(8).FontColor(DocumentTheme.Muted).LineHeight(1.6f);
+                }
+            });
             row.ConstantItem(16);
             row.RelativeItem(1f).Column(contacts =>
             {

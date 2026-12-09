@@ -19,6 +19,7 @@
 | 10 | تحليلات الموقع الحيّة | [10-analytics.md](10-analytics.md) | `analytics` | مُسلَّم |
 | 11 | مساعد الإدارة الذكي (Claude) | [11-assistant.md](11-assistant.md) | `assistant` | مبني — بانتظار التسليم (المفتاح لاحقاً) |
 | 12 | بيانات التخطيط لمحرك موعد التسليم | [12-planning.md](12-planning.md) | — (تعديلات على `masterdata` و`inventory` و`catalog`) | مُسلَّم |
+| 13 | المستندات المصمّمة (فاتورة وإيصال PDF، وExcel) | [13-documents.md](13-documents.md) | — (تعديلات على `sales` و`masterdata`) | مُسلَّم |
 
 ترتيب البناء 00 → 10. استثناءين مقصودين: **تحويل العرض لطلب** (`POST /quotes/{id}/convert` وFK `quotes.order_id`) بينبنى بآخر 06؛
 و**FK `bom_lines.stock_item_id`** + `IStockItemReader` الحقيقي + بنود BOM التجريبية بينبنوا مع 07.

@@ -1,0 +1,98 @@
+### الجزء 13: المستندات المصمّمة (فاتورة وإيصال PDF، وتصدير Excel)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: orders.view (تنزيل الفاتورة والإيصال) · accounting.create (إصدار الفاتورة) · setup.edit (بيانات الشركة) · orders.export / customers.export / contacts.export / stock.export / users.export (Excel)
+### الـ PDF بيتولّد عند الطلب (inline، ما بينخزّن). lang=ar (الافتراضي) | en، غيرها 400 Document.InvalidLang. format=csv (الافتراضي) | xlsx، غيرها 400 Export.InvalidFormat.
+### بيانات التطوير: أول 3 طلبات live بالـ seed إلها فواتير صادرة (INV-YYYY-00001..00003)، وكل دفعة إلها رقم إيصال RCT-YYYY-NNNNN.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 0) اختر طلب (orders.view) وخذ id وversion من القائمة؛ الفاتورة الصادرة بتظهر بالحقلين invoiceNo وinvoicedAt (null قبل الإصدار)، ولكل دفعة receiptNo
+# @name orders
+GET {{api}}/orders?include=payments&pageSize=10
+Authorization: Bearer {{token}}
+
+@orderId = {{orders.response.body.$.items[0].id}}
+@version = {{orders.response.body.$.items[0].version}}
+
+### 1) إصدار الفاتورة (accounting.create، If-Match بنسخة الطلب): بيثبّت INV-YYYY-NNNNN مرة وحدة. الرد { invoiceNo, invoicedAt } + ETag جديد.
+### نفس الطلب مرة تانية بيرجّع نفس الرقم (200). ملغى: 409 Order.Cancelled. بدون بنود أو مجموعه صفر: 409 Invoice.Empty. بدون If-Match 428، قديم 412.
+POST {{api}}/orders/{{orderId}}/invoice
+Authorization: Bearer {{token}}
+If-Match: "{{version}}"
+
+### 2) فاتورة PDF (orders.view): قبل الإصدار فاتورة مبدئية proforma-ORD-….pdf، بعده INV-….pdf، وطلب ملغى له فاتورة صادرة بختم «ملغاة». Content-Disposition: inline
+GET {{api}}/orders/{{orderId}}/invoice.pdf
+Authorization: Bearer {{token}}
+
+### 2b) نفس الفاتورة بالإنجليزي (LTR)
+GET {{api}}/orders/{{orderId}}/invoice.pdf?lang=en
+Authorization: Bearer {{token}}
+
+### 3) إيصال قبض PDF لدفعة (orders.view): A5 أفقي، المبلغ بالأرقام وبالكلمات، RCT-YYYY-NNNNN.pdf. دفعة مش تابعة للطلب: 404 Order.PaymentNotFound
+GET {{api}}/orders/{{orderId}}/payments/{{orders.response.body.$.items[0].payments[0].id}}/receipt.pdf
+Authorization: Bearer {{token}}
+
+### 3b) إيصال بالإنجليزي
+GET {{api}}/orders/{{orderId}}/payments/{{orders.response.body.$.items[0].payments[0].id}}/receipt.pdf?lang=en
+Authorization: Bearer {{token}}
+
+### 4) بيانات الشركة بالإعدادات (أي مستخدم مسجّل): الرد فيه company { nameAr, nameEn, addressAr, addressEn, crNo, noteAr, noteEn } وETag المستند
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+@settingsVersion = {{settings.response.body.$.version}}
+
+### 5) تعديل بيانات الشركة (setup.edit، If-Match بنسخة المستند): الاسم بالعربي والإنجليزي 2..120، العنوان ≤ 300، السجل التجاري ≤ 40، الملاحظة ≤ 500.
+### غلط: 400 Settings.CompanyInvalid مع failedRules: name | address | crNo | note
+PUT {{api}}/settings/company
+Authorization: Bearer {{token}}
+If-Match: "{{settingsVersion}}"
+Content-Type: application/json
+
+{
+  "nameAr": "رواق للأبواب",
+  "nameEn": "Rawaq Doors",
+  "addressAr": "الكويت — الري، قطعة 1، شارع 22",
+  "addressEn": "Kuwait — Rai, Block 1, Street 22",
+  "crNo": "412563",
+  "noteAr": "الأسعار شاملة التركيب داخل الكويت. الضمان سنتين على المفصلات والأقفال.",
+  "noteEn": "Prices include installation inside Kuwait. Two years warranty on hinges and locks."
+}
+
+### 6) Excel للطلبات (orders.export): نفس فلاتر وفرز القائمة، حد 50,000 صف، orders-YYYY-MM-DD.xlsx (شيت RTL، عنوان مدموج، رأس مجمّد مع فلتر، SUBTOTAL)
+GET {{api}}/orders/export?format=xlsx&status=in-progress
+Authorization: Bearer {{token}}
+
+### 7) Excel للعملاء (customers.export)
+GET {{api}}/customers/export?format=xlsx&sort=name
+Authorization: Bearer {{token}}
+
+### 8) Excel لجهات الاتصال (contacts.export)
+GET {{api}}/contacts/export?format=xlsx
+Authorization: Bearer {{token}}
+
+### 9) Excel للمخزون (stock.export)
+GET {{api}}/stock/export?format=xlsx&level=low
+Authorization: Bearer {{token}}
+
+### 10) Excel للمستخدمين (users.export)
+GET {{api}}/users/export?format=xlsx
+Authorization: Bearer {{token}}
+
+### 11) Excel لسجل التدقيق (users.export، from وto إلزاميين، حد 10000 صف)
+GET {{api}}/audit/export?format=xlsx&from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### 12) غلط: format=pdf → 400 Export.InvalidFormat
+GET {{api}}/orders/export?format=pdf
+Authorization: Bearer {{token}}
