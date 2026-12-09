@@ -21,6 +21,11 @@ internal sealed class SuspendUserCommandHandler(
         }
 
         var user = loaded.Value;
+        if (await guards.EnsureCanManageAsync(user, cancellationToken) is { IsFailure: true } cannotManage)
+        {
+            return cannotManage.Error;
+        }
+
         if (guards.EnsureNotSelf(user.Id) is { IsFailure: true } self)
         {
             return self.Error;

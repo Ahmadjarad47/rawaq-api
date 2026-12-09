@@ -106,25 +106,25 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task S01_3_five_wrong_passwords_lock_the_account_a_correct_one_is_refused_and_unlock_restores_it()
+    public async Task S01_3_five_wrong_passwords_lock_the_account_for_a_while_the_answer_never_changes_and_unlock_restores_it()
     {
         using var client = factory.CreateBareClient();
         var danaId = await IdentityApi.UserIdAsync(factory, "dana@rawaq.example");
 
-        for (var i = 1; i <= 4; i++)
+        for (var i = 1; i <= 5; i++)
         {
-            Assert.Equal(HttpStatusCode.Unauthorized, (await IdentityApi.LoginAsync(client, "dana@rawaq.example", "Wrong#Pass1")).Response.StatusCode);
+            var wrong = await IdentityApi.LoginAsync(client, "dana@rawaq.example", "Wrong#Pass1");
+            Assert.Equal(HttpStatusCode.Unauthorized, wrong.Response.StatusCode);
+            Assert.Equal("Auth.InvalidCredentials", await IdentityApi.CodeAsync(wrong.Response));
         }
 
-        var fifth = await IdentityApi.LoginAsync(client, "dana@rawaq.example", "Wrong#Pass1");
-        Assert.Equal(HttpStatusCode.Forbidden, fifth.Response.StatusCode);
-        Assert.Equal("Auth.AccountLocked", await IdentityApi.CodeAsync(fifth.Response));
-        Assert.Equal("locked", await factory.ScalarAsync($"SELECT status FROM identity.users WHERE id = '{danaId}'"));
-        Assert.Equal("too-many-failures", await factory.ScalarAsync($"SELECT status_reason FROM identity.users WHERE id = '{danaId}'"));
+        Assert.Equal("active", await factory.ScalarAsync($"SELECT status FROM identity.users WHERE id = '{danaId}'"));
+        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM identity.users WHERE id = '{danaId}' AND locked_until > now()"));
 
+        // Locked: even the right password gets the generic answer (no oracle), so the lock cannot be used to confirm a guess.
         var correct = await IdentityApi.LoginAsync(client, "dana@rawaq.example");
-        Assert.Equal(HttpStatusCode.Forbidden, correct.Response.StatusCode);
-        Assert.Equal("Auth.AccountLocked", await IdentityApi.CodeAsync(correct.Response));
+        Assert.Equal(HttpStatusCode.Unauthorized, correct.Response.StatusCode);
+        Assert.Equal("Auth.InvalidCredentials", await IdentityApi.CodeAsync(correct.Response));
 
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var etag = await IdentityApi.EtagAsync(owner, $"/api/v1/users/{danaId}");
@@ -137,9 +137,12 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task S01_3_the_seeded_locked_user_cannot_sign_in_until_unlocked()
+    public async Task S01_3_the_seeded_locked_user_hears_that_it_is_locked_only_after_the_right_password()
     {
         using var client = factory.CreateBareClient();
+
+        var guess = await IdentityApi.LoginAsync(client, "turki@rawaq.example", "Wrong#Pass1");
+        Assert.Equal("Auth.InvalidCredentials", await IdentityApi.CodeAsync(guess.Response));
 
         var locked = await IdentityApi.LoginAsync(client, "turki@rawaq.example");
 
@@ -151,6 +154,9 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
     public async Task S01_4_a_suspended_user_is_refused_and_an_invited_user_becomes_active_with_a_forced_password_change()
     {
         using var client = factory.CreateBareClient();
+
+        var guess = await IdentityApi.LoginAsync(client, "hamad@rawaq.example", "Wrong#Pass1");
+        Assert.Equal("Auth.InvalidCredentials", await IdentityApi.CodeAsync(guess.Response));
 
         var suspended = await IdentityApi.LoginAsync(client, "hamad@rawaq.example");
         Assert.Equal(HttpStatusCode.Forbidden, suspended.Response.StatusCode);

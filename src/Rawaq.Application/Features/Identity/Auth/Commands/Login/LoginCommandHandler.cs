@@ -53,27 +53,36 @@ internal sealed class LoginCommandHandler(
             return LoginAttempt.Fail(AuthErrors.InvalidCredentials);
         }
 
-        // R4: the account state is reported before the password is checked (the time cost stays the same).
-        if (user.EnsureCanSignIn() is { IsFailure: true } blocked)
+        var now = clock.UtcNow;
+
+        // A timed lock answers like any wrong password, without looking at the password (nothing leaks, nothing more is counted).
+        if (user.IsTimeLocked(now))
         {
             hasher.BurnTime(command.Password);
-            audit.Security("login.failed", user.Name, blocked.Error == AuthErrors.AccountLocked ? "الحساب مقفول" : "الحساب موقوف", user.Id, user.Name);
+            audit.Security("login.failed", user.Name, "الحساب مقفول مؤقتاً", user.Id, user.Name);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return LoginAttempt.Fail(blocked.Error);
+            return LoginAttempt.Fail(AuthErrors.InvalidCredentials);
         }
 
-        var now = clock.UtcNow;
         if (!hasher.Verify(user.PasswordHash, command.Password))
         {
-            var locked = user.RegisterFailedLogin();
+            var locked = user.RegisterFailedLogin(now);
             audit.Security(
                 "login.failed",
                 user.Name,
-                $"محاولة دخول فاشلة ({user.FailedLogins}/{User.MaxFailedLogins})" + (locked ? " - تم قفل الحساب" : string.Empty),
+                $"محاولة دخول فاشلة ({user.FailedLogins}/{User.MaxFailedLogins})" + (locked ? " - تم قفل الحساب مؤقتاً" : string.Empty),
                 user.Id,
                 user.Name);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return LoginAttempt.Fail(locked ? AuthErrors.AccountLocked : AuthErrors.InvalidCredentials);
+            return LoginAttempt.Fail(AuthErrors.InvalidCredentials);
+        }
+
+        // R4: only someone who knows the password learns that the account is suspended or locked.
+        if (user.EnsureCanSignIn() is { IsFailure: true } blocked)
+        {
+            audit.Security("login.failed", user.Name, blocked.Error == AuthErrors.AccountLocked ? "الحساب مقفول" : "الحساب موقوف", user.Id, user.Name);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return LoginAttempt.Fail(blocked.Error);
         }
 
         user.RegisterSuccessfulLogin(now);

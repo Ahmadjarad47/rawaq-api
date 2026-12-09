@@ -28,21 +28,85 @@ public sealed class UserTests
     }
 
     [Fact]
-    public void R2_the_fifth_wrong_password_locks_the_account_with_the_too_many_failures_reason()
+    public void R2_the_fifth_wrong_password_locks_the_account_for_15_minutes_without_changing_the_status()
     {
         var user = Create();
 
         for (var i = 1; i <= 4; i++)
         {
-            Assert.False(user.RegisterFailedLogin());
+            Assert.False(user.RegisterFailedLogin(Now));
             Assert.Equal(i, user.FailedLogins);
-            Assert.Equal(UserStatus.Active, user.Status);
+            Assert.False(user.IsTimeLocked(Now));
         }
 
-        Assert.True(user.RegisterFailedLogin());
-        Assert.Equal(UserStatus.Locked, user.Status);
-        Assert.Equal(5, user.FailedLogins);
-        Assert.Equal("too-many-failures", user.StatusReason);
+        Assert.True(user.RegisterFailedLogin(Now));
+        Assert.Equal(UserStatus.Active, user.Status);
+        Assert.Null(user.StatusReason);
+        Assert.Equal(0, user.FailedLogins);
+        Assert.Equal(Now.AddMinutes(15), user.LockedUntil);
+        Assert.True(user.IsTimeLocked(Now.AddMinutes(14)));
+        Assert.False(user.IsTimeLocked(Now.AddMinutes(15)));
+    }
+
+    [Fact]
+    public void A_timed_lock_expires_and_then_needs_five_new_failures()
+    {
+        var user = Create();
+        Lock(user, Now);
+        var later = Now.AddMinutes(16);
+
+        Assert.False(user.IsTimeLocked(later));
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.False(user.RegisterFailedLogin(later));
+        }
+
+        Assert.False(user.IsTimeLocked(later));
+        Assert.True(user.RegisterFailedLogin(later));
+    }
+
+    [Fact]
+    public void Every_further_lock_doubles_the_duration_up_to_24_hours_and_a_success_resets_it()
+    {
+        var user = Create();
+        var expected = new[] { 15, 30, 60, 120, 240, 480, 960, 1440, 1440 };
+        var at = Now;
+        foreach (var minutes in expected)
+        {
+            Lock(user, at);
+            Assert.Equal(at.AddMinutes(minutes), user.LockedUntil);
+            at = user.LockedUntil!.Value.AddSeconds(1);
+        }
+
+        user.RegisterSuccessfulLogin(at);
+        Assert.Null(user.LockedUntil);
+        Assert.Equal(0, user.LockCount);
+        Lock(user, at);
+        Assert.Equal(at.AddMinutes(15), user.LockedUntil);
+    }
+
+    [Fact]
+    public void A_timed_lock_can_be_unlocked_by_an_admin_and_is_cleared_by_a_reset()
+    {
+        var user = Create();
+        Lock(user, Now);
+
+        Assert.True(user.Unlock(Now).IsSuccess);
+        Assert.False(user.IsTimeLocked(Now));
+        Assert.Equal(UserErrors.NotLocked, user.Unlock(Now).Error);
+
+        Lock(user, Now);
+        user.ResetPassword("new-hash", Now);
+        Assert.False(user.IsTimeLocked(Now));
+        Assert.Equal(0, user.LockCount);
+    }
+
+    private static void Lock(User user, DateTimeOffset at)
+    {
+        for (var i = 0; i < User.MaxFailedLogins; i++)
+        {
+            user.RegisterFailedLogin(at);
+        }
     }
 
     [Fact]
@@ -51,10 +115,7 @@ public sealed class UserTests
         var suspended = Create();
         suspended.Suspend("سبب");
         var locked = Create();
-        for (var i = 0; i < 5; i++)
-        {
-            locked.RegisterFailedLogin();
-        }
+        locked.SeedLocked();
 
         Assert.Equal(AuthErrors.AccountSuspended, suspended.EnsureCanSignIn().Error);
         Assert.Equal(AuthErrors.AccountLocked, locked.EnsureCanSignIn().Error);
@@ -66,7 +127,7 @@ public sealed class UserTests
     public void R5_a_successful_login_clears_failures_stamps_the_time_and_activates_an_invited_user()
     {
         var user = Create(invite: true);
-        user.RegisterFailedLogin();
+        user.RegisterFailedLogin(Now);
 
         user.RegisterSuccessfulLogin(Now);
 
@@ -79,14 +140,10 @@ public sealed class UserTests
     public void R17_only_a_locked_account_is_unlocked()
     {
         var user = Create();
-        Assert.Equal(UserErrors.NotLocked, user.Unlock().Error);
+        Assert.Equal(UserErrors.NotLocked, user.Unlock(Now).Error);
+        user.SeedLocked();
 
-        for (var i = 0; i < 5; i++)
-        {
-            user.RegisterFailedLogin();
-        }
-
-        Assert.True(user.Unlock().IsSuccess);
+        Assert.True(user.Unlock(Now).IsSuccess);
         Assert.Equal(UserStatus.Active, user.Status);
         Assert.Equal(0, user.FailedLogins);
         Assert.Null(user.StatusReason);
@@ -105,10 +162,7 @@ public sealed class UserTests
         }
         else if (from == UserStatus.Locked)
         {
-            for (var i = 0; i < 5; i++)
-            {
-                user.RegisterFailedLogin();
-            }
+            user.SeedLocked();
         }
 
         Assert.True(user.Activate().IsSuccess);
@@ -124,10 +178,8 @@ public sealed class UserTests
     {
         var user = Create();
         user.SetMustChangePassword(false);
-        for (var i = 0; i < 5; i++)
-        {
-            user.RegisterFailedLogin();
-        }
+        user.SeedLocked();
+        user.RegisterFailedLogin(Now);
 
         var stamp = user.SecurityStamp;
 

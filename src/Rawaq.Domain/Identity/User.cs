@@ -17,8 +17,13 @@ public sealed class User : AuditableEntity
     public const int NotesMaxLength = 500;
     public const int StatusReasonMaxLength = 200;
 
-    /// <summary>R2: the fifth wrong password locks the account.</summary>
+    /// <summary>R2: the fifth wrong password locks the account for a while (a timed lock, never a permanent one).</summary>
     public const short MaxFailedLogins = 5;
+
+    /// <summary>The first timed lock; every further lock doubles it up to <see cref="MaxLockDuration"/>.</summary>
+    public static readonly TimeSpan BaseLockDuration = TimeSpan.FromMinutes(15);
+
+    public static readonly TimeSpan MaxLockDuration = TimeSpan.FromHours(24);
 
     public const string TooManyFailures = "too-many-failures";
 
@@ -55,6 +60,12 @@ public sealed class User : AuditableEntity
     public bool MfaEnabled { get; private set; }
 
     public short FailedLogins { get; private set; }
+
+    /// <summary>How many timed locks in a row (cleared by a successful sign-in); drives the doubling.</summary>
+    public short LockCount { get; private set; }
+
+    /// <summary>The automatic lock after too many wrong passwords ends at this time. Separate from <see cref="UserStatus.Locked"/>.</summary>
+    public DateTimeOffset? LockedUntil { get; private set; }
 
     public bool MustChangePassword { get; private set; }
 
@@ -168,23 +179,30 @@ public sealed class User : AuditableEntity
 
         Status = UserStatus.Active;
         StatusReason = null;
-        FailedLogins = 0;
+        ClearLock();
         return Result.Success();
     }
 
-    /// <summary>R17: only a locked account is unlocked.</summary>
-    public Result Unlock()
+    /// <summary>R17: only a locked account (an admin lock, or a timed lock still running) is unlocked.</summary>
+    public Result Unlock(DateTimeOffset now)
     {
-        if (Status != UserStatus.Locked)
+        if (Status != UserStatus.Locked && !IsTimeLocked(now))
         {
             return UserErrors.NotLocked;
         }
 
-        Status = UserStatus.Active;
-        StatusReason = null;
-        FailedLogins = 0;
+        if (Status == UserStatus.Locked)
+        {
+            Status = UserStatus.Active;
+            StatusReason = null;
+        }
+
+        ClearLock();
         return Result.Success();
     }
+
+    /// <summary>True while an automatic lock is running.</summary>
+    public bool IsTimeLocked(DateTimeOffset now) => LockedUntil is { } until && until > now;
 
     /// <summary>R4: a suspended or locked account does not sign in. Checked before the password.</summary>
     public Result EnsureCanSignIn() => Status switch
@@ -194,18 +212,30 @@ public sealed class User : AuditableEntity
         _ => Result.Success(),
     };
 
-    /// <summary>R2: counts a wrong password; the fifth one locks the account. Returns true when this call locked it.</summary>
-    public bool RegisterFailedLogin()
+    /// <summary>
+    /// R2: counts a wrong password; the fifth one locks the account for 15 minutes (doubling on every further lock, up to 24 hours)
+    /// and starts the count again. The status is not changed. Returns true when this call locked it.
+    /// </summary>
+    public bool RegisterFailedLogin(DateTimeOffset now)
     {
-        FailedLogins = (short)Math.Min(FailedLogins + 1, MaxFailedLogins);
+        FailedLogins++;
         if (FailedLogins < MaxFailedLogins)
         {
             return false;
         }
 
+        LockCount = (short)Math.Min(LockCount + 1, 16);
+        var minutes = Math.Min(BaseLockDuration.TotalMinutes * Math.Pow(2, LockCount - 1), MaxLockDuration.TotalMinutes);
+        LockedUntil = now + TimeSpan.FromMinutes(minutes);
+        FailedLogins = 0;
+        return true;
+    }
+
+    /// <summary>Seeding only: an administrator-style lock (status locked) for the demo data.</summary>
+    public void SeedLocked()
+    {
         Status = UserStatus.Locked;
         StatusReason = TooManyFailures;
-        return true;
     }
 
     /// <summary>R5: success clears the failures, stamps the login time and turns the first login of an invited user into active.</summary>
@@ -217,7 +247,7 @@ public sealed class User : AuditableEntity
             StatusReason = null;
         }
 
-        FailedLogins = 0;
+        ClearLock();
         LastLoginAt = now;
     }
 
@@ -236,7 +266,7 @@ public sealed class User : AuditableEntity
         PasswordHash = passwordHash;
         PasswordChangedAt = now;
         MustChangePassword = true;
-        FailedLogins = 0;
+        ClearLock();
         SecurityStamp = NewStamp();
         if (Status == UserStatus.Locked)
         {
@@ -310,6 +340,13 @@ public sealed class User : AuditableEntity
         {
             _overrides.Clear();
         }
+    }
+
+    private void ClearLock()
+    {
+        FailedLogins = 0;
+        LockCount = 0;
+        LockedUntil = null;
     }
 
     private static string NewStamp() => Guid.NewGuid().ToString("N");

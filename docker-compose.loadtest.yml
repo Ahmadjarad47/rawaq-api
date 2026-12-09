@@ -1,0 +1,13 @@
+# Load-test overlay: every k6 virtual user comes from one machine (one IP), so the per-IP limits are raised far above what one
+# real visitor could reach. Never use in production. Seq and the dev traffic generator are off so they do not skew the numbers.
+#   docker compose -f docker-compose.yml -f docker-compose.full.yml -f docker-compose.loadtest.yml up -d --build
+services:
+  api:
+    environment:
+      RateLimiting__Login__PermitLimit: "1000"
+      RateLimiting__PublicRead__PermitLimit: "1000000"
+      RateLimiting__PublicWrite__Tokens: "100000"
+      RateLimiting__PublicWrite__PerMinute: "100000"
+      RateLimiting__AnalyticsIngest__PermitLimit: "1000000"
+      Analytics__DevTraffic: "false"
+      Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Command: "Warning"

@@ -11,7 +11,7 @@ using Rawaq.Domain.Identity;
 namespace Rawaq.Application.Features.Identity.Users.Commands.ResetUserPassword;
 
 internal sealed class ResetUserPasswordCommandHandler(
-    IApplicationDbContext db, IUnitOfWork unitOfWork, IPasswordHasher hasher, SessionRevoker revoker, IAuditTrail audit, IClock clock)
+    IApplicationDbContext db, IUnitOfWork unitOfWork, UserGuards guards, IPasswordHasher hasher, SessionRevoker revoker, IAuditTrail audit, IClock clock)
     : ICommandHandler<ResetUserPasswordCommand, ResetPasswordResponse>
 {
     public async ValueTask<Result<ResetPasswordResponse>> Handle(ResetUserPasswordCommand command, CancellationToken cancellationToken)
@@ -23,6 +23,11 @@ internal sealed class ResetUserPasswordCommandHandler(
         }
 
         var user = loaded.Value;
+        if (await guards.EnsureCanManageAsync(user, cancellationToken) is { IsFailure: true } cannotManage)
+        {
+            return cannotManage.Error;
+        }
+
         var temporary = PasswordPolicy.GenerateTemporary();
         user.ResetPassword(hasher.Hash(temporary), clock.UtcNow);
         await revoker.RevokeAllAsync(user.Id, SessionRevokeReason.PasswordReset, null, cancellationToken);

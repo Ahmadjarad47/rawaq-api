@@ -6,7 +6,7 @@ using Rawaq.Domain.Common;
 
 namespace Rawaq.Application.Features.Identity.Users.Commands.SetUserMfa;
 
-internal sealed class SetUserMfaCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IAuditTrail audit)
+internal sealed class SetUserMfaCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, UserGuards guards, IAuditTrail audit)
     : ICommandHandler<SetUserMfaCommand, UserDetail>
 {
     public async ValueTask<Result<UserDetail>> Handle(SetUserMfaCommand command, CancellationToken cancellationToken)
@@ -18,6 +18,11 @@ internal sealed class SetUserMfaCommandHandler(IApplicationDbContext db, IUnitOf
         }
 
         var user = loaded.Value;
+        if (await guards.EnsureCanManageAsync(user, cancellationToken) is { IsFailure: true } cannotManage)
+        {
+            return cannotManage.Error;
+        }
+
         user.SetMfa(command.Enabled);
         audit.Security(command.Enabled ? "mfa.enable" : "mfa.disable", user.Name, command.Enabled ? "تفعيل التحقق بخطوتين" : "إيقاف التحقق بخطوتين");
         await unitOfWork.SaveChangesAsync(cancellationToken);

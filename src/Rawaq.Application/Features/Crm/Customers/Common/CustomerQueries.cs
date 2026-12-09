@@ -69,6 +69,22 @@ internal static class CustomerQueries
         };
 
     /// <summary>Sorts by <c>name</c> (default), <c>created</c>, <c>orders</c>, <c>total</c> or <c>outstanding</c>; <c>-</c> in front for descending. Ties break by name then id.</summary>
+    /// <summary>True when the sort needs the order totals to order rows (<c>orders</c>, <c>total</c>, <c>outstanding</c>).</summary>
+    public static bool SortsByTotals(string? sort) => (sort?.TrimStart('-')) is "orders" or "total" or "outstanding";
+
+    /// <summary>The same order as <see cref="Sorted"/> for the sorts that do not need the totals (<c>name</c>, <c>created</c>).</summary>
+    public static IOrderedQueryable<Customer> SortedCustomers(IQueryable<Customer> customers, string? sort)
+    {
+        var descending = sort?.StartsWith('-') == true;
+        var ordered = (sort?.TrimStart('-')) switch
+        {
+            "created" => descending ? customers.OrderByDescending(c => c.CreatedAt) : customers.OrderBy(c => c.CreatedAt),
+            _ => descending ? customers.OrderByDescending(c => c.Name) : customers.OrderBy(c => c.Name),
+        };
+
+        return ordered.ThenBy(c => c.Name).ThenBy(c => c.Id);
+    }
+
     public static IOrderedQueryable<CustomerRow> Sorted(IQueryable<CustomerRow> rows, string? sort)
     {
         var descending = sort?.StartsWith('-') == true;

@@ -183,7 +183,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await ReseedInventoryAsync();
         await Services.SeedOperationsAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "boms", "stock", "reports", "customers", "contacts", "activities", "orders", "jobs", "inspections"]);
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "profit", "boms", "stock", "reports", "customers", "contacts", "activities", "orders", "jobs", "inspections"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }
