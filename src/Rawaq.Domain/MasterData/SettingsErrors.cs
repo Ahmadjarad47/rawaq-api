@@ -26,4 +26,9 @@ public static class SettingsErrors
     public static Error PlanningInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.PlanningInvalid", "بيانات التخطيط غير صحيحة: الكفاءة 50 إلى 100، إعادة التصنيع 0 إلى 50، الانتظار 0 إلى 240 ساعة، التجهيز 0 إلى 1440 دقيقة، التوصيل 0 إلى 30 يوماً (وللطلبات الكبيرة ليس أقل منه)، الحد الأدنى 0 إلى 120، مدة التوريد 0 إلى 365.")
             .WithExtension("failedRules", failedRules);
+
+    /// <summary>R10 (part 13). Rules: <c>name</c> (Arabic and English, 2 to 120), <c>address</c> (300), <c>crNo</c> (40), <c>note</c> (500).</summary>
+    public static Error CompanyInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.CompanyInvalid", "بيانات الشركة غير صحيحة: الاسم بالعربية والإنجليزية من 2 إلى 120 حرفاً، والعنوان حتى 300، والسجل التجاري حتى 40، والملاحظة حتى 500.")
+            .WithExtension("failedRules", failedRules);
 }

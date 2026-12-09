@@ -7,6 +7,7 @@ public sealed class OrderTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Today = new(2026, 12, 7);
+    private const string Receipt = "RCT-2026-00001";
 
     private static OrderItemDraft Item(int qty = 2, decimal price = 50m, Guid? id = null, string? color = "white") =>
         new(id, Guid.NewGuid(), qty, price, color, 90, 210);
@@ -155,11 +156,11 @@ public sealed class OrderTests
     {
         var order = NewOrder(Item(1, 100m));
 
-        var over = order.AddPayment(100.001m, Today, PaymentMethod.Cash, null, Today, Now, null);
-        var zero = order.AddPayment(0m, Today, PaymentMethod.Cash, null, Today, Now, null);
-        var future = order.AddPayment(10m, Today.AddDays(1), PaymentMethod.Cash, null, Today, Now, null);
-        var longNote = order.AddPayment(10m, Today, PaymentMethod.Cash, new string('n', 301), Today, Now, null);
-        var exact = order.AddPayment(100.0004m, Today, PaymentMethod.Knet, " دفعة ", Today, Now, null);
+        var over = order.AddPayment(Receipt, 100.001m, Today, PaymentMethod.Cash, null, Today, Now, null);
+        var zero = order.AddPayment(Receipt, 0m, Today, PaymentMethod.Cash, null, Today, Now, null);
+        var future = order.AddPayment(Receipt, 10m, Today.AddDays(1), PaymentMethod.Cash, null, Today, Now, null);
+        var longNote = order.AddPayment(Receipt, 10m, Today, PaymentMethod.Cash, new string('n', 301), Today, Now, null);
+        var exact = order.AddPayment(Receipt, 100.0004m, Today, PaymentMethod.Knet, " دفعة ", Today, Now, null);
 
         Assert.Equal("Order.PaymentExceedsDue", over.Error.Code);
         Assert.Contains("100.000", over.Error.Description, StringComparison.Ordinal);
@@ -180,23 +181,23 @@ public sealed class OrderTests
     {
         var order = NewOrder(Item(1, 100m));
 
-        var noise = order.AddPayment(100.0005m, Today, PaymentMethod.Cash, null, Today, Now, null);
-        var tiny = NewOrder().AddPayment(0.0004m, Today, PaymentMethod.Cash, null, Today, Now, null);
+        var noise = order.AddPayment(Receipt, 100.0005m, Today, PaymentMethod.Cash, null, Today, Now, null);
+        var tiny = NewOrder().AddPayment(Receipt, 0.0004m, Today, PaymentMethod.Cash, null, Today, Now, null);
         var cancelled = NewOrder();
         cancelled.Cancel(Now);
 
         Assert.True(noise.IsSuccess);
         Assert.Equal(100m, order.Paid);
         Assert.Equal("Order.PaymentAmountInvalid", tiny.Error.Code);
-        Assert.Equal("Order.PaymentOnCancelled", cancelled.AddPayment(1m, Today, PaymentMethod.Cash, null, Today, Now, null).Error.Code);
+        Assert.Equal("Order.PaymentOnCancelled", cancelled.AddPayment(Receipt, 1m, Today, PaymentMethod.Cash, null, Today, Now, null).Error.Code);
     }
 
     [Fact]
     public void R13_a_payment_is_deleted_by_its_id_even_on_a_cancelled_order_and_paid_comes_back()
     {
         var order = NewOrder(Item(1, 100m));
-        var first = order.AddPayment(30m, Today, PaymentMethod.Cash, null, Today, Now, null).Value;
-        order.AddPayment(20m, Today, PaymentMethod.Transfer, null, Today, Now, null);
+        var first = order.AddPayment(Receipt, 30m, Today, PaymentMethod.Cash, null, Today, Now, null).Value;
+        order.AddPayment(Receipt, 20m, Today, PaymentMethod.Transfer, null, Today, Now, null);
         order.Cancel(Now);
 
         var removed = order.RemovePayment(first.Id);
@@ -214,7 +215,7 @@ public sealed class OrderTests
         var order = NewOrder(Item(1, 100m));
         Assert.True(order.CanDelete().IsSuccess);
 
-        order.AddPayment(10m, Today, PaymentMethod.Cash, null, Today, Now, null);
+        order.AddPayment(Receipt, 10m, Today, PaymentMethod.Cash, null, Today, Now, null);
 
         Assert.Equal("Order.HasPayments", order.CanDelete().Error.Code);
     }
@@ -224,7 +225,7 @@ public sealed class OrderTests
     {
         var order = NewOrder(Item(2, 50m), Item(1, 20m), Item(4, 5m));
         order.MoveToStage(2, Now, out _);
-        order.AddPayment(30m, Today, PaymentMethod.Cash, null, Today, Now, null);
+        order.AddPayment(Receipt, 30m, Today, PaymentMethod.Cash, null, Today, Now, null);
         var keep = order.Items.First(i => i.LineNo == 1);
         var drop = order.Items.First(i => i.LineNo == 2);
         var third = order.Items.First(i => i.LineNo == 3);
@@ -258,7 +259,7 @@ public sealed class OrderTests
     public void R7_to_R8_an_edit_is_refused_on_a_cancelled_order_for_a_foreign_line_and_for_a_total_below_paid()
     {
         var order = NewOrder(Item(1, 100m));
-        order.AddPayment(60m, Today, PaymentMethod.Cash, null, Today, Now, null);
+        order.AddPayment(Receipt, 60m, Today, PaymentMethod.Cash, null, Today, Now, null);
         var own = order.Items.Single();
 
         var below = order.ApplyDraft(Draft(Item(1, 59.999m) with { Id = own.Id }), Now, null);

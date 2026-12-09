@@ -59,9 +59,25 @@ public sealed partial class AppSettings : AuditableEntity
 
     public int DefaultSupplierLeadDays { get; private set; } = 5;
 
+    public string CompanyNameAr { get; private set; } = CompanyInfo.Defaults.NameAr;
+
+    public string CompanyNameEn { get; private set; } = CompanyInfo.Defaults.NameEn;
+
+    public string CompanyAddressAr { get; private set; } = CompanyInfo.Defaults.AddressAr;
+
+    public string CompanyAddressEn { get; private set; } = CompanyInfo.Defaults.AddressEn;
+
+    public string? CompanyCrNo { get; private set; }
+
+    public string? DocumentNoteAr { get; private set; }
+
+    public string? DocumentNoteEn { get; private set; }
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
+
+    public CompanyInfo Company => new(CompanyNameAr, CompanyNameEn, CompanyAddressAr, CompanyAddressEn, CompanyCrNo, DocumentNoteAr, DocumentNoteEn);
 
     public ProductionSettings Production => new([.. WorkingDays.Select(d => (int)d)], HoursPerDay);
 
@@ -70,7 +86,7 @@ public sealed partial class AppSettings : AuditableEntity
 
     /// <summary>The first (seeded) document. <paramref name="planning"/> defaults to <see cref="PlanningSettings.Defaults"/>.</summary>
     public static Result<AppSettings> Create(
-        SizeLimits sizes, IReadOnlyList<SizePreset> presets, ContactInfo contact, ProductionSettings production, PlanningSettings? planning = null)
+        SizeLimits sizes, IReadOnlyList<SizePreset> presets, ContactInfo contact, ProductionSettings production, PlanningSettings? planning = null, CompanyInfo? company = null)
     {
         var settings = new AppSettings();
         var result = settings.UpdateSizes(sizes, presets);
@@ -87,6 +103,11 @@ public sealed partial class AppSettings : AuditableEntity
         if (result.IsSuccess)
         {
             result = settings.UpdatePlanning(planning ?? PlanningSettings.Defaults);
+        }
+
+        if (result.IsSuccess)
+        {
+            result = settings.UpdateCompany(company ?? CompanyInfo.Defaults);
         }
 
         return result.IsSuccess ? settings : result.Error;
@@ -210,6 +231,50 @@ public sealed partial class AppSettings : AuditableEntity
 
         return failed;
     }
+
+    /// <summary>R10 (part 13): <c>name</c> (Arabic or English outside 2..120), <c>address</c> (over 300), <c>crNo</c> (over 40), <c>note</c> (over 500).</summary>
+    public static IReadOnlyList<string> FailedCompanyRules(CompanyInfo company)
+    {
+        var failed = new List<string>();
+        if (company.NameAr?.Trim().Length is not (>= CompanyInfo.NameMinLength and <= CompanyInfo.NameMaxLength)
+            || company.NameEn?.Trim().Length is not (>= CompanyInfo.NameMinLength and <= CompanyInfo.NameMaxLength))
+        {
+            failed.Add("name");
+        }
+
+        if ((company.AddressAr?.Trim().Length ?? 0) > CompanyInfo.AddressMaxLength || (company.AddressEn?.Trim().Length ?? 0) > CompanyInfo.AddressMaxLength)
+        {
+            failed.Add("address");
+        }
+
+        if ((company.CrNo?.Trim().Length ?? 0) > CompanyInfo.CrNoMaxLength)
+        {
+            failed.Add("crNo");
+        }
+
+        if ((company.NoteAr?.Trim().Length ?? 0) > CompanyInfo.NoteMaxLength || (company.NoteEn?.Trim().Length ?? 0) > CompanyInfo.NoteMaxLength)
+        {
+            failed.Add("note");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateCompany(CompanyInfo company)
+    {
+        if (FailedCompanyRules(company) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.CompanyInvalid(failed);
+        }
+
+        (CompanyNameAr, CompanyNameEn) = (company.NameAr.Trim(), company.NameEn.Trim());
+        (CompanyAddressAr, CompanyAddressEn) = (company.AddressAr?.Trim() ?? string.Empty, company.AddressEn?.Trim() ?? string.Empty);
+        CompanyCrNo = Clean(company.CrNo);
+        (DocumentNoteAr, DocumentNoteEn) = (Clean(company.NoteAr), Clean(company.NoteEn));
+        return Result.Success();
+    }
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     public Result UpdatePlanning(PlanningSettings planning)
     {
