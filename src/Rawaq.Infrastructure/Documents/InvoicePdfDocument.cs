@@ -13,7 +13,7 @@ namespace Rawaq.Infrastructure.Documents;
 public sealed class InvoicePdfDocument(InvoiceDocument invoice) : IDocument
 {
     private const float PageMargin = 34;
-    private static readonly Color WatermarkColor = Color.FromARGB(18, 28, 28, 26);
+    private static readonly Color WatermarkColor = Color.FromARGB(22, 28, 28, 26);
 
     private readonly DocumentText _t = DocumentText.For(invoice.Language);
 
@@ -53,8 +53,10 @@ public sealed class InvoicePdfDocument(InvoiceDocument invoice) : IDocument
 
             if (invoice.Kind == InvoiceKind.Proforma)
             {
-                page.Foreground().AlignCenter().AlignMiddle().Rotate(-30).Text(_t.ProformaMark)
-                    .FontFamily(DocumentTheme.HeadingFont).FontSize(_t.Arabic ? 84 : 66).Bold().FontColor(WatermarkColor);
+                // Horizontal, in the lower part of the page: a rotated mark pivots on its corner, drifts off-centre
+                // and disappears behind the dark totals box.
+                page.Foreground().AlignCenter().AlignMiddle().OffsetY(210).Text(_t.ProformaMark)
+                    .FontFamily(DocumentTheme.HeadingFont).FontSize(_t.Arabic ? 96 : 76).Bold().FontColor(WatermarkColor);
             }
             else if (invoice.Kind == InvoiceKind.Cancelled)
             {
@@ -307,12 +309,19 @@ public sealed class InvoicePdfDocument(InvoiceDocument invoice) : IDocument
             row.ConstantItem(16);
             row.RelativeItem(1f).Column(contacts =>
             {
-                var parts = new[]
+                // Each number is its own text item: mixing a spaced phone number with Arabic words in one span
+                // lets the bidi algorithm reverse its groups ("0000 2290 +965").
+                contacts.Item().Row(r =>
                 {
-                    DocumentText.Ltr(invoice.Contact.Phone),
-                    string.IsNullOrWhiteSpace(invoice.Contact.Whatsapp) ? null : $"{_t.Whatsapp} {DocumentText.Ltr("+" + invoice.Contact.Whatsapp)}",
-                };
-                contacts.Item().Txt(string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p))), TextSide.End).FontSize(8).FontColor(DocumentTheme.Muted);
+                    r.RelativeItem();
+                    r.AutoItem().Text(DocumentText.Ltr(invoice.Contact.Phone)).FontSize(8).FontColor(DocumentTheme.Muted);
+                    if (!string.IsNullOrWhiteSpace(invoice.Contact.Whatsapp))
+                    {
+                        r.AutoItem().PaddingHorizontal(4).Text("·").FontSize(8).FontColor(DocumentTheme.Muted);
+                        r.AutoItem().PaddingHorizontal(2).Text(_t.Whatsapp).FontSize(8).FontColor(DocumentTheme.Muted);
+                        r.AutoItem().Text(DocumentText.Ltr("+" + invoice.Contact.Whatsapp)).FontSize(8).FontColor(DocumentTheme.Muted);
+                    }
+                });
                 contacts.Item().Txt(DocumentText.Ltr(invoice.Contact.Email), TextSide.End).FontSize(8).FontColor(DocumentTheme.Muted);
                 contacts.Item().Text(text =>
                 {
