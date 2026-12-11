@@ -1,0 +1,122 @@
+### الجزء 20: حسابات المقاولين والمشاريع الكبيرة (مشاريع، مراحل، أسعار المقاول، محتجزات، كشف حساب PDF وExcel)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: orders.view (قراءة، price-check، الكشف PDF) · orders.create (إنشاء مشروع) · orders.edit (تعديل، تسليم، إغلاق، شروط وأسعار) · orders.delete · accounting.create (فك المحتجزات) · orders.export (Excel)
+### بيانات التطوير: المقاول c1 فيه شروط (خصم 8% وحجز 10%) و3 أسعار ثابتة ومشروع «برج السالمية»، والمقاول c5 فيه مشروع مُسلَّم جاهز لفك المحتجز.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) قائمة المشاريع (orders.view): status=all|active|handed-over|closed، q، sort=newest|name|due
+# @name projects
+GET {{api}}/contract-projects?status=all&pageSize=50
+Authorization: Bearer {{token}}
+
+@projectId = {{projects.response.body.$.items[0].id}}
+@customerId = {{projects.response.body.$.items[0].customerId}}
+
+### 2) مشروع واحد مع المراحل والمحتجزات (ETag)
+# @name project
+GET {{api}}/contract-projects/{{projectId}}
+Authorization: Bearer {{token}}
+
+@version = {{project.response.headers.ETag}}
+
+### 3) إنشاء مشروع (orders.create): بدون retentionPercent بياخد حجز العميل الافتراضي. 422 Project.CustomerNotFound، 400 Project.Invalid
+POST {{api}}/contract-projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "customerId": "{{customerId}}", "name": "فلل القيروان", "site": "القيروان، قطعة 2", "retentionMonths": 12, "expectedHandover": "2027-06-01" }
+
+### 4) تعديل مشروع (If-Match)
+PUT {{api}}/contract-projects/{{projectId}}
+Authorization: Bearer {{token}}
+If-Match: {{version}}
+Content-Type: application/json
+
+{ "customerId": "{{customerId}}", "name": "برج السالمية", "site": "السالمية، قطعة 4", "retentionPercent": 10 }
+
+### 5) طلب مرحلة جديدة لمشروع: نفس طلب الإنشاء مع projectId وphase (نفس العميل). 422 Order.ProjectCustomerMismatch، 409 Project.Closed
+GET {{api}}/orders?projectId={{projectId}}
+Authorization: Bearer {{token}}
+
+### 6) تسليم (orders.edit، If-Match): من active بس وبتاريخ مش بالمستقبل
+POST {{api}}/contract-projects/{{projectId}}/handover
+Authorization: Bearer {{token}}
+If-Match: {{version}}
+Content-Type: application/json
+
+{ "on": "2026-12-01" }
+
+### 7) فك المحتجزات (accounting.create، If-Match): مرة وحدة، قبل الاستحقاق بس مع early=true (409 Project.RetentionNotDue)
+POST {{api}}/contract-projects/{{projectId}}/release-retention
+Authorization: Bearer {{token}}
+If-Match: {{version}}
+Content-Type: application/json
+
+{ "on": "2026-12-11", "early": true }
+
+### 8) إغلاق وإعادة فتح (orders.edit، If-Match). 409 Project.CannotClose مع reasons: retention, orders, due
+POST {{api}}/contract-projects/{{projectId}}/close
+Authorization: Bearer {{token}}
+If-Match: {{version}}
+
+###
+POST {{api}}/contract-projects/{{projectId}}/reopen
+Authorization: Bearer {{token}}
+If-Match: {{version}}
+
+### 9) حذف مشروع بدون طلبات (orders.delete، If-Match). 409 Project.InUse + usage
+DELETE {{api}}/contract-projects/{{projectId}}
+Authorization: Bearer {{token}}
+If-Match: {{version}}
+
+### 10) شروط المقاول وأسعاره (orders.view، ETag نسخة الشروط)
+# @name contractor
+GET {{api}}/customers/{{customerId}}/contractor
+Authorization: Bearer {{token}}
+
+@termsVersion = {{contractor.response.headers.ETag}}
+
+### 11) حفظ الشروط (orders.edit): أول مرة بدون If-Match (201)، بعدها If-Match (428/412)
+PUT {{api}}/customers/{{customerId}}/contractor/terms
+Authorization: Bearer {{token}}
+If-Match: {{termsVersion}}
+Content-Type: application/json
+
+{ "discountPercent": 8, "defaultRetentionPercent": 10, "paymentTermsDays": 30, "notes": "عميل جملة" }
+
+### 12) استبدال قائمة الأسعار الثابتة كاملة (If-Match بنسخة الشروط): حتى 500 سطر بدون تكرار
+PUT {{api}}/customers/{{customerId}}/contractor/prices
+Authorization: Bearer {{token}}
+If-Match: {{termsVersion}}
+Content-Type: application/json
+
+{ "prices": [ { "productId": "{{contractor.response.body.$.prices[0].productId}}", "unitPrice": 55.000 } ] }
+
+### 13) سعر الأبواب لعميل (orders.view): fixed | discount | catalog
+POST {{api}}/customers/{{customerId}}/price-check
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "lines": [ { "productId": "{{contractor.response.body.$.prices[0].productId}}", "width": 100, "height": 230, "qty": 2 } ] }
+
+### 14) كشف الحساب JSON (orders.view): from وto (آخر 12 شهر افتراضياً، أقصى 5 سنين) وprojectId
+GET {{api}}/customers/{{customerId}}/statement?projectId={{projectId}}
+Authorization: Bearer {{token}}
+
+### 15) كشف الحساب PDF (inline، lang=ar|en) وExcel (orders.export)
+GET {{api}}/customers/{{customerId}}/statement.pdf?lang=ar
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/customers/{{customerId}}/statement.xlsx
+Authorization: Bearer {{token}}
