@@ -9,7 +9,8 @@ public sealed record ChangeNotification(
     DateTimeOffset At,
     Guid? ActorId,
     Guid? TargetUserId = null,
-    object? Data = null);
+    object? Data = null,
+    string? Permission = null);
 
 public static class ChangeActions
 {
@@ -23,4 +24,5 @@ public static class OutboxTypes
     public const string Change = "change";
     public const string Activity = "activity";
     public const string SessionRevoked = "session-revoked";
+    public const string Notification = "notification";
 }

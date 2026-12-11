@@ -32,6 +32,8 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             t.HasCheckConstraint("ck_settings_big_order_delivery_days", "big_order_delivery_days BETWEEN delivery_days AND 30");
             t.HasCheckConstraint("ck_settings_min_lead_days", "min_lead_days BETWEEN 0 AND 120");
             t.HasCheckConstraint("ck_settings_default_supplier_lead_days", "default_supplier_lead_days BETWEEN 0 AND 365");
+            t.HasCheckConstraint("ck_settings_daily_tasks_hour", "daily_tasks_hour BETWEEN 0 AND 23");
+            t.HasCheckConstraint("ck_settings_customer_message_lang", "customer_message_lang IN ('ar','en')");
         });
 
         builder.HasKey(s => s.Id);
@@ -56,6 +58,10 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.MinLeadDays).HasDefaultValue(0);
         builder.Property(s => s.DefaultSupplierLeadDays).HasDefaultValue(5);
         builder.Property(s => s.WorkingDays).HasColumnType("smallint[]");
+        builder.Property(s => s.DailyTasksHour).HasDefaultValue((short)7);
+        builder.Property(s => s.DigestEnabled).HasDefaultValue(true);
+        builder.Property(s => s.DigestEmail).HasDefaultValue(false);
+        builder.Property(s => s.CustomerMessageLang).HasMaxLength(2).HasDefaultValue("ar");
 
         // A small value that is always read whole, never queried inside: a json array of {w, h}.
         builder.Property(s => s.Presets)

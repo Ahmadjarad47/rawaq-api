@@ -20,6 +20,7 @@ using Rawaq.Infrastructure.Crm;
 using Rawaq.Infrastructure.Sales;
 using Rawaq.Infrastructure.Inventory;
 using Rawaq.Infrastructure.Operations;
+using Rawaq.Infrastructure.Messaging;
 using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Infrastructure.Identity;
 using Rawaq.Infrastructure.MasterData;
@@ -64,6 +65,7 @@ public static class DependencyInjection
         AddSales(services);
         AddInventory(services);
         AddOperations(services);
+        AddMessaging(services);
         AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
@@ -230,6 +232,9 @@ public static class DependencyInjection
         services.AddHostedService<AnalyticsRollupJob>();
         services.AddHostedService<DevTrafficGenerator>();
     }
+
+    /// <summary>Part 18: the ChangeMap (topics messages, message-templates).</summary>
+    private static void AddMessaging(IServiceCollection services) => services.AddSingleton<IChangeMap, MessagingChangeMap>();
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)
     {

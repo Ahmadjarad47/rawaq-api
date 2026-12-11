@@ -15,4 +15,5 @@ public static class Schemas
     public const string Operations = "operations";
     public const string Analytics = "analytics";
     public const string Assistant = "assistant";
+    public const string Messaging = "messaging";
 }
