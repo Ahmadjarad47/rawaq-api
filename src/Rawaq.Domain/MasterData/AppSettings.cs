@@ -81,6 +81,14 @@ public sealed partial class AppSettings : AuditableEntity
 
     public string CustomerMessageLang { get; private set; } = "ar";
 
+    public decimal MinMarginPercent { get; private set; } = 25m;
+
+    public short MarginLookbackDays { get; private set; } = 30;
+
+    public bool CostFromReceipt { get; private set; } = true;
+
+    public MarginSettings Margin => new(MinMarginPercent, MarginLookbackDays, CostFromReceipt);
+
     public MessagingSettings Messaging => new(DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang);
 
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
@@ -285,6 +293,34 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         return failed;
+    }
+
+    /// <summary>R15 (part 23): <c>min</c> 0..90 with at most two decimals, <c>lookback</c> 1..365.</summary>
+    public static IReadOnlyList<string> FailedMarginRules(MarginSettings m)
+    {
+        var failed = new List<string>();
+        if (m.MinMarginPercent is < 0 or > 90 || decimal.Round(m.MinMarginPercent, 2) != m.MinMarginPercent)
+        {
+            failed.Add("min");
+        }
+
+        if (m.LookbackDays is < 1 or > 365)
+        {
+            failed.Add("lookback");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateMargin(MarginSettings margin)
+    {
+        if (FailedMarginRules(margin) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.MarginInvalid(failed);
+        }
+
+        (MinMarginPercent, MarginLookbackDays, CostFromReceipt) = (margin.MinMarginPercent, (short)margin.LookbackDays, margin.CostFromReceipt);
+        return Result.Success();
     }
 
     public Result UpdateMessaging(MessagingSettings messaging)

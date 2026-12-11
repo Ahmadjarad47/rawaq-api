@@ -32,6 +32,11 @@ public static class SettingsErrors
         Error.Validation("Settings.MessagingInvalid", "إعدادات التنبيهات غير صحيحة: ساعة المهام من 0 إلى 23، ولغة رسائل العملاء ar أو en.")
             .WithExtension("failedRules", failedRules);
 
+    /// <summary>R15 (part 23). Rules: <c>min</c> (0 to 90, two decimals at most), <c>lookback</c> (1 to 365 days).</summary>
+    public static Error MarginInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.MarginInvalid", "إعدادات الهامش غير صحيحة: الحد الأدنى من 0 إلى 90 (منزلتان عشريتان)، وأيام النظر للخلف من 1 إلى 365.")
+            .WithExtension("failedRules", failedRules);
+
     /// <summary>R10 (part 13). Rules: <c>name</c> (Arabic and English, 2 to 120), <c>address</c> (300), <c>crNo</c> (40), <c>note</c> (500).</summary>
     public static Error CompanyInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.CompanyInvalid", "بيانات الشركة غير صحيحة: الاسم بالعربية والإنجليزية من 2 إلى 120 حرفاً، والعنوان حتى 300، والسجل التجاري حتى 40، والملاحظة حتى 500.")
