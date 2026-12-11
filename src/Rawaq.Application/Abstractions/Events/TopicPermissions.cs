@@ -30,6 +30,7 @@ public static class TopicPermissions
         ["inspections"] = "quality.view",
         ["teams"] = "delivery.view",
         ["jobs"] = "delivery.view",
+        ["surveys"] = "quotes.view",
     };
 
     public static bool IsKnown(string topic) => Table.ContainsKey(topic);

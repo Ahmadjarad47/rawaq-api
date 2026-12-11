@@ -73,6 +73,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Job> Jobs => Set<Job>();
 
+    public DbSet<Survey> Surveys => Set<Survey>();
+
     public DbSet<PageHit> PageHits => Set<PageHit>();
 
     public DbSet<Customer> Customers => Set<Customer>();

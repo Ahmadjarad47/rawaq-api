@@ -22,6 +22,9 @@ internal sealed class GetQuoteByIdQueryHandler(IApplicationDbContext db) : IQuer
         var order = quote.OrderId is { } orderId
             ? await db.Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => new QuoteOrderRef(o.Id, o.No)).FirstOrDefaultAsync(cancellationToken)
             : null;
-        return quote.ToResponse(order);
+        var survey = quote.SurveyId is { } surveyId
+            ? await db.Surveys.AsNoTracking().Where(s => s.Id == surveyId).Select(s => new QuoteSurveyRef(s.Id, s.No)).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        return quote.ToResponse(order, survey);
     }
 }

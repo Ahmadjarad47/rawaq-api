@@ -21,7 +21,9 @@ using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Operations;
 using Rawaq.Application.Features.Operations.Inspections.Common;
 using Rawaq.Application.Features.Operations.Jobs.Common;
+using Rawaq.Application.Features.Operations.Surveys.Common;
 using Rawaq.Application.Features.Operations.Teams.Common;
+using Rawaq.Application.Features.Sales.Quotes.Common;
 using Rawaq.Domain.Sales;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
@@ -80,6 +82,7 @@ public static class DependencyInjection
         // Orders (part 06): the numbers, the stage service for parts 07 and 08, the customer statistics (replacing the zeros of part 04), and the usage counters
         // that protect customers, products and door colours that orders use.
         services.AddScoped<IOrderNumbers, OrderNumbers>();
+        services.AddScoped<QuoteLinePricer>();
 
         // Documents (part 13): every export builds one table and this turns it into the CSV or the Excel file.
         services.AddScoped<Rawaq.Application.Common.Export.ExportFileBuilder>();
@@ -108,6 +111,11 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<Order>, JobsPerOrderCounter>();
         services.AddScoped<IUsageCounter<Team>, JobsPerTeamCounter>();
         services.AddLookupUsageCounter<CheckItemResultsUsageCounter>();
+
+        // Site surveys (part 21): the surveys of a customer or a team and the openings that suggest a product keep them from being deleted.
+        services.AddScoped<IUsageCounter<Customer>, SurveysPerCustomerCounter>();
+        services.AddScoped<IUsageCounter<Team>, SurveysPerTeamCounter>();
+        services.AddScoped<IUsageCounter<Product>, SurveyOpeningsPerProductCounter>();
 
         // Assistant (part 11): the read-only tools (stateless, found by scan), the catalog that filters them by permission, and the answer loop.
         foreach (var tool in typeof(AssemblyReference).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false } && t.IsAssignableTo(typeof(IAssistantTool))))

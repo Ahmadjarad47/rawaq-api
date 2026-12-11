@@ -16,5 +16,6 @@ public sealed class OperationsChangeMap : ChangeMap
         Map<Inspection>("inspections", e => e.Id, _ => ["reports"]);
         Map<Team>("teams", e => e.Id);
         Map<Job>("jobs", e => e.Id, _ => ["reports"]);
+        Map<Survey>("surveys", e => e.Id, s => s.CustomerId is { } customer ? ["customers:" + customer] : []);
     }
 }

@@ -55,6 +55,8 @@ public interface IApplicationDbContext
 
     DbSet<Job> Jobs { get; }
 
+    DbSet<Survey> Surveys { get; }
+
     /// <summary>Read only: the page hits of the web analytics (part 10) are written by binary COPY, never through the context.</summary>
     DbSet<PageHit> PageHits { get; }
 

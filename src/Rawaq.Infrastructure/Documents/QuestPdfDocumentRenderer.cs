@@ -12,6 +12,12 @@ internal sealed class QuestPdfDocumentRenderer : IDocumentRenderer
         return new InvoicePdfDocument(document).GeneratePdf();
     }
 
+    public byte[] RenderSurveySheet(SurveySheetDocument document)
+    {
+        PdfFonts.EnsureReady();
+        return new SurveySheetPdfDocument(document).GeneratePdf();
+    }
+
     public byte[] RenderReceipt(ReceiptDocument document)
     {
         PdfFonts.EnsureReady();
