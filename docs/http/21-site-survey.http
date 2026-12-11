@@ -1,0 +1,123 @@
+### الجزء 21: القياس الميداني (Site survey): قياسات الفتحات، التحويل لعروض أسعار، وورقة القياس PDF
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: quotes.view (القائمة، التفاصيل، العدّادات، الـ PDF) · quotes.edit (إنشاء، تعديل، تقديم، إرجاع، تحويل، إلغاء، حذف). ما في مفاتيح جديدة.
+### كل أمر بعد الإنشاء بياخد If-Match (ETag القياس). بدون If-Match 428، بنسخة قديمة 412.
+### بيانات التطوير: SRV-سنة-00001..00004 (مسودة فيها فتحة خارج الحدود، مقدّم بـ 6 فتحات منها 4 متطابقة، مقدّم كبير بـ 14 مجموعة، ومحوّل مربوط بالعرض Q-0003).
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 0) منتج ولون للتجربة (الكتالوج، أي مستخدم داخل)
+# @name products
+GET {{api}}/products?pageSize=5
+Authorization: Bearer {{token}}
+
+@productId = {{products.response.body.$.items[0].id}}
+@color = {{products.response.body.$.items[0].colors[0]}}
+
+### 1) القائمة (quotes.view): status = draft|submitted|converted|cancelled|all، teamId، customerId، from وto (تاريخ الزيارة)، q (رقم/اسم/تلفون/عنوان)، sort = visit|newest، page، pageSize حتى 200
+### الصف: id, no, contactName, phone, address, visitDate, teamName, surveyor, status, openingsCount, doorCount, quotes [{id,no}], version
+# @name list
+GET {{api}}/surveys?status=submitted&sort=visit&pageSize=20
+Authorization: Bearer {{token}}
+
+@surveyId = {{list.response.body.$.items[0].id}}
+
+### 1b) العدّادات: { all, draft, submitted, converted, cancelled, today }
+GET {{api}}/surveys/counts
+Authorization: Bearer {{token}}
+
+### 2) إنشاء قياس (quotes.edit): مسودة برقم SRV-YYYY-NNNNN. clientId يجعل الإنشاء idempotent: نفس clientId لنفس المستخدم بيرجّع 200 بنفس القياس، ولمستخدم تاني 409 Survey.ClientIdTaken.
+### الاسم والتلفون والمدينة بتتعبّى من العميل (customerId) أو من عرض الموقع (quoteId) إذا غابت. accessoryCodes غايبة = الإكسسوارات الافتراضية، [] = بدون.
+### أخطاء: 400 Survey.Invalid مع failedRules، أو أخطاء حقول openings[0].width · 422 Survey.CustomerNotFound / QuoteNotFound / TeamNotFound / ProductNotFound / ColorNotOffered / AccessoryNotAllowed
+# @name created
+POST {{api}}/surveys
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "clientId": "0c1f6a52-7d2e-4b8a-9d51-2f6f4d1b7a01",
+  "contactName": "أحمد العنزي",
+  "phone": "+965 9955 1234",
+  "address": "قطعة 3، شارع 7، منزل 12",
+  "city": "حولي",
+  "visitDate": "2026-12-14",
+  "surveyor": "خالد الرشيدي",
+  "notes": "الزيارة بعد الظهر",
+  "openings": [
+    { "clientId": "5b0a9d3e-3c11-4c20-8d0e-0a6a1d9a0001", "label": "غرفة نوم 1", "width": 90, "height": 210, "wallDepth": 20, "direction": "left-in", "productId": "{{productId}}", "color": "{{color}}", "qty": 1 },
+    { "clientId": "5b0a9d3e-3c11-4c20-8d0e-0a6a1d9a0002", "label": "غرفة نوم 2", "width": 90, "height": 210, "wallDepth": 20, "direction": "right-in", "productId": "{{productId}}", "color": "{{color}}", "qty": 1 },
+    { "clientId": "5b0a9d3e-3c11-4c20-8d0e-0a6a1d9a0003", "label": "المدخل", "width": 110, "height": 240, "wallDepth": 25, "direction": "double", "productId": "{{productId}}", "color": "{{color}}", "qty": 1, "notes": "باب رئيسي" }
+  ]
+}
+
+@newId = {{created.response.body.$.id}}
+@newVersion = {{created.response.body.$.version}}
+
+### 3) قياس واحد (quotes.view، ETag): كل فتحة فيها outOfRange (المقاس خارج حدود الإعدادات) + العروض الناتجة
+GET {{api}}/surveys/{{newId}}
+Authorization: Bearer {{token}}
+
+### 4) تعديل (quotes.edit، If-Match): استبدال كامل. فتحة بـ clientId موجود بتتحدّث، الناقصة بتنحذف، الجديدة بتنضاف. غير المسودة 409 Survey.NotEditable
+PUT {{api}}/surveys/{{newId}}
+Authorization: Bearer {{token}}
+If-Match: "{{newVersion}}"
+Content-Type: application/json
+
+{
+  "contactName": "أحمد العنزي",
+  "phone": "+965 9955 1234",
+  "address": "قطعة 3، شارع 7، منزل 12",
+  "city": "حولي",
+  "visitDate": "2026-12-14",
+  "openings": [
+    { "clientId": "5b0a9d3e-3c11-4c20-8d0e-0a6a1d9a0001", "label": "غرفة نوم 1", "width": 95, "height": 215, "direction": "left-in", "productId": "{{productId}}", "color": "{{color}}", "qty": 2 },
+    { "clientId": "5b0a9d3e-3c11-4c20-8d0e-0a6a1d9a0004", "label": "الحمام", "width": 80, "height": 200, "direction": "sliding", "productId": "{{productId}}", "color": "{{color}}", "qty": 1 }
+  ]
+}
+
+### 5) تقديم (quotes.edit، If-Match): من المسودة، فتحة واحدة على الأقل وكل المقاسات ضمن حدود الإعدادات. 409 Survey.NotDraft · 422 Survey.NoOpenings / Survey.SizeOutOfRange مع openings (أرقام الفتحات)
+POST {{api}}/surveys/{{surveyId}}/submit
+Authorization: Bearer {{token}}
+If-Match: "{{list.response.body.$.items[0].version}}"
+
+### 6) إرجاع للمسودة (quotes.edit، If-Match): من المقدَّم قبل التحويل. 409 Survey.NotSubmitted
+POST {{api}}/surveys/{{surveyId}}/reopen
+Authorization: Bearer {{token}}
+If-Match: "{{list.response.body.$.items[0].version}}"
+
+### 7) تحويل لعرض سعر أو أكثر (quotes.edit، If-Match): الفتحات المتطابقة (منتج ولون ومقاس وإكسسوارات) سطر واحد بكمية، وأكتر من 10 أسطر بتنقسم لعروض (≤ 10) بمعاملة وحدة.
+### الرد { survey, quotes: [{ id, no, total, lines }] } + ETag القياس. العروض source=survey والحالة contacted. 409 Survey.NotSubmitted / Survey.AlreadyConverted · 422 Survey.OpeningIncomplete مع openings
+POST {{api}}/surveys/{{surveyId}}/convert
+Authorization: Bearer {{token}}
+If-Match: "{{list.response.body.$.items[0].version}}"
+
+### 8) إلغاء (quotes.edit، If-Match): من المسودة أو المقدَّم. 409 Survey.NotCancellable
+POST {{api}}/surveys/{{newId}}/cancel
+Authorization: Bearer {{token}}
+If-Match: "{{newVersion}}"
+
+### 9) حذف (quotes.edit، If-Match): المسودة أو الملغى بس. 204 · 409 Survey.NotDeletable
+DELETE {{api}}/surveys/{{newId}}
+Authorization: Bearer {{token}}
+If-Match: "{{newVersion}}"
+
+### 10) ورقة القياس PDF (quotes.view): A4، بدون أسعار، SRV-YYYY-NNNNN.pdf inline. المسودة بعلامة مائية، والمحوَّل بشارة رقم العرض. 409 Survey.Cancelled للملغى
+GET {{api}}/surveys/{{surveyId}}/sheet.pdf
+Authorization: Bearer {{token}}
+
+### 10b) بالإنجليزي (LTR). lang غير ar/en: 400 Document.InvalidLang
+GET {{api}}/surveys/{{surveyId}}/sheet.pdf?lang=en
+Authorization: Bearer {{token}}
+
+### 11) العروض الناتجة عن قياسات: فلتر source=survey، وكل عرض فيه survey: { id, no }
+GET {{api}}/quotes?source=survey&pageSize=20
+Authorization: Bearer {{token}}

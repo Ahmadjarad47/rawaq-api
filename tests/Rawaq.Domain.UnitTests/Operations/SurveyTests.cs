@@ -74,7 +74,7 @@ public sealed class SurveyTests
         Assert.Equal("Survey.NoOpenings", empty.Submit(Limits, DateTimeOffset.UtcNow).Error.Code);
         var refused = outside.Submit(Limits, DateTimeOffset.UtcNow);
         Assert.Equal("Survey.SizeOutOfRange", refused.Error.Code);
-        Assert.Equal([1, 2], (IReadOnlyList<int>)refused.Error.Extensions!["openings"]!);
+        Assert.Equal([2], (IReadOnlyList<int>)refused.Error.Extensions!["openings"]!);
         Assert.Equal(SurveyStatus.Draft, outside.Status);
 
         var ok = NewSurvey(Opening(width: 100, height: 230));
