@@ -5,6 +5,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Sales.Orders.Common;
+using Rawaq.Application.Features.Sales.Projects.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Sales;
@@ -44,6 +45,7 @@ internal sealed class AddOrderPaymentCommandHandler(
         }
 
         activity.Write(ActivityKind.Payment, ActivityTexts.PaymentAdded(order.No, added.Value.Amount), new ActivitySubject("orders", order.Id, order.No));
+        await db.TouchProjectAsync(order.ProjectId, clock.UtcNow, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await OrderReader.LoadAsync(db, order.Id, clock.Today, cancellationToken) ?? throw new InvalidOperationException("The order that was just saved is missing.");
     }

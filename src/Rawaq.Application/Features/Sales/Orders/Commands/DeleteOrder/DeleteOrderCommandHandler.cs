@@ -4,6 +4,7 @@ using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Common.Usage;
 using Rawaq.Application.Features.Sales.Orders.Common;
+using Rawaq.Application.Features.Sales.Projects.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Sales;
 
@@ -46,6 +47,7 @@ internal sealed class DeleteOrderCommandHandler(
         quote?.ReleaseOrder(clock.UtcNow);
 
         db.Orders.Remove(order);
+        await db.TouchProjectAsync(order.ProjectId, clock.UtcNow, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

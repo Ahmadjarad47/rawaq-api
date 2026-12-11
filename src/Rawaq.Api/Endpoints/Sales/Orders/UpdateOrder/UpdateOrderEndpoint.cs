@@ -12,7 +12,7 @@ internal sealed class UpdateOrderEndpoint : IEndpoint
         app.MapPut("orders/{id:guid}", async (Guid id, OrderRequest r, HttpContext http, ISender sender, CancellationToken ct) =>
                 http.Request.ReadIfMatch(out var problem) is not { } version
                     ? problem!
-                    : (await sender.Send(new UpdateOrderCommand(id, r.CustomerId, r.Site ?? string.Empty, r.DueDate, r.Notes, r.Items, version), ct))
+                    : (await sender.Send(new UpdateOrderCommand(id, r.CustomerId, r.Site ?? string.Empty, r.DueDate, r.Notes, r.Items, version, r.ProjectId, r.Phase), ct))
                         .ToETagResult(http.Response, o => o.Version))
             .RequireAuthorization(Permissions.OrdersEdit)
             .WithTags(SalesTags.Orders)

@@ -8,5 +8,5 @@ namespace Rawaq.Application.Features.Sales.Orders.Commands.UpdateOrder;
 /// one is removed, a line without an id is added. A cancelled order is refused (<c>Order.Cancelled</c>) and the total may not fall under what was paid.
 /// </summary>
 public sealed record UpdateOrderCommand(
-    Guid Id, Guid CustomerId, string Site, DateOnly? DueDate, string? Notes, IReadOnlyList<OrderItemInput>? Items, uint ExpectedVersion)
+    Guid Id, Guid CustomerId, string Site, DateOnly? DueDate, string? Notes, IReadOnlyList<OrderItemInput>? Items, uint ExpectedVersion, Guid? ProjectId = null, string? Phase = null)
     : ICommand<OrderResponse>, ITransactionalCommand, IOrderDraftCommand;

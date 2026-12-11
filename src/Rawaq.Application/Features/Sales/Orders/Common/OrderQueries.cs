@@ -55,6 +55,11 @@ internal static class OrderQueries
             pairs = pairs.Where(x => x.o.CustomerId == customerId);
         }
 
+        if (filter.ProjectId is { } projectId)
+        {
+            pairs = pairs.Where(x => x.o.ProjectId == projectId);
+        }
+
         if (filter.DueWithinDays is { } days)
         {
             var end = today.AddDays(days);
@@ -105,6 +110,8 @@ internal static class OrderQueries
             InvoiceNo = x.o.InvoiceNo,
             InvoicedAt = x.o.InvoicedAt,
             Version = x.o.Version,
+            ProjectId = x.o.ProjectId,
+            Phase = x.o.Phase,
         });
     }
 

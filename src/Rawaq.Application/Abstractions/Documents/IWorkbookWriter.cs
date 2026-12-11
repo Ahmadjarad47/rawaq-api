@@ -6,4 +6,7 @@ namespace Rawaq.Application.Abstractions.Documents;
 public interface IWorkbookWriter
 {
     byte[] Write(ExportTable table, WorkbookInfo info);
+
+    /// <summary>Spec 20 section 6.2: the account statement as two sheets, the movements (with a running balance formula) and the summary.</summary>
+    byte[] WriteStatement(StatementDocument document, WorkbookInfo info);
 }

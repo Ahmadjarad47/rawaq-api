@@ -9,4 +9,6 @@ public interface IDocumentRenderer
 
     /// <summary>The site survey sheet (spec 21 section 6): A4 portrait, no prices.</summary>
     byte[] RenderSurveySheet(SurveySheetDocument document);
+    /// <summary>Spec 20 section 6.1: the account statement of a contractor, A4 portrait.</summary>
+    byte[] RenderStatement(StatementDocument document);
 }

@@ -96,6 +96,11 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<Product>, OrderItemsPerProductCounter>();
         services.AddLookupUsageCounter<OrderColorUsageCounter>();
 
+        // Contract projects (part 20): a project with orders is not deleted, a customer with projects is not deleted.
+        services.AddScoped<IUsageCounter<Domain.Sales.ContractProject>, Features.Sales.Projects.Common.ProjectOrdersCounter>();
+        services.AddScoped<IUsageCounter<Customer>, Features.Sales.Projects.Common.ProjectsPerCustomerCounter>();
+        services.AddScoped<Features.Sales.Contractors.Common.ContractorPriceResolver>();
+
         // Inventory (part 07): the real stock reader replaces the placeholder of part 03, the ledger, the voucher issuer and the reorder suggester, and the usage counters that protect stock items,
         // stock categories and orders that vouchers use.
         services.AddScoped<StockLedger>();

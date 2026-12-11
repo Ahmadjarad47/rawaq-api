@@ -5,6 +5,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Sales.Orders.Common;
+using Rawaq.Application.Features.Sales.Projects.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Sales;
@@ -53,6 +54,7 @@ internal sealed class IssueInvoiceCommandHandler(
         }
 
         activity.Write(ActivityKind.Order, ActivityTexts.InvoiceIssued(order.No, invoiceNo), new ActivitySubject("orders", order.Id, order.No));
+        await db.TouchProjectAsync(order.ProjectId, clock.UtcNow, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new IssueInvoiceResponse(invoiceNo, order.InvoicedAt!.Value, order.Version);
     }

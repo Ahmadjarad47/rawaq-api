@@ -46,7 +46,7 @@ internal sealed class QuoteLinePricer(IApplicationDbContext db, IMasterDataReade
             var allowed = accessories.Where(a => a.GlassOnly != true || isGlass).ToList();
             var chosen = input.AccessoryIds is null
                 ? allowed.Where(a => a.DefaultOn == true).ToList()
-                : ChooseAccessories(input.AccessoryIds, allowed);
+                : QuoteAccessories.Choose(input.AccessoryIds, allowed);
             if (chosen is null)
             {
                 return QuoteErrors.AccessoryNotAllowed;
@@ -68,23 +68,5 @@ internal sealed class QuoteLinePricer(IApplicationDbContext db, IMasterDataReade
         }
 
         return lines;
-    }
-
-    /// <summary>R8: the requested codes (repeats removed) must all be allowed for the line; null means one is not.</summary>
-    private static List<LookupEntry>? ChooseAccessories(IReadOnlyList<string> codes, List<LookupEntry> allowed)
-    {
-        var chosen = new List<LookupEntry>();
-        foreach (var code in codes.Select(c => c?.Trim() ?? string.Empty).Distinct(StringComparer.Ordinal))
-        {
-            var entry = allowed.Find(a => a.Code == code);
-            if (entry is null)
-            {
-                return null;
-            }
-
-            chosen.Add(entry);
-        }
-
-        return chosen;
     }
 }

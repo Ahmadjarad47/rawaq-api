@@ -41,6 +41,10 @@ public interface IApplicationDbContext
 
     DbSet<Order> Orders { get; }
 
+    DbSet<ContractProject> ContractProjects { get; }
+
+    DbSet<ContractorTerms> ContractorTerms { get; }
+
     DbSet<StockItem> StockItems { get; }
 
     DbSet<StockMove> StockMoves { get; }

@@ -10,7 +10,7 @@ namespace Rawaq.Infrastructure.Documents;
 /// (filters, export time in Kuwait, the user), a frozen linen header row with an auto filter, widths fitted to the content, real numbers and dates, colored status cells,
 /// a SUBTOTAL totals row that follows the filter, and print setup (one page wide, landscape, repeated header).
 /// </summary>
-internal sealed class ClosedXmlWorkbookWriter : IWorkbookWriter
+internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
 {
     private const int TitleRow = 1;
     private const int SubtitleRow = 2;
