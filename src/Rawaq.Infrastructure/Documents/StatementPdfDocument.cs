@@ -15,8 +15,8 @@ namespace Rawaq.Infrastructure.Documents;
 public sealed class StatementPdfDocument(StatementDocument statement) : IDocument
 {
     private const float PageMargin = 34;
-    private const int FirstPageRows = 13;
-    private const int NextPageRows = 30;
+    private const int FirstPageRows = 10;
+    private const int NextPageRows = 24;
 
     private readonly DocumentText _t = DocumentText.For(statement.Language);
 
@@ -83,7 +83,7 @@ public sealed class StatementPdfDocument(StatementDocument statement) : IDocumen
 
             row.RelativeItem().Column(title =>
             {
-                title.Item().Txt(_t.Statement, TextSide.End).FontFamily(DocumentTheme.HeadingFont).FontSize(25).Bold();
+                title.Item().Txt(_t.Statement, TextSide.End).FontFamily(_t.Arabic ? DocumentTheme.BodyFont : DocumentTheme.HeadingFont).FontSize(_t.Arabic ? 27 : 25).Bold();
                 title.Item().PaddingTop(7).ToEnd(c => c.Table(meta =>
                 {
                     meta.ColumnsDefinition(cols =>
@@ -108,7 +108,7 @@ public sealed class StatementPdfDocument(StatementDocument statement) : IDocumen
         {
             row.RelativeItem().Element(c => Card(c, _t.Customer, card =>
             {
-                card.Item().PaddingBottom(4).Text(statement.Customer.Name).FontFamily(DocumentTheme.HeadingFont).FontSize(11.5f).Bold();
+                card.Item().PaddingBottom(4).Text(statement.Customer.Name).FontFamily(DocumentTheme.BodyFont).FontSize(12.5f).Bold();
                 CardRow(card, _t.CustomerType, statement.CustomerTypeName);
                 if (statement.Customer.Phone is { Length: > 0 } phone)
                 {
@@ -128,7 +128,7 @@ public sealed class StatementPdfDocument(StatementDocument statement) : IDocumen
                 {
                     card.Item().PaddingBottom(4).Row(r =>
                     {
-                        r.RelativeItem().Text(project.Name).FontFamily(DocumentTheme.HeadingFont).FontSize(11.5f).Bold();
+                        r.RelativeItem().Text(project.Name).FontFamily(DocumentTheme.BodyFont).FontSize(12.5f).Bold();
                         r.AutoItem().Background(DocumentTheme.InfoSoft).PaddingVertical(1.5f).PaddingHorizontal(8)
                             .Text(_t.ProjectStatusName(project.Status)).FontSize(8.5f).Bold().FontColor(DocumentTheme.Info);
                     });
@@ -271,7 +271,7 @@ public sealed class StatementPdfDocument(StatementDocument statement) : IDocumen
                 });
                 AmountCell(BodyCell(table.Cell(), zebra), line.Debit);
                 AmountCell(BodyCell(table.Cell(), zebra), line.Credit);
-                BodyCell(table.Cell(), zebra).Txt(DocumentText.Money(line.Balance), TextSide.End).Bold();
+                BodyCell(table.Cell(), zebra).Txt(DocumentText.Ltr(DocumentText.Money(line.Balance)), TextSide.End).Bold();
             }
 
             if (closing)
@@ -293,7 +293,7 @@ public sealed class StatementPdfDocument(StatementDocument statement) : IDocumen
         }
 
         var amount = table.Cell().Background(background).BorderBottom(0.75f).BorderColor(DocumentTheme.Soft).PaddingVertical(7).PaddingHorizontal(8)
-            .Txt(DocumentText.Money(balance), TextSide.End).FontColor(text);
+            .Txt(DocumentText.Ltr(DocumentText.Money(balance)), TextSide.End).FontColor(text);
         if (bold)
         {
             amount.Bold();
@@ -314,7 +314,7 @@ public sealed class StatementPdfDocument(StatementDocument statement) : IDocumen
         });
         Cell().Txt("–", TextSide.End).FontColor(DocumentTheme.Muted);
         Cell().Txt("–", TextSide.End).FontColor(DocumentTheme.Muted);
-        Cell().Txt(DocumentText.Money(line.Balance), TextSide.End).Bold();
+        Cell().Txt(DocumentText.Ltr(DocumentText.Money(line.Balance)), TextSide.End).Bold();
     }
 
     private static void AmountCell(IContainer cell, decimal amount)
