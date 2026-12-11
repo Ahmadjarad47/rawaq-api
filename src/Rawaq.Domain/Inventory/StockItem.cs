@@ -115,6 +115,18 @@ public sealed class StockItem : AuditableEntity
         return Result.Success();
     }
 
+    /// <summary>R10 (part 23): sets the cost of one unit (a purchase receipt); the other fields are not touched.</summary>
+    public Result SetCost(decimal cost)
+    {
+        if (cost < 0 || cost > MaxCost || decimal.Round(cost, 3) != cost)
+        {
+            return StockItemErrors.CostInvalid;
+        }
+
+        Cost = cost;
+        return Result.Success();
+    }
+
     /// <summary>
     /// R2 to R4: posts a move. <c>in</c> adds <paramref name="qty"/>, <c>out</c> takes it away, <c>adjust</c> sets the balance to <paramref name="qty"/> (the move stores
     /// the difference as its delta, which may be zero for a confirmed count). An out above the balance is cut at zero when <paramref name="clamp"/> is true (a manual

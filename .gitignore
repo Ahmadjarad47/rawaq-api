@@ -483,3 +483,5 @@ $RECYCLE.BIN/
 
 # Part 26: ops/backup is the backup container source, not VS backup output.
 !ops/backup/
+!src/Rawaq.Application/Features/Ops/Backups/
+!src/Rawaq.Api/Endpoints/Ops/Backups/

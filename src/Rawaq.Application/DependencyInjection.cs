@@ -15,6 +15,7 @@ using Rawaq.Application.Features.Crm.Customers.Common;
 using Rawaq.Application.Features.Sales.Orders.Common;
 using Rawaq.Application.Features.Inventory.PurchaseOrders.Common;
 using Rawaq.Application.Features.Inventory.StockItems.Common;
+using Rawaq.Application.Features.Insights.MarginWatch.Common;
 using Rawaq.Application.Features.Inventory.StockMoves.Common;
 using Rawaq.Application.Features.Inventory.Vouchers.Common;
 using Rawaq.Domain.Inventory;
@@ -147,6 +148,12 @@ public static class DependencyInjection
         services.AddScoped<IDigestSection, NewQuotesDigestSection>();
         services.AddScoped<IDailyTask, DigestTask>();
         services.AddScoped<IDailyTask, NotificationsCleanupTask>();
+
+        // Margin watch (part 23): the lines under the margin limit, the cost-change history and the staff alerts (immediate after a cost change, and the daily scan).
+        services.AddScoped<MarginWatchLoader>();
+        services.AddScoped<MarginAlerts>();
+        services.AddScoped<CostChangeRecorder>();
+        services.AddScoped<IDailyTask, MarginWatchTask>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();

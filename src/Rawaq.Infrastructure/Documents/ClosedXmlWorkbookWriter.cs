@@ -129,6 +129,13 @@ internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
                     cell.Value = status.Label;
                     StyleStatus(cell, status.Tone);
                     break;
+                case ExportToned toned:
+                    cell.Value = column.Type == ExportColumnType.Percent ? toned.Value / 100m : toned.Value;
+                    StyleTone(cell, toned.Tone);
+                    break;
+                case decimal d when column.Type == ExportColumnType.Percent:
+                    cell.Value = d / 100m;
+                    break;
                 case decimal d:
                     cell.Value = d;
                     break;
@@ -154,6 +161,7 @@ internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
                 ExportColumnType.Money => "#,##0.000",
                 ExportColumnType.Number => "#,##0.###",
                 ExportColumnType.Count => "#,##0",
+                ExportColumnType.Percent => "0.00%",
                 ExportColumnType.Date => "yyyy/mm/dd",
                 ExportColumnType.DateTime => "yyyy/mm/dd hh:mm",
                 _ => "@",
@@ -172,7 +180,7 @@ internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
             // The status cells keep their own fill.
             for (var c = 0; c < table.Columns.Count; c++)
             {
-                if (table.Columns[c].Type != ExportColumnType.Status || table.Rows[row - HeaderRow - 1][c] is not ExportStatus { Tone: not ExportTone.Neutral })
+                if (table.Rows[row - HeaderRow - 1][c] is not (ExportStatus { Tone: not ExportTone.Neutral } or ExportToned { Tone: not ExportTone.Neutral }))
                 {
                     sheet.Cell(row, c + 1).Style.Fill.BackgroundColor = Zebra;
                 }
@@ -181,6 +189,13 @@ internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
     }
 
     private static void StyleStatus(IXLCell cell, ExportTone tone)
+    {
+        StyleTone(cell, tone);
+        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+    }
+
+    /// <summary>The colors of a tone on a cell (bold text on a soft fill); a toned number keeps its own alignment.</summary>
+    private static void StyleTone(IXLCell cell, ExportTone tone)
     {
         var (text, fill) = tone switch
         {
@@ -193,7 +208,6 @@ internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
         cell.Style.Font.FontColor = XLColor.FromHtml(text);
         cell.Style.Font.Bold = true;
         cell.Style.Fill.BackgroundColor = XLColor.FromHtml(fill);
-        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
     }
 
     private static void WriteTotals(IXLWorksheet sheet, ExportTable table, int firstData, int lastData)
@@ -259,6 +273,7 @@ internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
     {
         null => 0,
         ExportStatus s => s.Label.Length + 4,
+        ExportToned => 8,
         decimal d => type == ExportColumnType.Money ? d.ToString("#,##0.000", CultureInfo.InvariantCulture).Length : d.ToString("#,##0.###", CultureInfo.InvariantCulture).Length,
         string s => s.Length,
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)?.Length ?? 0,
@@ -277,7 +292,7 @@ internal sealed partial class ClosedXmlWorkbookWriter : IWorkbookWriter
         sheet.PageSetup.Footer.Right.AddText("&P / &N", XLHFOccurrence.AllPages);
     }
 
-    private static bool IsNumeric(ExportColumnType type) => type is ExportColumnType.Money or ExportColumnType.Number or ExportColumnType.Count;
+    private static bool IsNumeric(ExportColumnType type) => type is ExportColumnType.Money or ExportColumnType.Number or ExportColumnType.Count or ExportColumnType.Percent;
 
     private static string SheetName(string title)
     {

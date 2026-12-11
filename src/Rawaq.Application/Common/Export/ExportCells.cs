@@ -9,6 +9,8 @@ public static class ExportCells
     {
         null => string.Empty,
         ExportStatus s => s.Key,
+        ExportToned t => ToCsv(type, t.Value),
+        decimal d when type == ExportColumnType.Percent => d.ToString("0.00", CultureInfo.InvariantCulture),
         decimal d when type == ExportColumnType.Money => d.ToString("0.000", CultureInfo.InvariantCulture),
         decimal d => d.ToString("0.###", CultureInfo.InvariantCulture),
         int i => i.ToString(CultureInfo.InvariantCulture),

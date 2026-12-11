@@ -37,6 +37,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
 
+    public DbSet<CostChange> CostChanges => Set<CostChange>();
+
+    public DbSet<MarginAlertMark> MarginAlertMarks => Set<MarginAlertMark>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Role> Roles => Set<Role>();

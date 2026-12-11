@@ -34,6 +34,8 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             t.HasCheckConstraint("ck_settings_default_supplier_lead_days", "default_supplier_lead_days BETWEEN 0 AND 365");
             t.HasCheckConstraint("ck_settings_daily_tasks_hour", "daily_tasks_hour BETWEEN 0 AND 23");
             t.HasCheckConstraint("ck_settings_customer_message_lang", "customer_message_lang IN ('ar','en')");
+            t.HasCheckConstraint("ck_settings_min_margin_percent", "min_margin_percent BETWEEN 0 AND 90");
+            t.HasCheckConstraint("ck_settings_margin_lookback_days", "margin_lookback_days BETWEEN 1 AND 365");
         });
 
         builder.HasKey(s => s.Id);
@@ -62,6 +64,9 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.DigestEnabled).HasDefaultValue(true);
         builder.Property(s => s.DigestEmail).HasDefaultValue(false);
         builder.Property(s => s.CustomerMessageLang).HasMaxLength(2).HasDefaultValue("ar");
+        builder.Property(s => s.MinMarginPercent).HasPrecision(5, 2).HasDefaultValue(25m);
+        builder.Property(s => s.MarginLookbackDays).HasDefaultValue((short)30);
+        builder.Property(s => s.CostFromReceipt).HasDefaultValue(true);
 
         // A small value that is always read whole, never queried inside: a json array of {w, h}.
         builder.Property(s => s.Presets)

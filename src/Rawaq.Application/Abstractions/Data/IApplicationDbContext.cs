@@ -92,6 +92,12 @@ public interface IApplicationDbContext
     /// <summary>Read only: the backup container writes the runs with psql (part 26).</summary>
     DbSet<BackupRun> BackupRuns { get; }
 
+    /// <summary>The price history of the stock items (part 23): append only.</summary>
+    DbSet<CostChange> CostChanges { get; }
+
+    /// <summary>The lines the margin watch already told the staff about (part 23, R13).</summary>
+    DbSet<MarginAlertMark> MarginAlertMarks { get; }
+
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;
 }

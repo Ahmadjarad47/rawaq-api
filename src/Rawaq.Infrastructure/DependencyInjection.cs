@@ -180,14 +180,14 @@ public static class DependencyInjection
         services.AddSingleton<IAssistantModel, AnthropicAssistantModel>();
     }
 
-    /// <summary>Part 26: the backup thresholds, the health check, the hourly watch and the alert sink (a log line until part 18 has a notifier).</summary>
+    /// <summary>Part 26: the backup thresholds, the health check, the hourly watch and the alert sink (a log line and an in-app notification).</summary>
     private static void AddOps(IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection(BackupThresholds.Section);
         services.AddSingleton(new BackupThresholds(
             TimeSpan.FromHours(section.GetValue("BackupStaleHours", 26d)),
             TimeSpan.FromDays(section.GetValue("RestoreTestStaleDays", 8d))));
-        services.AddSingleton<IBackupAlerts, LoggingBackupAlerts>();
+        services.AddSingleton<IBackupAlerts, NotifyingBackupAlerts>();
         services.AddSingleton<BackupWatchService>();
         services.AddHostedService(sp => sp.GetRequiredService<BackupWatchService>());
     }
@@ -268,6 +268,7 @@ public static class DependencyInjection
         services.AddSingleton<OutboundMessageSender>();
         services.AddHostedService(sp => sp.GetRequiredService<OutboundMessageSender>());
         services.AddScoped<MessagingSeeder>();
+        services.AddScoped<MarginWatchSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)
