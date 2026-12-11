@@ -23,7 +23,7 @@
 | 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | موافق عليها — قيد البناء |
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | موافق عليها — قيد البناء |
 | 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | موافق عليها — قيد البناء |
-| 21 | القياس الميداني (Site survey) | [21-site-survey.md](21-site-survey.md) | `operations` | موافق عليها — قيد البناء |
+| 21 | القياس الميداني (Site survey) | [21-site-survey.md](21-site-survey.md) | `operations` | مُسلَّم |
 | 22 | متابعة عروض الأسعار (الصلاحية، التذكير، سبب الخسارة) | [22-quote-followup.md](22-quote-followup.md) | `sales` (تعديلات) | موافق عليها — قيد البناء |
 | 23 | تنبيه الهامش (Margin watch) | [23-margin-watch.md](23-margin-watch.md) | `inventory` (`cost_changes`) + قراءة | موافق عليها — قيد البناء |
 | 24 | أداء الفرق والعمولة | [24-team-performance.md](24-team-performance.md) | `operations` (أعمدة `jobs`) + قراءة | موافق عليها — قيد البناء |

@@ -22,7 +22,8 @@ internal sealed class GetQuotesQueryHandler(IApplicationDbContext db, ICacheServ
 
         Task<PagedList<QuoteListItem>> Load(CancellationToken token) => PagedList<QuoteListItem>.CreateAsync(
             Sorted(Filtered(db.Quotes.AsNoTracking(), filter), filter.Sort).Select(q => new QuoteListItem(
-                q.Id, q.No, q.CustomerName, q.Phone, q.City, q.Source, q.DoorCount, q.Total, q.Eta, q.Status, q.CreatedAt, q.OrderId, q.Version)),
+                q.Id, q.No, q.CustomerName, q.Phone, q.City, q.Source, q.DoorCount, q.Total, q.Eta, q.Status, q.CreatedAt, q.OrderId, q.SurveyId,
+                db.Surveys.Where(s => s.Id == q.SurveyId).Select(s => s.No).FirstOrDefault(), q.Version)),
             request,
             token);
 

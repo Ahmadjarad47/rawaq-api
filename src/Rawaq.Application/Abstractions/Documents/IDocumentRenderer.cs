@@ -6,4 +6,7 @@ public interface IDocumentRenderer
     byte[] RenderInvoice(InvoiceDocument document);
 
     byte[] RenderReceipt(ReceiptDocument document);
+
+    /// <summary>The site survey sheet (spec 21 section 6): A4 portrait, no prices.</summary>
+    byte[] RenderSurveySheet(SurveySheetDocument document);
 }

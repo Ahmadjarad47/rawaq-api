@@ -4,7 +4,7 @@ namespace Rawaq.Application.Features.Sales.Quotes.Common;
 
 /// <summary>
 /// One quote with its lines, for the detail screen and after a status change. <c>Order</c> is the order the quote became (null until the
-/// conversion, built with part 06).
+/// conversion, built with part 06). <c>Survey</c> is the site survey of a <c>survey</c> quote (spec 21), null otherwise.
 /// </summary>
 public sealed record QuoteResponse(
     Guid Id,
@@ -21,6 +21,7 @@ public sealed record QuoteResponse(
     int DoorCount,
     Guid? OrderId,
     QuoteOrderRef? Order,
+    QuoteSurveyRef? Survey,
     DateTimeOffset StatusChangedAt,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,

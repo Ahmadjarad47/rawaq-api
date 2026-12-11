@@ -50,6 +50,9 @@ public sealed class Quote : AuditableEntity
 
     public Guid? OrderId { get; private set; }
 
+    /// <summary>The site survey this quote came from (spec 21 R14), null for every other source.</summary>
+    public Guid? SurveyId { get; private set; }
+
     public DateTimeOffset StatusChangedAt { get; private set; }
 
     public IReadOnlyCollection<QuoteLine> Lines => _lines;
@@ -72,13 +75,16 @@ public sealed class Quote : AuditableEntity
         return d.Source switch
         {
             QuoteSource.Contact when lineCount == 0 && !string.IsNullOrWhiteSpace(d.Notes) => Result.Success(),
-            QuoteSource.Configurator when lineCount is >= 1 and <= MaxLines => Result.Success(),
+            QuoteSource.Configurator or QuoteSource.Survey when lineCount is >= 1 and <= MaxLines => Result.Success(),
             _ => QuoteErrors.LinesForSource,
         };
     }
 
-    /// <summary>Builds a new quote (status <c>new</c>) with its priced lines; the total and the door count come from the lines (R9).</summary>
-    public static Result<Quote> Create(string no, QuoteDraft draft, IReadOnlyList<QuoteLineDraft> lines, DateTimeOffset now)
+    /// <summary>
+    /// Builds a new quote (status <c>new</c>, or <c>contacted</c> for one made from a site survey: the customer is already in touch, spec 21 R14) with its priced lines; the total and the door count come from
+    /// the lines (R9). <paramref name="surveyId"/> links a survey quote to its survey.
+    /// </summary>
+    public static Result<Quote> Create(string no, QuoteDraft draft, IReadOnlyList<QuoteLineDraft> lines, DateTimeOffset now, Guid? surveyId = null)
     {
         var valid = Validate(draft, lines.Count);
         if (valid.IsFailure)
@@ -95,7 +101,8 @@ public sealed class Quote : AuditableEntity
             City = CrmRules.Clean(draft.City),
             Notes = CrmRules.Clean(draft.Notes),
             Source = draft.Source,
-            Status = QuoteStatus.New,
+            Status = draft.Source == QuoteSource.Survey ? QuoteStatus.Contacted : QuoteStatus.New,
+            SurveyId = surveyId,
             Eta = draft.Eta,
             StatusChangedAt = now,
         };

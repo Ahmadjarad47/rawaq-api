@@ -34,6 +34,9 @@ internal sealed class ChangeQuoteStatusCommandHandler(IApplicationDbContext db, 
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        return quote.ToResponse();
+        var survey = quote.SurveyId is { } surveyId
+            ? await db.Surveys.AsNoTracking().Where(s => s.Id == surveyId).Select(s => new QuoteSurveyRef(s.Id, s.No)).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        return quote.ToResponse(survey: survey);
     }
 }

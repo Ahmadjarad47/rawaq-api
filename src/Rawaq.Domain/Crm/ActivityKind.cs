@@ -12,4 +12,5 @@ public enum ActivityKind
     Production = 6,
     Quality = 7,
     Delivery = 8,
+    Survey = 9,
 }

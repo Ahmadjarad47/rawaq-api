@@ -5,7 +5,7 @@ namespace Rawaq.Application.Features.Sales.Quotes.Common;
 internal static class QuoteMapping
 {
     /// <summary>Needs the lines and their accessories loaded.</summary>
-    public static QuoteResponse ToResponse(this Quote q, QuoteOrderRef? order = null) => new(
+    public static QuoteResponse ToResponse(this Quote q, QuoteOrderRef? order = null, QuoteSurveyRef? survey = null) => new(
         q.Id,
         q.No,
         q.CustomerName,
@@ -20,6 +20,7 @@ internal static class QuoteMapping
         q.DoorCount,
         q.OrderId,
         order,
+        survey,
         q.StatusChangedAt,
         q.CreatedAt,
         q.UpdatedAt,

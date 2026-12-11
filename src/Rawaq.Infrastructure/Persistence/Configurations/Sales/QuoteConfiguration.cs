@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Rawaq.Domain.Crm;
+using Rawaq.Domain.Operations;
 using Rawaq.Domain.Sales;
 using Rawaq.Infrastructure.Persistence.Auditing;
 using Rawaq.Infrastructure.Persistence.Converters;
@@ -43,6 +44,9 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
             .ExcludeFromAudit();
 
         // R14: a converted quote points at its order; deleting an order that a quote points at is refused by the database (the delete command clears the link first).
+
+        // Spec 21 R14: a quote made from a site survey points back at it; deleting the survey (only a draft or a cancelled one, which have no quotes) leaves the link empty.
+        builder.HasOne<Survey>().WithMany().HasForeignKey(q => q.SurveyId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<Order>().WithMany().HasForeignKey(q => q.OrderId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(q => q.Lines).WithOne().HasForeignKey(l => l.QuoteId).OnDelete(DeleteBehavior.Cascade);
@@ -52,5 +56,6 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         builder.HasIndex(q => new { q.Status, q.CreatedAt }).IsDescending(false, true);
         builder.HasIndex(q => q.CreatedAt).IsDescending(true);
         builder.HasIndex(q => q.OrderId).IsUnique().HasFilter("order_id IS NOT NULL");
+        builder.HasIndex(q => q.SurveyId).HasFilter("survey_id IS NOT NULL").HasDatabaseName("ix_quotes_survey");
     }
 }

@@ -221,6 +221,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<IChangeMap, OperationsChangeMap>();
         services.AddScoped<OperationsSeeder>();
+        services.AddScoped<SurveySeeder>();
     }
 
     /// <summary>

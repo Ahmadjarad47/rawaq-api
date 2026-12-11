@@ -61,6 +61,21 @@ public static class ActivityTexts
         ? new($"تعذّر تركيب الطلب {orderNo}", $"Installation of {orderNo} failed")
         : new($"تعذّر توصيل الطلب {orderNo}", $"Delivery of {orderNo} failed");
 
+    /// <summary>A site survey was submitted to the office (spec 21 R8).</summary>
+    public static ActivityText SurveySubmitted(string no, int openings) =>
+        new($"تم تقديم القياس {no} ({openings} فتحة)", $"Survey {no} submitted ({openings} openings)");
+
+    /// <summary>A site survey was converted into one or more quotes (spec 21 R14).</summary>
+    public static ActivityText SurveyConverted(string no, int quotes) =>
+        new(quotes == 1 ? $"تم تحويل القياس {no} إلى عرض سعر" : $"تم تحويل القياس {no} إلى {quotes} عروض سعر", quotes == 1 ? $"Survey {no} converted into a quote" : $"Survey {no} converted into {quotes} quotes");
+
+    /// <summary>A site survey was cancelled (spec 21 R16).</summary>
+    public static ActivityText SurveyCancelled(string no) => new($"تم إلغاء القياس {no}", $"Survey {no} cancelled");
+
+    /// <summary>A quote made from a site survey (spec 21 R14).</summary>
+    public static ActivityText QuoteFromSurvey(string quoteNo, string surveyNo) =>
+        new($"عرض سعر جديد {quoteNo} من القياس {surveyNo}", $"New quote {quoteNo} from survey {surveyNo}");
+
     /// <summary>Money as the front end shows it: three decimals, then the currency.</summary>
     public static string Money(decimal amount, string currency) =>
         $"{amount.ToString("0.000", CultureInfo.InvariantCulture)} {currency}";
