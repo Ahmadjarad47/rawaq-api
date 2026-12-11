@@ -319,22 +319,22 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     id, order_id, line_no, unit_no, code, public_token, product_id, product_name_ar, product_name_en, family, color, width, height,
                     installed_on, installed_by_team_id, warranty_months, warranty_ends_on, next_maintenance_on, maintenance_cycles, active, created_at)
                 SELECT
-                    gen_random_uuid(), o.id, i.line_no, u.n, o.no || '-' || i.line_no || '-' || u.n, replace(gen_random_uuid()::text, '-', ''),
+                    gen_random_uuid(), o.id, i.line_no, u.n, o.order_no || '-' || i.line_no || '-' || u.n, replace(gen_random_uuid()::text, '-', ''),
                     i.product_id, p.name, p.name_en, p.family, i.color, i.width, i.height,
                     inst.day,
                     (SELECT j.team_id FROM operations.jobs j WHERE j.order_id = o.id AND j.kind = 'installation' AND j.status = 'done' ORDER BY j.completed_at DESC NULLS LAST LIMIT 1),
                     w.months,
                     (inst.day + make_interval(months => w.months))::date,
-                    CASE WHEN s.maintenance_interval_months > 0 THEN (inst.day + make_interval(months => s.maintenance_interval_months))::date END,
+                    CASE WHEN COALESCE(s.maintenance_interval_months, 12) > 0 THEN (inst.day + make_interval(months => COALESCE(s.maintenance_interval_months, 12)))::date END,
                     0, true, now()
                 FROM sales.orders o
                 JOIN sales.order_items i ON i.order_id = o.id
                 JOIN catalog.products p ON p.id = i.product_id
-                CROSS JOIN masterdata.settings s
+                LEFT JOIN masterdata.settings s ON true
                 CROSS JOIN LATERAL generate_series(1, i.qty) AS u(n)
                 CROSS JOIN LATERAL (SELECT (o.stage_changed_at AT TIME ZONE 'Asia/Kuwait')::date AS day) AS inst
                 CROSS JOIN LATERAL (
-                    SELECT COALESCE((SELECT l.warranty_months FROM masterdata.lookups l WHERE l.kind = 'door-family' AND l.code = p.family), s.warranty_default_months)::int AS months) AS w
+                    SELECT COALESCE((SELECT l.warranty_months FROM masterdata.lookups l WHERE l.kind = 'door-family' AND l.code = p.family), COALESCE(s.warranty_default_months, 12))::int AS months) AS w
                 WHERE o.stage = 5
                 ON CONFLICT DO NOTHING;
                 """);
