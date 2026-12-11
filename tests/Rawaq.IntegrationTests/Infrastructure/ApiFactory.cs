@@ -85,6 +85,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedOrdersAsync();
         await Services.SeedInventoryAsync();
         await Services.SeedOperationsAsync();
+        await Services.SeedMessagingAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -184,6 +185,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedOperationsAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "profit", "boms", "stock", "reports", "customers", "contacts", "activities", "orders", "jobs", "inspections"]);
+        await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
+    /// <summary>
+    /// Empties the messaging tables (notifications and their reads, outbound messages, job runs), puts the messaging settings back to the defaults, seeds the missing templates again at their starting texts,
+    /// clears the caches, the outbox and the event stream, so a part 18 test starts from a known state (no development notifications or messages).
+    /// </summary>
+    public async Task ResetMessagingAsync()
+    {
+        await ExecuteAsync("TRUNCATE messaging.notifications, messaging.outbound_messages, messaging.daily_job_runs, messaging.message_templates CASCADE;");
+        await Services.SeedMessagingAsync();
+        await ExecuteAsync("TRUNCATE messaging.notifications, messaging.outbound_messages, messaging.daily_job_runs CASCADE;");
+        await ExecuteAsync("UPDATE masterdata.settings SET daily_tasks_hour = 7, digest_enabled = true, digest_email = false, customer_message_lang = 'ar'; TRUNCATE public.audit_log, outbox.messages;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["settings", "master-data", "message-templates"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
     }

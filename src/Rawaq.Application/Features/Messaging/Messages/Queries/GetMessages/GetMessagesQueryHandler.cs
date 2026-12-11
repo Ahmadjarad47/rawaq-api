@@ -9,6 +9,7 @@ using Rawaq.Domain.Messaging;
 
 namespace Rawaq.Application.Features.Messaging.Messages.Queries.GetMessages;
 
+#pragma warning disable CA1304, CA1311, CA1862 // ToLower() must translate to SQL lower(...); the culture and StringComparison overloads do not.
 internal sealed class GetMessagesQueryHandler(IApplicationDbContext db) : IQueryHandler<GetMessagesQuery, PagedList<MessageListItem>>
 {
     private static readonly TimeSpan Kuwait = TimeSpan.FromHours(3);
@@ -62,9 +63,10 @@ internal sealed class GetMessagesQueryHandler(IApplicationDbContext db) : IQuery
         {
             var text = query.Q.Trim();
             var digits = PhoneKey.Digits(text);
+            var lowered = text.ToLowerInvariant();
             messages = digits.Length >= 3
-                ? messages.Where(m => m.ToName.Contains(text, StringComparison.OrdinalIgnoreCase) || (m.ToPhoneDigits != null && m.ToPhoneDigits.Contains(digits)))
-                : messages.Where(m => m.ToName.Contains(text, StringComparison.OrdinalIgnoreCase));
+                ? messages.Where(m => m.ToName.ToLower().Contains(lowered) || (m.ToPhoneDigits != null && m.ToPhoneDigits.Contains(digits)))
+                : messages.Where(m => m.ToName.ToLower().Contains(lowered));
         }
 
         var request = new PageRequest(query.Page, query.PageSize);

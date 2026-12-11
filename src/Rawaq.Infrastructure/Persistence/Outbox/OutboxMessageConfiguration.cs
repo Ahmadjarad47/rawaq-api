@@ -8,7 +8,7 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
     public void Configure(EntityTypeBuilder<OutboxMessage> builder)
     {
         builder.ToTable("messages", Schemas.Outbox, t =>
-            t.HasCheckConstraint("ck_messages_type", "type IN ('change','activity','session-revoked')"));
+            t.HasCheckConstraint("ck_messages_type", "type IN ('change','activity','session-revoked','notification')"));
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.Type).HasMaxLength(32);

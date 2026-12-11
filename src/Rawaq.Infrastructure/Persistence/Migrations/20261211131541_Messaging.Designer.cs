@@ -13,7 +13,7 @@ using Rawaq.Infrastructure.Persistence;
 namespace Rawaq.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261211130120_Messaging")]
+    [Migration("20261211131541_Messaging")]
     partial class Messaging
     {
         /// <inheritdoc />
@@ -4006,7 +4006,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("messages", "outbox", t =>
                         {
-                            t.HasCheckConstraint("ck_messages_type", "type IN ('change','activity','session-revoked')");
+                            t.HasCheckConstraint("ck_messages_type", "type IN ('change','activity','session-revoked','notification')");
                         });
                 });
 

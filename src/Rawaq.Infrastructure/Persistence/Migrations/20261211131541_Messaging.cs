@@ -11,6 +11,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_messages_type",
+                schema: "outbox",
+                table: "messages");
+
             migrationBuilder.EnsureSchema(
                 name: "messaging");
 
@@ -246,6 +251,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                 table: "settings",
                 sql: "daily_tasks_hour BETWEEN 0 AND 23");
 
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_messages_type",
+                schema: "outbox",
+                table: "messages",
+                sql: "type IN ('change','activity','session-revoked','notification')");
+
             migrationBuilder.CreateIndex(
                 name: "ix_notification_reads_user",
                 schema: "messaging",
@@ -359,6 +370,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                 schema: "masterdata",
                 table: "settings");
 
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_messages_type",
+                schema: "outbox",
+                table: "messages");
+
             migrationBuilder.DropColumn(
                 name: "customer_message_lang",
                 schema: "masterdata",
@@ -378,6 +394,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                 name: "digest_enabled",
                 schema: "masterdata",
                 table: "settings");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_messages_type",
+                schema: "outbox",
+                table: "messages",
+                sql: "type IN ('change','activity','session-revoked')");
         }
     }
 }

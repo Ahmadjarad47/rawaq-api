@@ -4003,7 +4003,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("messages", "outbox", t =>
                         {
-                            t.HasCheckConstraint("ck_messages_type", "type IN ('change','activity','session-revoked')");
+                            t.HasCheckConstraint("ck_messages_type", "type IN ('change','activity','session-revoked','notification')");
                         });
                 });
 
