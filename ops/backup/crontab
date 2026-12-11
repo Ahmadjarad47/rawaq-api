@@ -1,0 +1,4 @@
+# Template: entrypoint.sh replaces the two schedules from BACKUP_SCHEDULE and RESTORE_TEST_SCHEDULE (Asia/Kuwait time).
+# cron-run.sh hands the container environment to the script (crond itself starts jobs with an empty one).
+@BACKUP_SCHEDULE@ /usr/local/bin/cron-run.sh backup.sh >> /proc/1/fd/1 2>&1
+@RESTORE_TEST_SCHEDULE@ /usr/local/bin/cron-run.sh restore-test.sh >> /proc/1/fd/1 2>&1

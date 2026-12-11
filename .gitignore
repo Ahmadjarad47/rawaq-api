@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Part 26: ops/backup is the backup container source, not VS backup output.
+!ops/backup/
