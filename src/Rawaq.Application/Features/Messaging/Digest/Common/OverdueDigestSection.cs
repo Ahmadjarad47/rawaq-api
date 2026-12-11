@@ -14,7 +14,7 @@ internal sealed class OverdueDigestSection(IRawSql sql) : IDigestSection
     {
         var rows = await sql.QueryAsync<OverdueRow>(
             """
-            SELECT o.order_no AS "OrderNo", c.name AS "CustomerName", ({0}::date - o.due_date)::int AS "Days", count(*) OVER () AS "Total"
+            SELECT o.order_no AS order_no, c.name AS customer_name, ({0}::date - o.due_date)::int AS days, count(*) OVER () AS total
             FROM sales.orders o JOIN crm.customers c ON c.id = o.customer_id
             WHERE o.status IN ('pending', 'in-progress') AND o.due_date < {0}::date
             ORDER BY o.due_date, o.order_no LIMIT 3

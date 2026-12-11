@@ -20,7 +20,7 @@
 | 11 | مساعد الإدارة الذكي (Claude) | [11-assistant.md](11-assistant.md) | `assistant` | مبني — بانتظار التسليم (المفتاح لاحقاً) |
 | 12 | بيانات التخطيط لمحرك موعد التسليم | [12-planning.md](12-planning.md) | — (تعديلات على `masterdata` و`inventory` و`catalog`) | مُسلَّم |
 | 13 | المستندات المصمّمة (فاتورة وإيصال PDF، وExcel) | [13-documents.md](13-documents.md) | — (تعديلات على `sales` و`masterdata`) | مُسلَّم |
-| 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | موافق عليها — قيد البناء |
+| 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | مُسلَّم |
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | موافق عليها — قيد البناء |
 | 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | موافق عليها — قيد البناء |
 | 21 | القياس الميداني (Site survey) | [21-site-survey.md](21-site-survey.md) | `operations` | موافق عليها — قيد البناء |

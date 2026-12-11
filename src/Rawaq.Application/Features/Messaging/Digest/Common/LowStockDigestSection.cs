@@ -15,7 +15,7 @@ internal sealed class LowStockDigestSection(IRawSql sql) : IDigestSection
     {
         var rows = await sql.QueryAsync<LowStockDigestRow>(
             """
-            SELECT name AS "Name", qty AS "Qty", unit AS "Unit", count(*) OVER () AS "Total"
+            SELECT name AS name, qty AS qty, unit AS unit, count(*) OVER () AS total
             FROM inventory.stock_items WHERE active AND qty <= min_qty
             ORDER BY (qty > 0), name, id LIMIT 3
             """,

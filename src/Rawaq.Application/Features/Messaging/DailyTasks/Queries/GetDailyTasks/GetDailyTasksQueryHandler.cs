@@ -29,6 +29,6 @@ internal sealed class GetDailyTasksQueryHandler(IApplicationDbContext db, IDaily
             next = next.AddDays(1);
         }
 
-        return new DailyTasksResponse(hour, new DateTimeOffset(next, Kuwait).ToUniversalTime(), tasks);
+        return new DailyTasksResponse(hour, new DateTimeOffset(DateTime.SpecifyKind(next, DateTimeKind.Unspecified), Kuwait).ToUniversalTime(), tasks);
     }
 }

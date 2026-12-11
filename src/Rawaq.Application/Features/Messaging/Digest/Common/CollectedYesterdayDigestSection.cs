@@ -15,7 +15,7 @@ internal sealed class CollectedYesterdayDigestSection(IRawSql sql) : IDigestSect
     {
         var rows = await sql.QueryAsync<CollectedRow>(
             """
-            SELECT COALESCE(sum(p.amount), 0) AS "Total", count(*) AS "N"
+            SELECT COALESCE(sum(p.amount), 0) AS total, count(*) AS n
             FROM sales.order_payments p JOIN sales.orders o ON o.id = p.order_id
             WHERE o.status <> 'cancelled' AND p.paid_on = {0}::date
             """,

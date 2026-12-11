@@ -13,7 +13,7 @@ internal sealed class NewQuotesDigestSection(IRawSql sql) : IDigestSection
 
     public async Task<DigestBlock?> BuildAsync(DateOnly day, CancellationToken ct)
     {
-        var rows = await sql.QueryAsync<NewQuotesRow>("""SELECT count(*) AS "N", COALESCE(sum(total), 0) AS "Total" FROM sales.quotes WHERE status = 'new'""", [], ct);
+        var rows = await sql.QueryAsync<NewQuotesRow>("""SELECT count(*) AS n, COALESCE(sum(total), 0) AS total FROM sales.quotes WHERE status = 'new'""", [], ct);
         if (rows.Count == 0 || rows[0].N == 0)
         {
             return null;

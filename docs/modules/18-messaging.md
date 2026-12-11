@@ -1,6 +1,6 @@
 # الجزء 18: التنبيهات والرسائل وملخص الصبح — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مسودة: بانتظار موافقة المالك**.
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُسلَّم** (2026-12-11).
 > المرجع من الواجهة (للفهم فقط): `features/admin/shell/admin-shell.*` (الشريط العلوي، مكان الجرس)، `core/live-events.service.ts` (SSE)،
 > `features/admin/dashboard/*` (بطاقات اللوحة)، `features/admin/setup/*` (صفحات الإعدادات).
 > المرجع من الباك: `Infrastructure/Identity/SessionCleanupService.cs` (نمط الخدمة الليلية وقفل `pg_try_advisory_lock`)،
@@ -191,3 +191,18 @@ public interface IDigestSection { string Code { get; } int Order { get; } Task<D
 - **إعدادات `setup/messaging`:** ساعة المهام، الملخص (تشغيل/إيميل)، لغة رسائل العملاء، حالة القنوات (واتساب API / إيميل: «غير مفعّل» بشارة)، وجدول المهام اليومية بآخر تشغيل وزر «شغّل هلق».
 - **إعدادات `setup/templates`:** قائمة القوالب، محرّر عربي/إنجليزي بأزرار إدراج المتغيرات، عدّاد الأحرف، ومعاينة حيّة.
 - **اللوحة:** بطاقة «ملخص اليوم» من `GET /insights/digest` بنفس أقسام التنبيه.
+
+## 12. انحرافات أثناء التنفيذ
+- **المفتاح الأساسي للقوالب:** `message_templates` بمفتاح `id uuid` متل باقي الكيانات (xmin والتدقيق والأحداث بتفترض `Entity.Id`)، و`code` بمفتاح بديل فريد (`ux_message_templates_code`) تأشر عليه `outbound_messages.template_code`؛ السلوك متل المواصفة.
+- **عمود جديد `outbound_messages.next_attempt_at`:** المواصفة (R22) بدها فاصل 1 و5 و30 دقيقة بين المحاولات بدون عمود يحفظ موعد المحاولة الجاية؛ أضفنا العمود (NULL = هلق).
+- **قيد نوع حدث الـ outbox:** `ck_messages_type` بـ `outbox.messages` توسّع ليقبل النوع `notification` (ضمن نفس الهجرة `Messaging`).
+- **`CustomerMessageDraft.PreferEmail`:** حقل اختياري أضفناه بآخر العقد (`bool PreferEmail = false`) لأنه R11 بدها «الطالب حدّده» ولا يوجد مكان بالعقد؛ باقي العقود حرفياً متل المواصفة. و`IDailyTaskRunner` و`IMessagingChannels` و`IMessageChannel` واجهات إضافية بنفس الفضاء `Abstractions.Notifications`. و`IEventPublisher.PublishNotificationAsync` جديدة.
+- **حدث SSE:** نوع جديد باسم `notification` (حمولته: `eventId, topic, id, action, version, at, data` والتنبيه كامل بـ `data`) بدل تضمينه بحدث `change`؛ إذا الجمهور صلاحية ومستخدم معاً بينكتب صفين بالـ outbox (واحد لكل جمهور) والواجهة بتتجاهل المكرر بالـ id.
+- **صلاحية «أي واحد من»:** سياسة الصلاحية صارت تقبل مفاتيح مفصولة بـ `|` (أي واحد يكفي) لرابط `GET /message-templates` (`customers.view|setup.view`).
+- **ردود أغنى للواجهة:** `POST /messages` بيرجّع كمان `body` و`version` (و`ETag`)، وصفوف `GET /messages` فيها `waLink`، وطلب المعاينة بيقبل `bodyAr`/`bodyEn` اختياريين لمعاينة مسودة غير محفوظة.
+- **واتساب Cloud API:** بيرسل القالب المعتمد (`whatsapp_template_name`) والنص المرندر كاملاً كمعامل وحيد `{{1}}` للجسم (ما بنخزّن قيم المتغيرات منفصلة)؛ وصل الربط بخادم وهمي (`HttpMessageHandler`) باختبار، مش بخادم HTTP حقيقي.
+- **قنوات الإعدادات:** `whatsappEnabled`/`emailEnabled` بيجوا من علم ساكن (`MessagingChannelStatus`) بيتعبّى مرة عند الإقلاع من إعدادات `Messaging:*`، حتى ما نغيّر توقيع كل أوامر الإعدادات.
+- **بحث الرسائل `q`:** بالاسم (بدون حساسية حالة، `lower()`) وبأرقام الهاتف (3 أرقام فأكثر)، مش بعمود مطبَّع زي العملاء.
+- **اختبارات SMTP:** المحول الحقيقي `SmtpEmailChannel` (System.Net.Mail) ما اتجرّب ضد خادم SMTP؛ الاختبارات بتستبدل القناة بقناة مسجِّلة وبتتحقق من الاختيار والإرسال والمحاولات.
+- **الأقسام:** ما في `IDigestSection` غير الخمسة؛ وقسم «عروض جديدة» لسا بيتبدّل بالجزء 22.
+- **بيئة البناء:** تحذير NuGet NU1903 على `Microsoft.Bcl.Cryptography` 10.0.2 (وارد من حزمة غير الجزء) بيكسر البناء لأنه التحذيرات أخطاء؛ التحقق تم بـ `-p:NuGetAudit=false` بدون تعديل ملفات الحزم.

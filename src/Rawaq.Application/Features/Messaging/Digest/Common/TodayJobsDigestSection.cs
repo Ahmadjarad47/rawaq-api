@@ -14,7 +14,7 @@ internal sealed class TodayJobsDigestSection(IRawSql sql) : IDigestSection
     {
         var rows = await sql.QueryAsync<JobsDigestRow>(
             """
-            SELECT kind AS "Kind", count(*) AS "N" FROM operations.jobs
+            SELECT kind AS kind, count(*) AS n FROM operations.jobs
             WHERE job_date = {0}::date AND status <> 'failed' GROUP BY kind ORDER BY kind
             """,
             [day], ct);
