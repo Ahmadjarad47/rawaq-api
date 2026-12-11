@@ -204,6 +204,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Publisher.Fail = false;
     }
 
+
+    /// <summary>
+    /// Starts a part 22 test from nothing but the documented defaults: the messaging reset (templates at their starting texts, no messages or notifications), the two development quotes
+    /// (<c>Q-0001</c> new, <c>Q-0002</c> contacted with a follow-up that is due), the quote settings at 14/2/3/2 and the seven lost reasons active again, with their caches cleared.
+    /// </summary>
+    public async Task ResetQuoteFollowUpAsync()
+    {
+        await ResetMessagingAsync();
+        await ResetSalesAsync();
+        await ExecuteAsync("UPDATE masterdata.settings SET quote_valid_days = 14, quote_followup_days = 2, quote_expiring_days = 3, quote_reminder_max = 2; DELETE FROM masterdata.lookups WHERE kind = 'lost-reason';");
+        await Services.SeedMasterDataAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["quotes", "settings", "master-data", "lookups", "reports", "message-templates", "activities"]);
+    }
     /// <summary>Empties the CRM tables, seeds them again (the development customers, contacts and activity lines), clears their cache entries, the audit, outbox and event stream.</summary>
     public async Task ResetCrmAsync()
     {

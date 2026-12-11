@@ -293,7 +293,7 @@ public sealed class LookupTests(ApiFactory factory) : IAsyncLifetime
         var inactive = await owner.GetFromJsonAsync<JsonElement>("/api/v1/lookups?kind=defect-category&active=false");
         var bad = await owner.GetAsync("/api/v1/lookups?kind=bogus");
 
-        Assert.Equal(50, all.GetArrayLength());
+        Assert.Equal(57, all.GetArrayLength()); // 50 + the 7 lost reasons of part 22
         Assert.Equal(["dimension", "hardware", "finish", "packaging"], active.EnumerateArray().Select(i => i.GetProperty("code").GetString()));
         Assert.Equal("surface", Assert.Single(inactive.EnumerateArray()).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
