@@ -10,6 +10,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Abstractions.Analytics;
+using Rawaq.Application.Abstractions.Notifications;
 using Rawaq.Infrastructure.Analytics;
 using Rawaq.Infrastructure.Authentication;
 using Rawaq.Infrastructure.Caching;
@@ -65,7 +66,7 @@ public static class DependencyInjection
         AddSales(services);
         AddInventory(services);
         AddOperations(services);
-        AddMessaging(services);
+        AddMessaging(services, configuration);
         AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
@@ -234,7 +235,21 @@ public static class DependencyInjection
     }
 
     /// <summary>Part 18: the ChangeMap (topics messages, message-templates).</summary>
-    private static void AddMessaging(IServiceCollection services) => services.AddSingleton<IChangeMap, MessagingChangeMap>();
+    private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<MessagingOptions>(configuration.GetSection(MessagingOptions.Section));
+        services.AddSingleton<IChangeMap, MessagingChangeMap>();
+        services.AddSingleton<IMessagingChannels, MessagingChannels>();
+        services.AddHttpClient(WhatsAppCloudChannel.ClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<IMessageChannel, WhatsAppCloudChannel>();
+        services.AddScoped<IMessageChannel, SmtpEmailChannel>();
+        services.AddSingleton<DailyTaskRunner>();
+        services.AddSingleton<IDailyTaskRunner>(sp => sp.GetRequiredService<DailyTaskRunner>());
+        services.AddHostedService(sp => sp.GetRequiredService<DailyTaskRunner>());
+        services.AddSingleton<OutboundMessageSender>();
+        services.AddHostedService(sp => sp.GetRequiredService<OutboundMessageSender>());
+        services.AddScoped<MessagingSeeder>();
+    }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)
     {

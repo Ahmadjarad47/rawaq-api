@@ -32,6 +32,9 @@ using Rawaq.Application.Features.Identity.Users.Common;
 
 using Rawaq.Application.Features.Assistant.Questions.Common;
 using Rawaq.Application.Features.Assistant.Tools.Common;
+using Rawaq.Application.Abstractions.Notifications;
+using Rawaq.Application.Features.Messaging.Common;
+using Rawaq.Application.Features.Messaging.Digest.Common;
 
 namespace Rawaq.Application;
 
@@ -114,6 +117,23 @@ public static class DependencyInjection
         {
             services.AddSingleton(typeof(IAssistantTool), tool);
         }
+
+        // Messaging (part 18): the notifier, the customer messenger, the cached templates, the access rule of messages, the built-in templates, the digest and its sections, and the daily tasks.
+        services.AddScoped<INotifier, Notifier>();
+        services.AddScoped<ICustomerMessenger, CustomerMessenger>();
+        services.AddScoped<TemplateStore>();
+        services.AddScoped<MessageAccess>();
+        services.AddScoped<MessageTransitions>();
+        services.AddScoped<NotificationVisibility>();
+        services.AddSingleton<IMessageTemplateSource, BuiltInTemplates>();
+        services.AddScoped<DigestBuilder>();
+        services.AddScoped<IDigestSection, OverdueDigestSection>();
+        services.AddScoped<IDigestSection, CollectedYesterdayDigestSection>();
+        services.AddScoped<IDigestSection, LowStockDigestSection>();
+        services.AddScoped<IDigestSection, TodayJobsDigestSection>();
+        services.AddScoped<IDigestSection, NewQuotesDigestSection>();
+        services.AddScoped<IDailyTask, DigestTask>();
+        services.AddScoped<IDailyTask, NotificationsCleanupTask>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();
