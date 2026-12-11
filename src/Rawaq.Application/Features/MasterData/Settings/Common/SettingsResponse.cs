@@ -11,4 +11,5 @@ public sealed record SettingsResponse(
     PlanningSettings Planning,
     CompanyInfo Company,
     MessagingSettingsResponse Messaging,
+    AftersalesSettings Aftersales,
     uint Version);

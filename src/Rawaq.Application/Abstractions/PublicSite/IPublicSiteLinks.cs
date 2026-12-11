@@ -1,0 +1,14 @@
+namespace Rawaq.Application.Abstractions.PublicSite;
+
+/// <summary>
+/// The links to the public site (the setting <c>PublicSite:BaseUrl</c>, no trailing slash). Parts 18 and 25 and the after-sales part build the links they put in messages, QR codes and notifications here,
+/// so the address of the site is configured in one place.
+/// </summary>
+public interface IPublicSiteLinks
+{
+    /// <summary>The site address, for example <c>https://rawaqkw.com</c>.</summary>
+    string BaseUrl { get; }
+
+    /// <summary>The public page of a door: <c>{BaseUrl}/d/{token}</c> (part 19; the QR sticker carries exactly this).</summary>
+    string Door(string token);
+}

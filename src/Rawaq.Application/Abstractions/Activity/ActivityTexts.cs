@@ -85,6 +85,20 @@ public static class ActivityTexts
     public static ActivityText QuoteFromSurvey(string quoteNo, string surveyNo) =>
         new($"عرض سعر جديد {quoteNo} من القياس {surveyNo}", $"New quote {quoteNo} from survey {surveyNo}");
 
+    /// <summary>A service ticket was opened for a door or an order (spec 19, a customer request or the office).</summary>
+    public static ActivityText ServiceTicketCreated(string no, string orderNo) =>
+        new($"طلب صيانة جديد {no} للطلب {orderNo}", $"New service request {no} for order {orderNo}");
+
+    /// <summary>A service visit was scheduled (spec 19 R12).</summary>
+    public static ActivityText ServiceTicketScheduled(string no, DateOnly date) =>
+        new($"تمت جدولة زيارة الصيانة {no} في {date:yyyy-MM-dd}", $"Service visit {no} scheduled on {date:yyyy-MM-dd}");
+
+    /// <summary>A service ticket was completed (spec 19 R11).</summary>
+    public static ActivityText ServiceTicketDone(string no) => new($"تم إنجاز طلب الصيانة {no}", $"Service request {no} completed");
+
+    /// <summary>A service ticket was closed without a visit (spec 19 R13).</summary>
+    public static ActivityText ServiceTicketClosed(string no) => new($"تم إغلاق طلب الصيانة {no}", $"Service request {no} closed");
+
     /// <summary>Money as the front end shows it: three decimals, then the currency.</summary>
     public static string Money(decimal amount, string currency) =>
         $"{amount.ToString("0.000", CultureInfo.InvariantCulture)} {currency}";

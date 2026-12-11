@@ -71,7 +71,7 @@ public static class DependencyInjection
         AddOperations(services);
         AddOps(services, configuration);
         AddMessaging(services, configuration);
-        AddAftersales(services);
+        AddAftersales(services, configuration);
         AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
@@ -255,9 +255,11 @@ public static class DependencyInjection
     }
 
     /// <summary>Part 19: the ChangeMap (topics door-units, service-tickets) and the development seeder.</summary>
-    private static void AddAftersales(IServiceCollection services)
+    private static void AddAftersales(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IChangeMap, Rawaq.Infrastructure.Aftersales.AftersalesChangeMap>();
+        services.AddScoped<AftersalesSeeder>();
+        services.AddSingleton<Rawaq.Application.Abstractions.PublicSite.IPublicSiteLinks>(_ => new Rawaq.Infrastructure.PublicSite.PublicSiteLinks(configuration["PublicSite:BaseUrl"] ?? string.Empty));
     }
 
     /// <summary>Part 18: the ChangeMap (topics messages, message-templates).</summary>

@@ -53,6 +53,11 @@ internal static class OrderReader
             ? await db.ContractProjects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new OrderProjectRef(p.Id, p.No, p.Name)).FirstOrDefaultAsync(cancellationToken)
             : null;
 
+        var doorUnits = await db.DoorUnits.AsNoTracking().Where(u => u.OrderId == id).GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Ends = g.Max(u => (DateOnly?)u.WarrantyEndsOn) }).FirstOrDefaultAsync(cancellationToken);
+        var openTickets = await db.ServiceTickets.AsNoTracking()
+            .CountAsync(t => t.OrderId == id && (t.Status == Rawaq.Domain.Aftersales.ServiceTicketStatus.Open || t.Status == Rawaq.Domain.Aftersales.ServiceTicketStatus.Scheduled), cancellationToken);
+
         return new OrderResponse(
             root.Id,
             root.No,
@@ -79,6 +84,7 @@ internal static class OrderReader
             payments,
             quote,
             project,
+            new OrderDoorUnitsSummary(doorUnits?.Count ?? 0, doorUnits?.Ends, openTickets),
             root.Phase,
             root.StageChangedAt,
             root.CompletedAt,

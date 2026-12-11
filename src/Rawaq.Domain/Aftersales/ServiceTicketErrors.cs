@@ -38,6 +38,10 @@ public static class ServiceTicketErrors
     /// <summary>R14: the order does not exist.</summary>
     public static readonly Error OrderNotFound = Error.Failure("ServiceTicket.OrderNotFound", "الطلب غير موجود.");
 
+    /// <summary>One live ticket per door: the door already has an open or scheduled ticket (<c>ticketNo</c> says which).</summary>
+    public static Error AlreadyOpen(string ticketNo) =>
+        Error.Conflict("ServiceTicket.AlreadyOpen", "لهذا الباب طلب صيانة قائم. عدّله أو أنهِه قبل فتح طلب جديد.").WithExtension("ticketNo", ticketNo);
+
     /// <summary>R15.</summary>
     public static readonly Error NotDeletable = Error.Conflict("ServiceTicket.NotDeletable", "يُحذف الطلب المفتوح أو الملغى الذي لا زيارة له فقط.");
 
