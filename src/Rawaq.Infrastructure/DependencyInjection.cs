@@ -71,6 +71,7 @@ public static class DependencyInjection
         AddOperations(services);
         AddOps(services, configuration);
         AddMessaging(services, configuration);
+        AddAftersales(services);
         AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
@@ -251,6 +252,12 @@ public static class DependencyInjection
         services.AddSingleton<AnalyticsRollup>();
         services.AddHostedService<AnalyticsRollupJob>();
         services.AddHostedService<DevTrafficGenerator>();
+    }
+
+    /// <summary>Part 19: the ChangeMap (topics door-units, service-tickets) and the development seeder.</summary>
+    private static void AddAftersales(IServiceCollection services)
+    {
+        services.AddSingleton<IChangeMap, Rawaq.Infrastructure.Aftersales.AftersalesChangeMap>();
     }
 
     /// <summary>Part 18: the ChangeMap (topics messages, message-templates).</summary>

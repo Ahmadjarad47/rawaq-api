@@ -24,6 +24,333 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Rawaq.Domain.Aftersales.DoorUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Family")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("family");
+
+                    b.Property<short?>("Height")
+                        .HasColumnType("smallint")
+                        .HasColumnName("height");
+
+                    b.Property<Guid?>("InstalledByTeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installed_by_team_id");
+
+                    b.Property<DateOnly>("InstalledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("installed_on");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("line_no");
+
+                    b.Property<short>("MaintenanceCycles")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("maintenance_cycles");
+
+                    b.Property<DateOnly?>("NextMaintenanceOn")
+                        .HasColumnType("date")
+                        .HasColumnName("next_maintenance_on");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductNameAr")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("product_name_ar");
+
+                    b.Property<string>("ProductNameEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("product_name_en");
+
+                    b.Property<string>("PublicToken")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("public_token")
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<short>("UnitNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("unit_no");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("WarrantyEndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("warranty_ends_on");
+
+                    b.Property<short>("WarrantyMonths")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warranty_months");
+
+                    b.Property<short?>("Width")
+                        .HasColumnType("smallint")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_door_units");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_door_units_code");
+
+                    b.HasIndex("NextMaintenanceOn")
+                        .HasDatabaseName("ix_door_units_next_maintenance")
+                        .HasFilter("active AND next_maintenance_on IS NOT NULL");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_door_units_order");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_door_units_product");
+
+                    b.HasIndex("PublicToken")
+                        .IsUnique()
+                        .HasDatabaseName("ux_door_units_public_token");
+
+                    b.HasIndex("InstalledByTeamId", "InstalledOn")
+                        .HasDatabaseName("ix_door_units_team_installed");
+
+                    b.HasIndex("OrderId", "LineNo", "UnitNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_door_units_order_line_unit");
+
+                    b.ToTable("door_units", "aftersales", t =>
+                        {
+                            t.HasCheckConstraint("ck_door_units_line_unit", "line_no >= 1 AND unit_no >= 1");
+
+                            t.HasCheckConstraint("ck_door_units_maintenance_cycles", "maintenance_cycles >= 0");
+
+                            t.HasCheckConstraint("ck_door_units_public_token", "public_token ~ '^[0-9a-f]{32}$'");
+
+                            t.HasCheckConstraint("ck_door_units_warranty_months", "warranty_months BETWEEN 0 AND 120");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Aftersales.ServiceTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("ChargeAmount")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("charge_amount");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("contact_name");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("contact_phone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("done_at");
+
+                    b.Property<Guid?>("DoorUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("door_unit_id");
+
+                    b.Property<bool>("InWarranty")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_warranty");
+
+                    b.Property<string>("No")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("no");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("PhoneDigits")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("contact_phone_digits")
+                        .HasComputedColumnSql("regexp_replace(contact_phone, '[^0-9]', '', 'g')", true)
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("StaffNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("staff_note");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly?>("VisitDate")
+                        .HasColumnType("date")
+                        .HasColumnName("visit_date");
+
+                    b.Property<string>("VisitWindow")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("visit_window");
+
+                    b.HasKey("Id")
+                        .HasName("pk_service_tickets");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_service_tickets_created");
+
+                    b.HasIndex("DoorUnitId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_service_tickets_live_door")
+                        .HasFilter("status IN ('open','scheduled') AND door_unit_id IS NOT NULL");
+
+                    b.HasIndex("No")
+                        .IsUnique()
+                        .HasDatabaseName("ux_service_tickets_no");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_service_tickets_order");
+
+                    b.HasIndex("Status", "VisitDate")
+                        .HasDatabaseName("ix_service_tickets_status_visit");
+
+                    b.HasIndex("TeamId", "VisitDate")
+                        .HasDatabaseName("ix_service_tickets_team_visit");
+
+                    b.ToTable("service_tickets", "aftersales", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_tickets_charge", "charge_amount IS NULL OR charge_amount >= 0");
+
+                            t.HasCheckConstraint("ck_service_tickets_charge_warranty", "charge_amount IS NULL OR charge_amount = 0 OR NOT in_warranty");
+
+                            t.HasCheckConstraint("ck_service_tickets_contact_name", "char_length(contact_name) BETWEEN 2 AND 80");
+
+                            t.HasCheckConstraint("ck_service_tickets_description", "char_length(description) BETWEEN 10 AND 1000");
+
+                            t.HasCheckConstraint("ck_service_tickets_resolution_note", "resolution_note IS NULL OR char_length(resolution_note) <= 500");
+
+                            t.HasCheckConstraint("ck_service_tickets_scheduled", "status <> 'scheduled' OR (visit_date IS NOT NULL AND visit_window IS NOT NULL AND team_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_service_tickets_source", "source IN ('public','staff')");
+
+                            t.HasCheckConstraint("ck_service_tickets_staff_note", "staff_note IS NULL OR char_length(staff_note) <= 500");
+
+                            t.HasCheckConstraint("ck_service_tickets_status", "status IN ('open','scheduled','done','closed','cancelled')");
+
+                            t.HasCheckConstraint("ck_service_tickets_visit_window", "visit_window IS NULL OR visit_window IN ('am','pm')");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Analytics.PageHit", b =>
                 {
                     b.Property<DateTimeOffset>("At")
@@ -739,7 +1066,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("activities", "crm", t =>
                         {
-                            t.HasCheckConstraint("ck_activities_kind", "kind IN ('order','stage','payment','quote','customer','stock','production','quality','delivery','survey','project')");
+                            t.HasCheckConstraint("ck_activities_kind", "kind IN ('order','stage','payment','quote','customer','stock','production','quality','delivery','survey','project','service')");
 
                             t.HasCheckConstraint("ck_activities_text", "char_length(text) <= 300");
                         });
@@ -1126,7 +1453,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("role_permissions", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_role_permissions_perm", "perm ~ '^(dashboard|quotes|orders|customers|catalog|contacts|stock|bom|purchasing|vouchers|production|quality|delivery|accounting|assistant|users|setup)[.](view|create|edit|delete|approve|export)$'");
+                            t.HasCheckConstraint("ck_role_permissions_perm", "perm ~ '^(dashboard|quotes|orders|customers|catalog|contacts|stock|bom|purchasing|vouchers|production|quality|delivery|accounting|assistant|users|setup|aftersales)[.](view|create|edit|delete|approve|export)$'");
                         });
                 });
 
@@ -1406,7 +1733,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("user_permission_overrides", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_user_permission_overrides_perm", "perm ~ '^(dashboard|quotes|orders|customers|catalog|contacts|stock|bom|purchasing|vouchers|production|quality|delivery|accounting|assistant|users|setup)[.](view|create|edit|delete|approve|export)$'");
+                            t.HasCheckConstraint("ck_user_permission_overrides_perm", "perm ~ '^(dashboard|quotes|orders|customers|catalog|contacts|stock|bom|purchasing|vouchers|production|quality|delivery|accounting|assistant|users|setup|aftersales)[.](view|create|edit|delete|approve|export)$'");
                         });
                 });
 
@@ -2062,6 +2389,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(4,1)")
                         .HasColumnName("hours_per_day");
 
+                    b.Property<short>("MaintenanceIntervalMonths")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)12)
+                        .HasColumnName("maintenance_interval_months");
+
                     b.Property<int>("MaxH")
                         .HasColumnType("integer")
                         .HasColumnName("max_h");
@@ -2123,6 +2456,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(0m)
                         .HasColumnName("wait_hours");
 
+                    b.Property<short>("WarrantyDefaultMonths")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)12)
+                        .HasColumnName("warranty_default_months");
+
                     b.PrimitiveCollection<short[]>("WorkingDays")
                         .IsRequired()
                         .HasColumnType("smallint[]")
@@ -2157,6 +2496,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_settings_hours_per_day", "hours_per_day BETWEEN 1 AND 24");
 
+                            t.HasCheckConstraint("ck_settings_maintenance_interval_months", "maintenance_interval_months BETWEEN 0 AND 60");
+
                             t.HasCheckConstraint("ck_settings_min_lead_days", "min_lead_days BETWEEN 0 AND 120");
 
                             t.HasCheckConstraint("ck_settings_presets", "jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= 20");
@@ -2170,6 +2511,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_settings_sizes", "min_w > 0 AND min_h > 0 AND min_w < max_w AND min_h < max_h");
 
                             t.HasCheckConstraint("ck_settings_wait_hours", "wait_hours BETWEEN 0 AND 240");
+
+                            t.HasCheckConstraint("ck_settings_warranty_default_months", "warranty_default_months BETWEEN 0 AND 120");
 
                             t.HasCheckConstraint("ck_settings_working_days", "cardinality(working_days) BETWEEN 1 AND 7 AND working_days <@ ARRAY[0,1,2,3,4,5,6]::smallint[]");
                         });
@@ -2299,6 +2642,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<short?>("WarrantyMonths")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warranty_months");
+
                     b.HasKey("Id")
                         .HasName("pk_lookups");
 
@@ -2342,6 +2689,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_lookups_shape", "shape IS NULL OR shape IN ('plain','engraved','modern','decorative','concealed','sliding','luxury','glass')");
 
                             t.HasCheckConstraint("ck_lookups_sort_order", "sort_order >= 0");
+
+                            t.HasCheckConstraint("ck_lookups_warranty_months", "warranty_months IS NULL OR (kind = 'door-family' AND warranty_months BETWEEN 0 AND 120)");
                         });
                 });
 
@@ -2750,7 +3099,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_notifications_link", "link IS NULL OR link LIKE '/admin/%'");
 
-                            t.HasCheckConstraint("ck_notifications_permission", "audience_permission IS NULL OR audience_permission ~ '^(dashboard|quotes|orders|customers|catalog|contacts|stock|bom|purchasing|vouchers|production|quality|delivery|accounting|assistant|users|setup)[.](view|create|edit|delete|approve|export)$'");
+                            t.HasCheckConstraint("ck_notifications_permission", "audience_permission IS NULL OR audience_permission ~ '^(dashboard|quotes|orders|customers|catalog|contacts|stock|bom|purchasing|vouchers|production|quality|delivery|accounting|assistant|users|setup|aftersales)[.](view|create|edit|delete|approve|export)$'");
 
                             t.HasCheckConstraint("ck_notifications_severity", "severity IN ('info','warn','bad')");
 
@@ -4585,6 +4934,51 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_messages_type", "type IN ('change','activity','session-revoked','notification')");
                         });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Aftersales.DoorUnit", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Operations.Team", null)
+                        .WithMany()
+                        .HasForeignKey("InstalledByTeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_door_units_teams_installed_by_team_id");
+
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_door_units_orders_order_id");
+
+                    b.HasOne("Rawaq.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_door_units_products_product_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Aftersales.ServiceTicket", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Aftersales.DoorUnit", null)
+                        .WithMany()
+                        .HasForeignKey("DoorUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_service_tickets_door_units_door_unit_id");
+
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_tickets_orders_order_id");
+
+                    b.HasOne("Rawaq.Domain.Operations.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_service_tickets_teams_team_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Assistant.Conversation", b =>

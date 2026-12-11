@@ -1,3 +1,4 @@
+using Rawaq.Domain.Aftersales;
 using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
@@ -106,6 +107,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Activity> Activities => Set<Activity>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<DoorUnit> DoorUnits => Set<DoorUnit>();
+
+    public DbSet<ServiceTicket> ServiceTickets => Set<ServiceTicket>();
 
     public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 

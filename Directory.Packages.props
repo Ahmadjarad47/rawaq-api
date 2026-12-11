@@ -42,6 +42,9 @@
     <!-- QuestPDF Community license: free while the company's annual revenue is under 1M USD (spec 13 decision 1). -->
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="ClosedXML" Version="0.105.0" />
+    <!-- Part 19: the QR code of the door sticker (MIT) and, in the tests only, the reader that proves it decodes (Apache 2.0). -->
+    <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
 
   <ItemGroup Label="AI">

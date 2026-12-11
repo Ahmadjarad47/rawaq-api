@@ -32,6 +32,11 @@ public static class SettingsErrors
         Error.Validation("Settings.MessagingInvalid", "إعدادات التنبيهات غير صحيحة: ساعة المهام من 0 إلى 23، ولغة رسائل العملاء ar أو en.")
             .WithExtension("failedRules", failedRules);
 
+    /// <summary>R4 (part 19). Rules: <c>warrantyDefaultMonths</c> (0 to 120), <c>maintenanceIntervalMonths</c> (0 to 60, 0 is off).</summary>
+    public static Error AftersalesInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.AftersalesInvalid", "إعدادات ما بعد البيع غير صحيحة: مدة الضمان الافتراضية من 0 إلى 120 شهراً، وفترة الصيانة من 0 إلى 60 شهراً (0 يوقف التذكير).")
+            .WithExtension("failedRules", failedRules);
+
     /// <summary>R10 (part 13). Rules: <c>name</c> (Arabic and English, 2 to 120), <c>address</c> (300), <c>crNo</c> (40), <c>note</c> (500).</summary>
     public static Error CompanyInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.CompanyInvalid", "بيانات الشركة غير صحيحة: الاسم بالعربية والإنجليزية من 2 إلى 120 حرفاً، والعنوان حتى 300، والسجل التجاري حتى 40، والملاحظة حتى 500.")

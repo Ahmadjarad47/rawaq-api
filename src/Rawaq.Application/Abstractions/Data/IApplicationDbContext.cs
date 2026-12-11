@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Rawaq.Domain.Aftersales;
 using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
@@ -91,6 +92,10 @@ public interface IApplicationDbContext
 
     /// <summary>Read only: the backup container writes the runs with psql (part 26).</summary>
     DbSet<BackupRun> BackupRuns { get; }
+
+    DbSet<DoorUnit> DoorUnits { get; }
+
+    DbSet<ServiceTicket> ServiceTickets { get; }
 
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;

@@ -34,6 +34,8 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             t.HasCheckConstraint("ck_settings_default_supplier_lead_days", "default_supplier_lead_days BETWEEN 0 AND 365");
             t.HasCheckConstraint("ck_settings_daily_tasks_hour", "daily_tasks_hour BETWEEN 0 AND 23");
             t.HasCheckConstraint("ck_settings_customer_message_lang", "customer_message_lang IN ('ar','en')");
+            t.HasCheckConstraint("ck_settings_warranty_default_months", "warranty_default_months BETWEEN 0 AND 120");
+            t.HasCheckConstraint("ck_settings_maintenance_interval_months", "maintenance_interval_months BETWEEN 0 AND 60");
         });
 
         builder.HasKey(s => s.Id);
@@ -62,6 +64,8 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.DigestEnabled).HasDefaultValue(true);
         builder.Property(s => s.DigestEmail).HasDefaultValue(false);
         builder.Property(s => s.CustomerMessageLang).HasMaxLength(2).HasDefaultValue("ar");
+        builder.Property(s => s.WarrantyDefaultMonths).HasDefaultValue((short)12);
+        builder.Property(s => s.MaintenanceIntervalMonths).HasDefaultValue((short)12);
 
         // A small value that is always read whole, never queried inside: a json array of {w, h}.
         builder.Property(s => s.Presets)

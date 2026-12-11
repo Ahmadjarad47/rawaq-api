@@ -14,4 +14,5 @@ public enum ActivityKind
     Delivery = 8,
     Survey = 9,
     Project = 10,
+    Service = 11,
 }

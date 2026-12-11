@@ -239,15 +239,16 @@ public sealed class PermissionTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_permission_catalog_lists_17_modules_and_6_actions_in_front_end_order()
+    public async Task The_permission_catalog_lists_18_modules_and_6_actions_in_front_end_order()
     {
         using var client = await factory.SignedInClientAsync("dana@rawaq.example");
 
         var catalog = await IdentityApi.JsonAsync(await client.GetAsync("/api/v1/permissions"));
 
-        Assert.Equal(17, catalog.GetProperty("modules").GetArrayLength());
+        Assert.Equal(18, catalog.GetProperty("modules").GetArrayLength());
         Assert.Equal("dashboard", catalog.GetProperty("modules")[0].GetString());
         Assert.Equal("setup", catalog.GetProperty("modules")[16].GetString());
+        Assert.Equal("aftersales", catalog.GetProperty("modules")[17].GetString());
         Assert.Equal(["view", "create", "edit", "delete", "approve", "export"], catalog.GetProperty("actions").EnumerateArray().Select(a => a.GetString()!).ToArray());
     }
 

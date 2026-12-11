@@ -83,6 +83,14 @@ public sealed partial class AppSettings : AuditableEntity
 
     public MessagingSettings Messaging => new(DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang);
 
+    /// <summary>Part 19: the warranty months of a door whose family has none (0 to 120).</summary>
+    public short WarrantyDefaultMonths { get; private set; } = 12;
+
+    /// <summary>Part 19: the months between maintenance reminders (0 to 60, 0 is off).</summary>
+    public short MaintenanceIntervalMonths { get; private set; } = 12;
+
+    public AftersalesSettings Aftersales => new(WarrantyDefaultMonths, MaintenanceIntervalMonths);
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
@@ -295,6 +303,34 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         (DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang) = ((short)messaging.DailyTasksHour, messaging.DigestEnabled, messaging.DigestEmail, messaging.CustomerMessageLang);
+        return Result.Success();
+    }
+
+    /// <summary>R4 (part 19): <c>warrantyDefaultMonths</c> 0..120, <c>maintenanceIntervalMonths</c> 0..60.</summary>
+    public static IReadOnlyList<string> FailedAftersalesRules(AftersalesSettings a)
+    {
+        var failed = new List<string>();
+        if (a.WarrantyDefaultMonths is < 0 or > AftersalesSettings.MaxWarrantyMonths)
+        {
+            failed.Add("warrantyDefaultMonths");
+        }
+
+        if (a.MaintenanceIntervalMonths is < 0 or > AftersalesSettings.MaxMaintenanceIntervalMonths)
+        {
+            failed.Add("maintenanceIntervalMonths");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateAftersales(AftersalesSettings aftersales)
+    {
+        if (FailedAftersalesRules(aftersales) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.AftersalesInvalid(failed);
+        }
+
+        (WarrantyDefaultMonths, MaintenanceIntervalMonths) = ((short)aftersales.WarrantyDefaultMonths, (short)aftersales.MaintenanceIntervalMonths);
         return Result.Success();
     }
 
