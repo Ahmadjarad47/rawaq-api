@@ -36,4 +36,9 @@ public static class SettingsErrors
     public static Error CompanyInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.CompanyInvalid", "بيانات الشركة غير صحيحة: الاسم بالعربية والإنجليزية من 2 إلى 120 حرفاً، والعنوان حتى 300، والسجل التجاري حتى 40، والملاحظة حتى 500.")
             .WithExtension("failedRules", failedRules);
+
+    /// <summary>R16 (part 22). Rules: <c>quoteValidDays</c> (1 to 90), <c>quoteFollowupDays</c> (1 to 30), <c>quoteExpiringDays</c> (0 to 14), <c>quoteReminderMax</c> (0 to 5).</summary>
+    public static Error QuotesInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.QuotesInvalid", "إعدادات العروض غير صحيحة: الصلاحية من 1 إلى 90 يوماً، والمتابعة من 1 إلى 30، والتنبيه قبل الانتهاء من 0 إلى 14، والتذكيرات من 0 إلى 5.")
+            .WithExtension("failedRules", failedRules);
 }

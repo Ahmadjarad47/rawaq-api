@@ -39,7 +39,8 @@ internal sealed partial class CreatePublicQuoteCommandHandler(
         }
 
         var number = await numbers.NextAsync(QuoteScope, 0, cancellationToken);
-        var created = Quote.Create(Quote.FormatNo(number), draft, priced.Value, clock.UtcNow);
+        var terms = await QuoteSettingsReader.LoadAsync(db, cancellationToken);
+        var created = Quote.Create(Quote.FormatNo(number), draft, priced.Value, clock.UtcNow, schedule: QuoteSchedule.For(clock.Today, terms.ValidDays, terms.FollowupDays));
         if (created.IsFailure)
         {
             return created.Error;

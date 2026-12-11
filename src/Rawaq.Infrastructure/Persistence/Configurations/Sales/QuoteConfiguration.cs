@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Rawaq.Domain.Crm;
+using Rawaq.Domain.MasterData;
 using Rawaq.Domain.Operations;
 using Rawaq.Domain.Sales;
 using Rawaq.Infrastructure.Persistence.Auditing;
@@ -22,6 +23,10 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
             t.HasCheckConstraint("ck_quotes_phone_digits", $"length(phone_digits) >= {Quote.MinPhoneDigits}");
             t.HasCheckConstraint("ck_quotes_total", "total >= 0");
             t.HasCheckConstraint("ck_quotes_door_count", "door_count >= 0");
+            t.HasCheckConstraint("ck_quotes_lost_reason", "lost_reason IS NULL OR status = 'lost'");
+            t.HasCheckConstraint("ck_quotes_follow_up", "follow_up_at IS NULL OR status IN ('new','contacted')");
+            t.HasCheckConstraint("ck_quotes_lost_note", $"lost_note IS NULL OR char_length(lost_note) <= {Quote.NoteMaxLength}");
+            t.HasCheckConstraint("ck_quotes_reminders_sent", "reminders_sent >= 0");
 
             // converted and an order always go together (the foreign key to sales.orders RESTRICT is below, added with the orders part, 06).
             t.HasCheckConstraint("ck_quotes_converted_order", "(status = 'converted') = (order_id IS NOT NULL)");
@@ -38,6 +43,11 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         builder.Property(q => q.Status).HasConversion<KebabCaseEnumConverter<QuoteStatus>>().HasMaxLength(16);
         builder.Property(q => q.Eta).HasColumnType("date");
         builder.Property(q => q.Total).HasPrecision(12, 3);
+        builder.Property(q => q.ValidUntil).HasColumnType("date");
+        builder.Property(q => q.FollowUpAt).HasColumnType("date");
+        builder.Property(q => q.LostReason).HasMaxLength(LookupCode.MaxLength);
+        builder.Property(q => q.LostNote).HasMaxLength(Quote.NoteMaxLength);
+        builder.Property(q => q.RemindersSent).HasDefaultValue((short)0);
 
         builder.Property<string>("PhoneDigits").HasColumnName("phone_digits")
             .HasComputedColumnSql("regexp_replace(phone, '[^0-9]', '', 'g')", stored: true)
@@ -57,5 +67,7 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         builder.HasIndex(q => q.CreatedAt).IsDescending(true);
         builder.HasIndex(q => q.OrderId).IsUnique().HasFilter("order_id IS NOT NULL");
         builder.HasIndex(q => q.SurveyId).HasFilter("survey_id IS NOT NULL").HasDatabaseName("ix_quotes_survey");
+        builder.HasIndex(q => q.FollowUpAt).HasFilter("status IN ('new','contacted')").HasDatabaseName("ix_quotes_follow_up");
+        builder.HasIndex(q => q.ValidUntil).HasFilter("status IN ('new','contacted')").HasDatabaseName("ix_quotes_valid_until");
     }
 }

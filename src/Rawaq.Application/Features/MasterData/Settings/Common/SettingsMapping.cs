@@ -10,5 +10,6 @@ internal static class SettingsMapping
             settings.Sizes, settings.Presets, settings.Contact, settings.Production, settings.Planning, settings.Company,
             new MessagingSettingsResponse(
                 settings.DailyTasksHour, settings.DigestEnabled, settings.DigestEmail, settings.CustomerMessageLang, MessagingChannelStatus.WhatsApp, MessagingChannelStatus.Email),
+            new QuoteSettingsResponse(settings.QuoteValidDays, settings.QuoteFollowupDays, settings.QuoteExpiringDays, settings.QuoteReminderMax),
             settings.Version);
 }

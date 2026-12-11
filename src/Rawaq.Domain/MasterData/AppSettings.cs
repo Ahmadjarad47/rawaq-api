@@ -81,7 +81,17 @@ public sealed partial class AppSettings : AuditableEntity
 
     public string CustomerMessageLang { get; private set; } = "ar";
 
+    public short QuoteValidDays { get; private set; } = 14;
+
+    public short QuoteFollowupDays { get; private set; } = 2;
+
+    public short QuoteExpiringDays { get; private set; } = 3;
+
+    public short QuoteReminderMax { get; private set; } = 2;
+
     public MessagingSettings Messaging => new(DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang);
+
+    public QuoteSettings Quotes => new(QuoteValidDays, QuoteFollowupDays, QuoteExpiringDays, QuoteReminderMax);
 
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
@@ -285,6 +295,44 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         return failed;
+    }
+
+    /// <summary>R16 (part 22): <c>quoteValidDays</c> 1..90, <c>quoteFollowupDays</c> 1..30, <c>quoteExpiringDays</c> 0..14, <c>quoteReminderMax</c> 0..5.</summary>
+    public static IReadOnlyList<string> FailedQuoteRules(QuoteSettings q)
+    {
+        var failed = new List<string>();
+        if (q.ValidDays is < 1 or > 90)
+        {
+            failed.Add("quoteValidDays");
+        }
+
+        if (q.FollowupDays is < 1 or > 30)
+        {
+            failed.Add("quoteFollowupDays");
+        }
+
+        if (q.ExpiringDays is < 0 or > 14)
+        {
+            failed.Add("quoteExpiringDays");
+        }
+
+        if (q.ReminderMax is < 0 or > 5)
+        {
+            failed.Add("quoteReminderMax");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateQuotes(QuoteSettings quotes)
+    {
+        if (FailedQuoteRules(quotes) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.QuotesInvalid(failed);
+        }
+
+        (QuoteValidDays, QuoteFollowupDays, QuoteExpiringDays, QuoteReminderMax) = ((short)quotes.ValidDays, (short)quotes.FollowupDays, (short)quotes.ExpiringDays, (short)quotes.ReminderMax);
+        return Result.Success();
     }
 
     public Result UpdateMessaging(MessagingSettings messaging)

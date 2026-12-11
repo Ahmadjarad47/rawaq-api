@@ -4,6 +4,7 @@ using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Sales.Quotes.Common;
 using Rawaq.Domain.Common;
+using Rawaq.Domain.MasterData;
 using Rawaq.Domain.Sales;
 
 namespace Rawaq.Application.Features.Sales.Quotes.Commands.ChangeQuoteStatus;
@@ -24,7 +25,17 @@ internal sealed class ChangeQuoteStatusCommandHandler(IApplicationDbContext db, 
             return Error.StaleVersion;
         }
 
-        if (quote.ChangeStatus(command.Status, clock.UtcNow, out var changed) is { IsFailure: true } refused)
+        // R5: a loss needs a code of the active lost-reason lookup (checked here because the lookup is not the domain's).
+        var reason = command.LostReason?.Trim();
+        if (command.Status == QuoteStatus.Lost && quote.IsOpen && !string.IsNullOrEmpty(reason)
+            && !await db.Lookups.AsNoTracking().AnyAsync(l => l.Kind == LookupKinds.LostReason && l.Code == reason && l.Active, cancellationToken))
+        {
+            return QuoteErrors.LostReasonUnknown;
+        }
+
+        var settings = await QuoteSettingsReader.LoadAsync(db, cancellationToken);
+        var change = new QuoteStatusChange(clock.UtcNow, clock.Today, settings.FollowupDays, reason, command.LostNote);
+        if (quote.ChangeStatus(command.Status, change, out var changed) is { IsFailure: true } refused)
         {
             return refused.Error;
         }
@@ -34,9 +45,6 @@ internal sealed class ChangeQuoteStatusCommandHandler(IApplicationDbContext db, 
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        var survey = quote.SurveyId is { } surveyId
-            ? await db.Surveys.AsNoTracking().Where(s => s.Id == surveyId).Select(s => new QuoteSurveyRef(s.Id, s.No)).FirstOrDefaultAsync(cancellationToken)
-            : null;
-        return quote.ToResponse(survey: survey);
+        return await QuoteResponses.BuildAsync(db, quote, clock.Today, cancellationToken);
     }
 }

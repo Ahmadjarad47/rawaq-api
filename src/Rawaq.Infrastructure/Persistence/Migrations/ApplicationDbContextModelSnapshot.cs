@@ -2089,6 +2089,30 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("presets");
 
+                    b.Property<short>("QuoteExpiringDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)3)
+                        .HasColumnName("quote_expiring_days");
+
+                    b.Property<short>("QuoteFollowupDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)2)
+                        .HasColumnName("quote_followup_days");
+
+                    b.Property<short>("QuoteReminderMax")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)2)
+                        .HasColumnName("quote_reminder_max");
+
+                    b.Property<short>("QuoteValidDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)14)
+                        .HasColumnName("quote_valid_days");
+
                     b.Property<decimal>("ReworkPct")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(5, 2)
@@ -2160,6 +2184,14 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_settings_min_lead_days", "min_lead_days BETWEEN 0 AND 120");
 
                             t.HasCheckConstraint("ck_settings_presets", "jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= 20");
+
+                            t.HasCheckConstraint("ck_settings_quote_expiring_days", "quote_expiring_days BETWEEN 0 AND 14");
+
+                            t.HasCheckConstraint("ck_settings_quote_followup_days", "quote_followup_days BETWEEN 1 AND 30");
+
+                            t.HasCheckConstraint("ck_settings_quote_reminder_max", "quote_reminder_max BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("ck_settings_quote_valid_days", "quote_valid_days BETWEEN 1 AND 90");
 
                             t.HasCheckConstraint("ck_settings_rework_pct", "rework_pct BETWEEN 0 AND 50");
 
@@ -2329,7 +2361,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_lookups_hex", "hex IS NULL OR hex ~ '^#[0-9A-Fa-f]{6}$'");
 
-                            t.HasCheckConstraint("ck_lookups_kind", "kind IN ('door-type','door-family','door-color','accessory','customer-type','stock-category','defect-category','check-item','sector')");
+                            t.HasCheckConstraint("ck_lookups_kind", "kind IN ('door-type','door-family','door-color','accessory','customer-type','stock-category','defect-category','check-item','sector','lost-reason')");
 
                             t.HasCheckConstraint("ck_lookups_material", "material IS NULL OR material IN ('PVC','WPVC')");
 
@@ -4274,6 +4306,24 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("eta");
 
+                    b.Property<DateOnly?>("FollowUpAt")
+                        .HasColumnType("date")
+                        .HasColumnName("follow_up_at");
+
+                    b.Property<DateTimeOffset?>("LastContactAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_contact_at");
+
+                    b.Property<string>("LostNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("lost_note");
+
+                    b.Property<string>("LostReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("lost_reason");
+
                     b.Property<string>("No")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -4301,6 +4351,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnName("phone_digits")
                         .HasComputedColumnSql("regexp_replace(phone, '[^0-9]', '', 'g')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<short>("RemindersSent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("reminders_sent");
 
                     b.Property<string>("Source")
                         .IsRequired()
@@ -4335,6 +4391,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<DateOnly>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -4347,6 +4407,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedAt")
                         .IsDescending()
                         .HasDatabaseName("ix_quotes_created_at");
+
+                    b.HasIndex("FollowUpAt")
+                        .HasDatabaseName("ix_quotes_follow_up")
+                        .HasFilter("status IN ('new','contacted')");
 
                     b.HasIndex("No")
                         .IsUnique()
@@ -4361,6 +4425,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_quotes_survey")
                         .HasFilter("survey_id IS NOT NULL");
 
+                    b.HasIndex("ValidUntil")
+                        .HasDatabaseName("ix_quotes_valid_until")
+                        .HasFilter("status IN ('new','contacted')");
+
                     b.HasIndex("Status", "CreatedAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_quotes_status_created_at");
@@ -4373,7 +4441,15 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_quotes_door_count", "door_count >= 0");
 
+                            t.HasCheckConstraint("ck_quotes_follow_up", "follow_up_at IS NULL OR status IN ('new','contacted')");
+
+                            t.HasCheckConstraint("ck_quotes_lost_note", "lost_note IS NULL OR char_length(lost_note) <= 300");
+
+                            t.HasCheckConstraint("ck_quotes_lost_reason", "lost_reason IS NULL OR status = 'lost'");
+
                             t.HasCheckConstraint("ck_quotes_phone_digits", "length(phone_digits) >= 8");
+
+                            t.HasCheckConstraint("ck_quotes_reminders_sent", "reminders_sent >= 0");
 
                             t.HasCheckConstraint("ck_quotes_source", "source IN ('configurator','contact','survey')");
 
