@@ -58,15 +58,18 @@ public sealed class SurveySheetPdfDocument(SurveySheetDocument sheet) : IDocumen
                 }
 
                 column.Item().PaddingTop(14).Element(OpeningsTable);
-                column.Item().PaddingTop(16).ShowEntire().Element(Summary);
-                column.Item().PaddingTop(26).ShowEntire().Element(Signatures);
+                column.Item().PaddingTop(16).ShowEntire().Column(end =>
+                {
+                    end.Item().Element(Summary);
+                    end.Item().PaddingTop(24).Element(Signatures);
+                });
             });
             page.Footer().Element(Footer);
 
             if (sheet.Status == SurveyStatus.Draft)
             {
-                page.Foreground().AlignCenter().AlignMiddle().OffsetX(Arabic ? -150 : -190).OffsetY(Arabic ? 120 : 140).Rotate(-32)
-                    .Text(_t.DraftMark).FontFamily(DocumentTheme.HeadingFont).FontSize(Arabic ? 120 : 100).Bold().FontColor(WatermarkColor);
+                page.Foreground().AlignCenter().AlignMiddle().OffsetX(Arabic ? -20 : -70).OffsetY(Arabic ? 150 : 130).Rotate(-32)
+                    .Text(_t.DraftMark).FontFamily(DocumentTheme.HeadingFont).FontSize(Arabic ? 96 : 92).Bold().FontColor(WatermarkColor);
             }
         });
     }
@@ -197,7 +200,7 @@ public sealed class SurveySheetPdfDocument(SurveySheetDocument sheet) : IDocumen
                 c.ConstantColumn(86);
                 c.RelativeColumn(1.2f);
                 c.ConstantColumn(54);
-                c.ConstantColumn(28);
+                c.ConstantColumn(36);
                 c.RelativeColumn(1.1f);
             });
 

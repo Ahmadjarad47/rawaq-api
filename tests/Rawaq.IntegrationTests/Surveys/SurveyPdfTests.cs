@@ -73,7 +73,7 @@ public sealed class SurveyPdfTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("Document.InvalidLang", await SurveysApi.CodeOf(french));
         Assert.Equal(HttpStatusCode.OK, english.StatusCode);
         Assert.Contains("Site survey", text, StringComparison.Ordinal);
-        Assert.Contains("DRAFT", text, StringComparison.Ordinal);
+        Assert.True(DocumentsApi.Has(text, "DRAFT"));
         Assert.Contains("Living room", text, StringComparison.Ordinal);
         Assert.Contains("120", text, StringComparison.Ordinal);
     }

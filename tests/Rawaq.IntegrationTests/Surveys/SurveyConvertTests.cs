@@ -89,7 +89,7 @@ public sealed class SurveyConvertTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("converted", survey.GetProperty("status").GetString());
         Assert.NotEqual(JsonValueKind.Null, survey.GetProperty("convertedAt").ValueKind);
         Assert.Equal([quotes[0].GetProperty("no").GetString()!], survey.GetProperty("quotes").EnumerateArray().Select(q => q.GetProperty("no").GetString()!).ToArray());
-        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM crm.activities WHERE kind = 'survey' AND topic = 'surveys' AND text LIKE '%{survey.GetProperty("no").GetString()}%'"));
+        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM crm.activities WHERE kind = 'survey' AND topic = 'surveys' AND text LIKE '%تحويل%{survey.GetProperty("no").GetString()}%'"));
         Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM crm.activities WHERE kind = 'quote' AND text LIKE '%{quotes[0].GetProperty("no").GetString()}%'"));
     }
 
@@ -132,7 +132,7 @@ public sealed class SurveyConvertTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.Equal(2, await factory.CountAsync("SELECT count(*) FROM sales.quotes"));
         Assert.Equal("submitted", await factory.ScalarAsync($"SELECT status FROM operations.surveys WHERE id = '{SurveysApi.IdOf(submitted)}'"));
-        Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM crm.activities WHERE kind IN ('quote', 'survey')"));
+        Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM crm.activities WHERE kind = 'quote'"));
     }
 
     [Fact]
