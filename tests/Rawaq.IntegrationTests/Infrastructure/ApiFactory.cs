@@ -191,7 +191,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Empties the CRM tables, seeds them again (the development customers, contacts and activity lines), clears their cache entries, the audit, outbox and event stream.</summary>
     public async Task ResetCrmAsync()
     {
-        await ExecuteAsync("TRUNCATE crm.customers, crm.contacts, crm.activities CASCADE; DELETE FROM numbering.counters WHERE scope IN ('order', 'quote');");
+        await ExecuteAsync("TRUNCATE crm.customers, crm.contacts, crm.activities CASCADE; DELETE FROM numbering.counters WHERE scope IN ('order', 'quote', 'invoice', 'receipt');");
         await Services.SeedCrmAsync();
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
@@ -220,7 +220,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// </summary>
     public async Task ResetOrdersAsync()
     {
-        await ExecuteAsync("TRUNCATE sales.orders CASCADE; DELETE FROM numbering.counters WHERE scope IN ('order', 'quote');");
+        await ExecuteAsync("TRUNCATE sales.orders CASCADE; DELETE FROM numbering.counters WHERE scope IN ('order', 'quote', 'invoice', 'receipt');");
         await Services.SeedSalesAsync();
         await Services.SeedOrdersAsync();
         await ReseedInventoryAsync();

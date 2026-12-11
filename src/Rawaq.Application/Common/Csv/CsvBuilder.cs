@@ -1,23 +1,24 @@
 using System.Text;
+using Rawaq.Application.Common.Export;
 
 namespace Rawaq.Application.Common.Csv;
 
 /// <summary>Builds the CSV the exports return: every cell quoted, quotes doubled, CRLF rows, UTF-8 BOM first.</summary>
 public static class CsvBuilder
 {
-    public static CsvFile Build(string fileName, IReadOnlyList<string> header, IEnumerable<IReadOnlyList<string?>> rows)
+    public static byte[] Build(ExportTable table)
     {
         var text = new StringBuilder();
-        AppendRow(text, header);
-        foreach (var row in rows)
+        AppendRow(text, [.. table.Columns.Select(c => c.CsvHeader)]);
+        foreach (var row in table.Rows)
         {
             text.Append("\r\n");
-            AppendRow(text, row);
+            AppendRow(text, [.. row.Select((cell, i) => ExportCells.ToCsv(table.Columns[i].Type, cell))]);
         }
 
         var preamble = Encoding.UTF8.GetPreamble();
         var body = Encoding.UTF8.GetBytes(text.ToString());
-        return new CsvFile(fileName, [.. preamble, .. body]);
+        return [.. preamble, .. body];
     }
 
     private static void AppendRow(StringBuilder text, IReadOnlyList<string?> cells)

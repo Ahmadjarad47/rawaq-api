@@ -208,7 +208,7 @@ public sealed class InsightsReportTests(ApiFactory factory) : IAsyncLifetime
         var order = await NewOrderAsync(owner, products, 700m);
         var id = OrdersApi.IdOf(order);
         await SetOrderDateAsync(factory, id, lastMonth.AddDays(4));
-        await factory.ExecuteAsync($"INSERT INTO sales.order_payments (id, order_id, amount, paid_on, method, created_at) VALUES (gen_random_uuid(), '{id}', 300, '{today:yyyy-MM-dd}', 'cash', now()), (gen_random_uuid(), '{id}', 100, '{lastMonth.AddDays(6):yyyy-MM-dd}', 'cash', now())");
+        await factory.ExecuteAsync($"INSERT INTO sales.order_payments (id, order_id, receipt_no, amount, paid_on, method, created_at) VALUES (gen_random_uuid(), '{id}', 'RCT-9999-00001', 300, '{today:yyyy-MM-dd}', 'cash', now()), (gen_random_uuid(), '{id}', 'RCT-9999-00002', 100, '{lastMonth.AddDays(6):yyyy-MM-dd}', 'cash', now())");
         await factory.ExecuteAsync($"UPDATE sales.orders SET paid = 400 WHERE id = '{id}'");
         await factory.Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["orders", "reports"]);
 

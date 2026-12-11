@@ -23,6 +23,9 @@ public static class ActivityTexts
     public static ActivityText PaymentAdded(string no, decimal amount) =>
         new($"دفعة جديدة {Money(amount, "د.ك")} على {no}", $"New payment {Money(amount, "KWD")} on {no}");
 
+    public static ActivityText InvoiceIssued(string orderNo, string invoiceNo) =>
+        new($"إصدار فاتورة {invoiceNo} للطلب {orderNo}", $"Invoice {invoiceNo} issued for order {orderNo}");
+
     public static ActivityText QuoteReceived(string no, string name) =>
         new($"عرض سعر جديد {no} من {name}", $"New quote request {no} from {name}");
 

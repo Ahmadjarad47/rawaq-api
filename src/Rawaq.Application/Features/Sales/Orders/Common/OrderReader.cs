@@ -31,6 +31,8 @@ internal static class OrderReader
                               o.Total,
                               o.Paid,
                               o.Notes,
+                              o.InvoiceNo,
+                              o.InvoicedAt,
                               o.StageChangedAt,
                               o.CompletedAt,
                               o.CancelledAt,
@@ -66,6 +68,8 @@ internal static class OrderReader
             root.Total - root.Paid,
             OrderRules.PaymentState(root.Total, root.Paid),
             root.Notes,
+            root.InvoiceNo,
+            root.InvoicedAt,
             items,
             payments,
             quote,
@@ -94,7 +98,7 @@ internal static class OrderReader
         var rows = await db.Set<OrderPayment>().AsNoTracking()
             .Where(p => orderIds.Contains(p.OrderId))
             .OrderBy(p => p.OrderId).ThenBy(p => p.PaidOn).ThenBy(p => p.CreatedAt).ThenBy(p => p.Id)
-            .Select(p => new { p.OrderId, Payment = new OrderPaymentResponse(p.Id, p.Amount, p.PaidOn, p.Method, p.Note, p.CreatedAt) })
+            .Select(p => new { p.OrderId, Payment = new OrderPaymentResponse(p.Id, p.Amount, p.PaidOn, p.Method, p.ReceiptNo, p.Note, p.CreatedAt) })
             .ToListAsync(cancellationToken);
         return rows.GroupBy(r => r.OrderId).ToDictionary(g => g.Key, g => (IReadOnlyList<OrderPaymentResponse>)[.. g.Select(r => r.Payment)]);
     }

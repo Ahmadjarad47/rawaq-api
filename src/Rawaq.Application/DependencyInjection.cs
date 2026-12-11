@@ -80,6 +80,9 @@ public static class DependencyInjection
         // Orders (part 06): the numbers, the stage service for parts 07 and 08, the customer statistics (replacing the zeros of part 04), and the usage counters
         // that protect customers, products and door colours that orders use.
         services.AddScoped<IOrderNumbers, OrderNumbers>();
+
+        // Documents (part 13): every export builds one table and this turns it into the CSV or the Excel file.
+        services.AddScoped<Rawaq.Application.Common.Export.ExportFileBuilder>();
         services.AddScoped<OrderStageService>();
         services.AddScoped<IOrderStageService>(sp => sp.GetRequiredService<OrderStageService>());
         services.AddScoped<ICustomerOrderStats, CustomerOrderStats>();

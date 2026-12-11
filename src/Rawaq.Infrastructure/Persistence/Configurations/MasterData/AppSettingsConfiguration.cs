@@ -17,6 +17,8 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             t.HasCheckConstraint("ck_settings_singleton", $"id = '{AppSettings.SingletonId}'");
             t.HasCheckConstraint("ck_settings_sizes", "min_w > 0 AND min_h > 0 AND min_w < max_w AND min_h < max_h");
             t.HasCheckConstraint("ck_settings_presets", $"jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= {AppSettings.MaxPresets}");
+            t.HasCheckConstraint("ck_settings_company", "char_length(company_name_ar) BETWEEN 2 AND 120 AND char_length(company_name_en) BETWEEN 2 AND 120 AND char_length(company_address_ar) <= 300 AND char_length(company_address_en) <= 300");
+            t.HasCheckConstraint("ck_settings_company_texts", "char_length(company_cr_no) <= 40 AND char_length(document_note_ar) <= 500 AND char_length(document_note_en) <= 500");
             t.HasCheckConstraint("ck_settings_contact_phone", "char_length(contact_phone) BETWEEN 5 AND 30");
             t.HasCheckConstraint("ck_settings_contact_whatsapp", "contact_whatsapp ~ '^[0-9]{8,15}$'");
             t.HasCheckConstraint("ck_settings_working_days", "cardinality(working_days) BETWEEN 1 AND 7 AND working_days <@ ARRAY[0,1,2,3,4,5,6]::smallint[]");
@@ -36,6 +38,13 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.ContactPhone).HasMaxLength(30);
         builder.Property(s => s.ContactWhatsapp).HasMaxLength(15);
         builder.Property(s => s.ContactEmail).HasMaxLength(254);
+        builder.Property(s => s.CompanyNameAr).HasMaxLength(CompanyInfo.NameMaxLength).HasDefaultValue(CompanyInfo.Defaults.NameAr);
+        builder.Property(s => s.CompanyNameEn).HasMaxLength(CompanyInfo.NameMaxLength).HasDefaultValue(CompanyInfo.Defaults.NameEn);
+        builder.Property(s => s.CompanyAddressAr).HasMaxLength(CompanyInfo.AddressMaxLength).HasDefaultValue(CompanyInfo.Defaults.AddressAr);
+        builder.Property(s => s.CompanyAddressEn).HasMaxLength(CompanyInfo.AddressMaxLength).HasDefaultValue(CompanyInfo.Defaults.AddressEn);
+        builder.Property(s => s.CompanyCrNo).HasMaxLength(CompanyInfo.CrNoMaxLength);
+        builder.Property(s => s.DocumentNoteAr).HasMaxLength(CompanyInfo.NoteMaxLength);
+        builder.Property(s => s.DocumentNoteEn).HasMaxLength(CompanyInfo.NoteMaxLength);
         builder.Property(s => s.HoursPerDay).HasPrecision(4, 1);
         builder.Property(s => s.EfficiencyPct).HasPrecision(5, 2).HasDefaultValue(100m);
         builder.Property(s => s.WaitHours).HasPrecision(6, 2).HasDefaultValue(0m);

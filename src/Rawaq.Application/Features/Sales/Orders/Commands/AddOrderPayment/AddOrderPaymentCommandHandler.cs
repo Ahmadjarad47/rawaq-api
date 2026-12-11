@@ -17,7 +17,8 @@ internal sealed class AddOrderPaymentCommandHandler(
     IDbLocks locks,
     IActivityLog activity,
     IClock clock,
-    IUserContext user) : ICommandHandler<AddOrderPaymentCommand, OrderResponse>
+    IUserContext user,
+    INumberAllocator numbers) : ICommandHandler<AddOrderPaymentCommand, OrderResponse>
 {
     public async ValueTask<Result<OrderResponse>> Handle(AddOrderPaymentCommand command, CancellationToken cancellationToken)
     {
@@ -33,7 +34,10 @@ internal sealed class AddOrderPaymentCommandHandler(
             return Error.StaleVersion;
         }
 
-        var added = order.AddPayment(command.Amount!.Value, command.PaidOn!.Value, command.Method!.Value, command.Note, clock.Today, clock.UtcNow, user.UserId);
+        // Part 13 R6: the receipt number comes from the counter in this same transaction, so a refused payment gives it back.
+        var year = clock.Today.Year;
+        var receiptNo = OrderPayment.FormatReceiptNo(year, await numbers.NextAsync(DocumentNumbers.ReceiptScope, (short)year, cancellationToken));
+        var added = order.AddPayment(receiptNo, command.Amount!.Value, command.PaidOn!.Value, command.Method!.Value, command.Note, clock.Today, clock.UtcNow, user.UserId);
         if (added.IsFailure)
         {
             return added.Error;

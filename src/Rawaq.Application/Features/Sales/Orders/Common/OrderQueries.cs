@@ -102,6 +102,8 @@ internal static class OrderQueries
             DoorCount = x.o.DoorCount,
             Total = x.o.Total,
             Paid = x.o.Paid,
+            InvoiceNo = x.o.InvoiceNo,
+            InvoicedAt = x.o.InvoicedAt,
             Version = x.o.Version,
         });
     }

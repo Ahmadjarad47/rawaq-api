@@ -26,6 +26,8 @@ public sealed record OrderResponse(
     decimal Due,
     string PaymentState,
     string? Notes,
+    string? InvoiceNo,
+    DateTimeOffset? InvoicedAt,
     IReadOnlyList<OrderItemResponse> Items,
     IReadOnlyList<OrderPaymentResponse> Payments,
     OrderQuoteRef? Quote,

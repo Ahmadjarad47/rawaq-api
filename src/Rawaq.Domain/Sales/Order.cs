@@ -55,6 +55,12 @@ public sealed class Order : AuditableEntity
 
     public int DoorCount { get; private set; }
 
+    /// <summary>The official invoice number <c>INV-YYYY-NNNNN</c>, null until the invoice is issued (part 13, R1). Set once, never changed.</summary>
+    public string? InvoiceNo { get; private set; }
+
+    /// <summary>The instant the invoice was issued; null exactly when <see cref="InvoiceNo"/> is null.</summary>
+    public DateTimeOffset? InvoicedAt { get; private set; }
+
     public DateTimeOffset StageChangedAt { get; private set; }
 
     public DateTimeOffset? CompletedAt { get; private set; }
@@ -269,11 +275,52 @@ public sealed class Order : AuditableEntity
     }
 
     /// <summary>
-    /// R12: adds a payment. In this order: not cancelled, the amount above zero, the amount no more than the remaining amount (plus the rounding noise
+    /// Part 13 R2 and R3: whether a new invoice may be issued now: a cancelled order is refused (<c>Order.Cancelled</c>), and so is one with no doors
+    /// or a zero total (<c>Invoice.Empty</c>). An order that already has an invoice is not asked (R1: the handler answers with its number).
+    /// </summary>
+    public Result CanIssueInvoice()
+    {
+        if (Status == OrderStatus.Cancelled)
+        {
+            return OrderErrors.Cancelled;
+        }
+
+        return DoorCount <= 0 || Total <= 0 ? InvoiceErrors.Empty : Result.Success();
+    }
+
+    /// <summary>
+    /// Part 13 R1 to R3: fixes the invoice number on the order, once. A second call changes nothing and succeeds (<paramref name="issued"/> false), so the
+    /// caller must not take a new number for it. The root is touched so the version, the audit and the events follow.
+    /// </summary>
+    public Result IssueInvoice(string invoiceNo, DateTimeOffset at, Guid? by, out bool issued)
+    {
+        issued = false;
+        if (InvoiceNo is not null)
+        {
+            return Result.Success();
+        }
+
+        if (CanIssueInvoice() is { IsFailure: true } refused)
+        {
+            return refused;
+        }
+
+        (InvoiceNo, InvoicedAt) = (invoiceNo, at);
+        Touch(at, by);
+        issued = true;
+        return Result.Success();
+    }
+
+    /// <summary>Part 13: <c>INV-{year}-{n:D5}</c>.</summary>
+    public static string FormatInvoiceNo(int year, long number) =>
+        "INV-" + year.ToString("0000", CultureInfo.InvariantCulture) + "-" + number.ToString("00000", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// R12: adds a payment (<paramref name="receiptNo"/> is the receipt number the handler took in the same transaction, part 13 R6). In this order: not cancelled, the amount above zero, the amount no more than the remaining amount (plus the rounding noise
     /// of <see cref="OrderRules.PaymentTolerance"/>), the date not after <paramref name="today"/>. The amount is rounded to three decimals
     /// (away from zero) and never above the remaining amount. Works on the stored totals: the payments need not be loaded.
     /// </summary>
-    public Result<OrderPayment> AddPayment(decimal amount, DateOnly paidOn, PaymentMethod method, string? note, DateOnly today, DateTimeOffset now, Guid? by)
+    public Result<OrderPayment> AddPayment(string receiptNo, decimal amount, DateOnly paidOn, PaymentMethod method, string? note, DateOnly today, DateTimeOffset now, Guid? by)
     {
         if (Status == OrderStatus.Cancelled)
         {
@@ -306,7 +353,7 @@ public sealed class Order : AuditableEntity
             return OrderErrors.PaymentNoteInvalid;
         }
 
-        var payment = new OrderPayment(Id, rounded, paidOn, method, note, now, by);
+        var payment = new OrderPayment(Id, receiptNo, rounded, paidOn, method, note, now, by);
         _payments.Add(payment);
         Paid += rounded;
         return payment;

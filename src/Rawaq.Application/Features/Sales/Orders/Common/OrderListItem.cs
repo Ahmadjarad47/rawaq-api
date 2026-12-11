@@ -25,6 +25,8 @@ public sealed record OrderListItem(
     decimal Paid,
     decimal Due,
     string PaymentState,
+    string? InvoiceNo,
+    DateTimeOffset? InvoicedAt,
     uint Version,
     IReadOnlyList<OrderItemResponse>? Items = null,
     IReadOnlyList<OrderPaymentResponse>? Payments = null);

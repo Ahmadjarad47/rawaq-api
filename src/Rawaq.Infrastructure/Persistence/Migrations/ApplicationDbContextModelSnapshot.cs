@@ -1939,6 +1939,43 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(30)
                         .HasColumnName("big_order_doors");
 
+                    b.Property<string>("CompanyAddressAr")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasDefaultValue("الكويت")
+                        .HasColumnName("company_address_ar");
+
+                    b.Property<string>("CompanyAddressEn")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasDefaultValue("Kuwait")
+                        .HasColumnName("company_address_en");
+
+                    b.Property<string>("CompanyCrNo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("company_cr_no");
+
+                    b.Property<string>("CompanyNameAr")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasDefaultValue("رواق")
+                        .HasColumnName("company_name_ar");
+
+                    b.Property<string>("CompanyNameEn")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasDefaultValue("Rawaq")
+                        .HasColumnName("company_name_en");
+
                     b.Property<string>("ContactEmail")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -1976,6 +2013,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(1)
                         .HasColumnName("delivery_days");
+
+                    b.Property<string>("DocumentNoteAr")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("document_note_ar");
+
+                    b.Property<string>("DocumentNoteEn")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("document_note_en");
 
                     b.Property<decimal>("EfficiencyPct")
                         .ValueGeneratedOnAdd()
@@ -2063,6 +2110,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_settings_big_order_delivery_days", "big_order_delivery_days BETWEEN delivery_days AND 30");
 
                             t.HasCheckConstraint("ck_settings_big_order_doors", "big_order_doors BETWEEN 1 AND 10000");
+
+                            t.HasCheckConstraint("ck_settings_company", "char_length(company_name_ar) BETWEEN 2 AND 120 AND char_length(company_name_en) BETWEEN 2 AND 120 AND char_length(company_address_ar) <= 300 AND char_length(company_address_en) <= 300");
+
+                            t.HasCheckConstraint("ck_settings_company_texts", "char_length(company_cr_no) <= 40 AND char_length(document_note_ar) <= 500 AND char_length(document_note_en) <= 500");
 
                             t.HasCheckConstraint("ck_settings_contact_phone", "char_length(contact_phone) BETWEEN 5 AND 30");
 
@@ -2867,6 +2918,15 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
+                    b.Property<string>("InvoiceNo")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("invoice_no");
+
+                    b.Property<DateTimeOffset?>("InvoicedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invoiced_at");
+
                     b.Property<string>("No")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -2929,6 +2989,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_orders");
 
+                    b.HasIndex("InvoiceNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_invoice_no")
+                        .HasFilter("invoice_no IS NOT NULL");
+
                     b.HasIndex("No")
                         .IsUnique()
                         .HasDatabaseName("ix_orders_order_no");
@@ -2957,6 +3022,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.ToTable("orders", "sales", t =>
                         {
                             t.HasCheckConstraint("ck_orders_due_date", "due_date >= order_date");
+
+                            t.HasCheckConstraint("ck_orders_invoice", "(invoice_no IS NULL) = (invoiced_at IS NULL)");
 
                             t.HasCheckConstraint("ck_orders_site", "char_length(site) BETWEEN 1 AND 150");
 
@@ -3089,11 +3156,21 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("paid_on");
 
+                    b.Property<string>("ReceiptNo")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("receipt_no");
+
                     b.HasKey("Id")
                         .HasName("pk_order_payments");
 
                     b.HasIndex("PaidOn")
                         .HasDatabaseName("ix_order_payments_paid_on");
+
+                    b.HasIndex("ReceiptNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_payments_receipt_no");
 
                     b.HasIndex("OrderId", "PaidOn")
                         .HasDatabaseName("ix_order_payments_order_id_paid_on");

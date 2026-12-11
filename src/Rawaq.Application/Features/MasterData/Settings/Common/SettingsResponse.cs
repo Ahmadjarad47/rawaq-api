@@ -9,4 +9,5 @@ public sealed record SettingsResponse(
     ContactInfo Contact,
     ProductionSettings Production,
     PlanningSettings Planning,
+    CompanyInfo Company,
     uint Version);
