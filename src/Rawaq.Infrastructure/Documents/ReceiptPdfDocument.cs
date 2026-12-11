@@ -65,7 +65,7 @@ public sealed class ReceiptPdfDocument(ReceiptDocument receipt) : IDocument
         {
             row.RelativeItem().Row(brand =>
             {
-                brand.ConstantItem(46).Height(40).Image(PdfFonts.Logo()).FitArea();
+                brand.ConstantItem(18).Height(40).Svg(PdfFonts.Logo()).FitArea();
                 brand.RelativeItem().PaddingHorizontal(10).AlignMiddle().Column(info =>
                 {
                     info.Item().Text(_t.CompanyName(receipt.Company)).FontFamily(DocumentTheme.HeadingFont).FontSize(13).Bold();
