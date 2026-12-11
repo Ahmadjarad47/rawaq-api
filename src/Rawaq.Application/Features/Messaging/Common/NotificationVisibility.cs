@@ -27,6 +27,3 @@ internal sealed class NotificationVisibility(IUserContext user, IAccessService a
         return notifications.Where(n => n.ExpiresAt > now && (n.AudienceUserId == userId || (n.AudiencePermission != null && keys.Contains(n.AudiencePermission))));
     }
 }
-
-/// <summary>Who is reading and what they may see.</summary>
-internal sealed record ViewerScope(Guid UserId, string[] Permissions);
