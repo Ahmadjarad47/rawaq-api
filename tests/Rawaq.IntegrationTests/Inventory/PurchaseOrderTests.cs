@@ -47,7 +47,9 @@ public sealed class PurchaseOrderTests(ApiFactory factory) : IAsyncLifetime
         Assert.NotEqual(JsonValueKind.Null, receivedBody.GetProperty("receivedAt").ValueKind);
         Assert.Equal(110m, await StockApi.QtyAsync(owner, a));
         Assert.Equal(40m, await StockApi.QtyAsync(owner, b));
-        Assert.Equal(2m, (await StockApi.GetItemAsync(owner, a)).GetProperty("cost").GetDecimal()); // a receipt does not change the cost
+        // part 23 R10 (owner decision): a receipt sets the cost to the last purchase price
+        Assert.Equal(2.5m, (await StockApi.GetItemAsync(owner, a)).GetProperty("cost").GetDecimal());
+        Assert.Equal(3.5m, (await StockApi.GetItemAsync(owner, b)).GetProperty("cost").GetDecimal());
         Assert.Equal(2, moves.Count);
         Assert.All(moves, m =>
         {

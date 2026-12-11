@@ -16,8 +16,8 @@ public static class MarginWatchKinds
     public const int MaxDrivers = 3;
     public const decimal MaxFilterMargin = 90m;
 
-    /// <summary>Where the notifications of the margin watch lead (the accounting tab).</summary>
-    public const string Link = "/admin/accounting/margin-watch";
+    /// <summary>Where the notifications of the margin watch lead: the accounting page opened on its margin tab (the page reads <c>?tab=margin</c>).</summary>
+    public const string Link = "/admin/accounting?tab=margin";
 
     public static bool IsKind(string? kind) => kind is null or Quote or Order;
 

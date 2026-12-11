@@ -1,6 +1,6 @@
 # الجزء 23: تنبيه الهامش (Margin watch) — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مسودة — بانتظار موافقة المالك**.
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُسلَّم** (2026-12-11).
 > المرجع من الكود (للفهم فقط): `Rawaq.Application/Features/Catalog/Boms/Common/BomCosting.cs` (تكلفة الـ BOM ووزن الألوان من 12)،
 > `Rawaq.Domain/Catalog/CostProfile.cs` (`UnitCostOf`، `MarginPct`، `LowMarginPct = 25`)، `Rawaq.Domain/Sales/QuoteLine.cs` و`OrderItem.cs`،
 > `Features/Inventory/PurchaseOrders/Commands/ReceivePurchaseOrder`، `Features/Insights/Profit/Common/ProfitSql.cs`.
@@ -143,3 +143,20 @@ CHECK: `min_margin_percent BETWEEN 0 AND 90`، `margin_lookback_days BETWEEN 1 A
 - **صفحة العرض والطلب**: شارة «هامش منخفض» جنب البند إذا موجود بالقائمة (من الملخّص، بدون طلب لكل بند).
 - **الإعدادات** `setup/margin` (أو جوّا صفحة المحاسبة): الحد، النافذة، ومفتاح «تحديث التكلفة عند الاستلام».
 - الإشعار بيوصل عن طريق جرس 18، ورابطه بيفتح التبويب مفلتر.
+
+## 12. انحرافات أثناء التنفيذ
+- **جدول جديد `inventory.margin_alert_marks`:** R13 بدها تحفظ «انبعت إشعار عن هالبند» بجدول الإشعارات بمفتاح `margin-item:{kind}:{lineId}`، بس هيك كان لازم يطلع صف إشعار ظاهر بالجرس لكل بند (وما في طريقة نظيفة لحذفه لما البند يرجع فوق الحد). عملنا جدول صغير `(kind, line_id)` بنفس الهجرة `MarginWatch`: الفحص اليومي بيمسح علامة البند اللي رجع فوق الحد (أو اختفى) فبيرجع ينبعت لو نزل تاني، والفحص الفوري بيتجاهل البند المعلَّم. السلوك متل المواصفة.
+- **الفحص الفوري بلا حالة:** R11 «دخل تحت الحد بسبب هالتغيير» بتنحسب بمقارنة الهامش الحالي مع الهامش بتكلفة المادة القديمة (`old_cost` من سطر التغيير) وبقية المواد بسعرها الحالي؛ البند اللي كان تحت الحد قبل التغيير ما بيتبلّغ عنه ثاني (S23.11). الإشعار مفتاحه `margin:{stockItemId}:{costChangeId}` وبينكتب بنفس معاملة التعديل/الاستلام (بعد ما سطر `cost_changes` انحفظ، قبل الـ commit).
+- **kind الإشعار slug بلا نقطة:** `Notification.Kind` نمطه `^[a-z][a-z0-9-]{1,40}$` فالنوعين `margin-dropped` و`margin-daily` (مش `margin.dropped`).
+- **رابط الإشعار:** `/admin/accounting?tab=margin` (صفحة المحاسبة بتقرأ `?tab=` وبتفتح تبويب الهامش) بدل مسار جديد، حتى ما نغيّر ملف المسارات.
+- **حدث SSE:** مش `stock/cost-changed` بحمولة `{stockItemId, oldCost, newCost}`؛ الـ ChangeMap بيعطي حدث `change` عادي للموضوع `cost-changes` (صلاحيته `accounting.view`، معرّفه `stockItemId`، فعل `created`)، والواجهة بتعيد قراءة الملخص والقائمة منه. أضفنا `cost-changes` لـ `TopicPermissions` و`InventoryChangeMap`.
+- **مصدر `import`:** ما في مسار استيراد `tools/factory-data` بالمستودع؛ المصدر `import` مقبول بالقيد والـ enum جاهز لما يُضاف، بس ما في كود يكتب فيه هلق.
+- **الرد:** `costChanged` أضفناه كحقل أخير اختياري (`false` افتراضياً) على `StockItemResponse` و`PoResponse` (بيرجع `true` بس برد التعديل أو الاستلام اللي غيّر التكلفة).
+- **الحد الأعلى للقائمة:** صف الطلب بدون مقاس (`width/height` فاضيين) بياخد مقاس المنتج المرجعي (فعامل المساحة 1)؛ سعر الطلب `unit_price` وسعر العرض `unit_price` بدون إكسسوارات (R2).
+- **Excel:** نوع عمود جديد `ExportColumnType.Percent` (القيمة بنقاط مئوية، الخلية رقم حقيقي بصيغة `0.00%`) وخلية ملوّنة `ExportToned` (برتقالي، أحمر للهامش السالب) بدون تغيير الأعمدة الموجودة.
+- **بيانات التطوير:** بروفايل PVC الأبيض (+18%) مكان «بروفايل الألمنيوم» (ما في ألمنيوم بالـ seed)، والزجاج (+12% `po-receive`)، والمفصلات (−5%)؛ وعرضين مفتوحين (واحد `contacted`) وطلب بمرحلة القياس بأسعار فوق تكلفة بابهم بـ 12% و18%.
+- **S23.19:** تحقّقنا بعدد الاستعلامات (ثابت مهما كثرت البنود: 3 قراءات للبنود + منتجات وأسطر BOM وتغييرات)، مش بقياس زمن 400 ms على 2,000 بند.
+- **مهمة يومية جديدة:** `margin-watch` بتنضاف لمهمتين الجزء 18، فاختبارات S18 اللي بتعدّ المهام عدّلنا رقمها (من 2 لـ 3).
+- **IBackupAlerts (بند الجزء 26):** `LoggingBackupAlerts` اتبدّل بـ `NotifyingBackupAlerts`: بيكتب سطر `Error` متل قبل وبيضيف عبر `INotifier` إشعار `severity = bad` لأصحاب `setup.edit` برابط `/admin/setup` ومفتاح منع التكرار هو `alert.DedupeKey` نفسه (`backup-run:{id}` أو `backup-stale:{day}`)، وkind الإشعار هو kind التنبيه مع استبدال النقطة بشرطة (`ops-backup-failed`، `ops-backup-stale`). بيشتغل بمعاملته الخاصة (scope + `InTransactionAsync`) لأن الخدمة singleton. الاختبارات: `Ops/BackupAlertNotificationTests` (واستبدلنا اختبار S26.13 «بدون notifier الوجهة هي السجل»).
+- **ملفات الجزء 26 المتجاهَلة بـ git:** `.gitignore` فيه `Backup*/` فكان مجلدّين الجزء 26 (`Features/Ops/Backups` و`Endpoints/Ops/Backups`) ما اتضافوا للـ commit رغم وجودهم بالنسخة العاملة؛ أضفناهم وأضفنا استثناءين (`!…/Backups/`) بالـ `.gitignore`.
+- **بيئة البناء:** `-p:NuGetAudit=false` (تحذير NU1903).

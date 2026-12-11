@@ -36,7 +36,7 @@ public sealed class MarginAlertTests(ApiFactory factory) : IAsyncLifetime
 
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM messaging.notifications WHERE kind = 'margin-dropped'"));
         Assert.Equal("accounting.view", await factory.ScalarAsync("SELECT audience_permission FROM messaging.notifications WHERE kind = 'margin-dropped'"));
-        Assert.Equal("/admin/accounting/margin-watch", await factory.ScalarAsync("SELECT link FROM messaging.notifications WHERE kind = 'margin-dropped'"));
+        Assert.Equal("/admin/accounting?tab=margin", await factory.ScalarAsync("SELECT link FROM messaging.notifications WHERE kind = 'margin-dropped'"));
         Assert.Contains("2 بند", await factory.ScalarAsync("SELECT body_ar FROM messaging.notifications WHERE kind = 'margin-dropped'"), StringComparison.Ordinal);
         Assert.Contains("25%", await factory.ScalarAsync("SELECT body_ar FROM messaging.notifications WHERE kind = 'margin-dropped'"), StringComparison.Ordinal);
         Assert.Equal(1, (await MessagingApi.ListAsync(owner)).GetProperty("total").GetInt32());
