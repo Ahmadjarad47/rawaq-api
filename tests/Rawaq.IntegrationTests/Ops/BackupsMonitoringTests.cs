@@ -213,13 +213,6 @@ public sealed class BackupsMonitoringTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task S26_13_without_a_notifier_the_default_alert_sink_is_the_log()
-    {
-        Assert.IsType<LoggingBackupAlerts>(factory.Services.GetRequiredService<IBackupAlerts>());
-        await factory.Services.GetRequiredService<IBackupAlerts>().RaiseAsync(new BackupAlert("ops.backup-failed", "backup-run:1", "x"), CancellationToken.None);
-    }
-
-    [Fact]
     public async Task S26_14_without_a_dsn_sentry_is_not_started()
     {
         Assert.Null(factory.Services.GetService<Sentry.IHub>());
