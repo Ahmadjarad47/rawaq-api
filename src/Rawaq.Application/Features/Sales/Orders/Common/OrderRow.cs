@@ -34,4 +34,8 @@ internal sealed class OrderRow
     public DateTimeOffset? InvoicedAt { get; init; }
 
     public uint Version { get; init; }
+
+    public Guid? ProjectId { get; init; }
+
+    public string? Phase { get; init; }
 }

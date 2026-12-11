@@ -57,6 +57,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Order> Orders => Set<Order>();
 
+    public DbSet<ContractProject> ContractProjects => Set<ContractProject>();
+
+    public DbSet<ContractorTerms> ContractorTerms => Set<ContractorTerms>();
+
     public DbSet<StockItem> StockItems => Set<StockItem>();
 
     public DbSet<StockMove> StockMoves => Set<StockMove>();

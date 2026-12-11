@@ -739,7 +739,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("activities", "crm", t =>
                         {
-                            t.HasCheckConstraint("ck_activities_kind", "kind IN ('order','stage','payment','quote','customer','stock','production','quality','delivery')");
+                            t.HasCheckConstraint("ck_activities_kind", "kind IN ('order','stage','payment','quote','customer','stock','production','quality','delivery','project')");
 
                             t.HasCheckConstraint("ck_activities_text", "char_length(text) <= 300");
                         });
@@ -2876,6 +2876,247 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Sales.ContractProject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateOnly?>("ExpectedHandover")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_handover");
+
+                    b.Property<DateOnly?>("HandedOverOn")
+                        .HasColumnType("date")
+                        .HasColumnName("handed_over_on");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameSearch")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("name_search")
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<string>("No")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("no");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<short>("RetentionMonths")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)12)
+                        .HasColumnName("retention_months");
+
+                    b.Property<decimal>("RetentionPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("retention_percent");
+
+                    b.Property<decimal?>("RetentionReleasedAmount")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("retention_released_amount");
+
+                    b.Property<DateOnly?>("RetentionReleasedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("retention_released_on");
+
+                    b.Property<string>("Site")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("site");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contract_projects");
+
+                    b.HasIndex("NameSearch")
+                        .HasDatabaseName("ix_contract_projects_name_search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("NameSearch"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("NameSearch"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("No")
+                        .IsUnique()
+                        .HasDatabaseName("ix_contract_projects_no");
+
+                    b.HasIndex("CustomerId", "Status")
+                        .HasDatabaseName("ix_contract_projects_customer_id_status");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_contract_projects_status_created_at");
+
+                    b.ToTable("contract_projects", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_contract_projects_handover", "(status = 'active') = (handed_over_on IS NULL)");
+
+                            t.HasCheckConstraint("ck_contract_projects_name", "char_length(name) BETWEEN 2 AND 120");
+
+                            t.HasCheckConstraint("ck_contract_projects_notes", "char_length(notes) <= 500");
+
+                            t.HasCheckConstraint("ck_contract_projects_release", "(retention_released_on IS NULL) = (retention_released_amount IS NULL)");
+
+                            t.HasCheckConstraint("ck_contract_projects_retention_months", "retention_months BETWEEN 0 AND 36");
+
+                            t.HasCheckConstraint("ck_contract_projects_retention_percent", "retention_percent BETWEEN 0 AND 20");
+
+                            t.HasCheckConstraint("ck_contract_projects_site", "char_length(site) BETWEEN 2 AND 200");
+
+                            t.HasCheckConstraint("ck_contract_projects_status", "status IN ('active','handed-over','closed')");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.ContractorPrice", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("CustomerId", "ProductId")
+                        .HasName("pk_contractor_prices");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_contractor_prices_product_id");
+
+                    b.ToTable("contractor_prices", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_contractor_prices_price", "unit_price > 0 AND unit_price <= 99999.999");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.ContractorTerms", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("DefaultRetentionPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("default_retention_percent");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("discount_percent");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("notes");
+
+                    b.Property<short>("PaymentTermsDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("payment_terms_days");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contractor_terms");
+
+                    b.ToTable("contractor_terms", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_contractor_terms_days", "payment_terms_days BETWEEN 0 AND 180");
+
+                            t.HasCheckConstraint("ck_contractor_terms_discount", "discount_percent BETWEEN 0 AND 50");
+
+                            t.HasCheckConstraint("ck_contractor_terms_notes", "char_length(notes) <= 300");
+
+                            t.HasCheckConstraint("ck_contractor_terms_retention", "default_retention_percent BETWEEN 0 AND 20");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2947,6 +3188,15 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("paid");
 
+                    b.Property<string>("Phase")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("phase");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
                     b.Property<string>("Site")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -3004,6 +3254,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("OrderDate"), new[] { "CustomerId", "DueAmount" });
 
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_orders_project_id")
+                        .HasFilter("project_id IS NOT NULL");
+
                     b.HasIndex("CustomerId", "OrderDate")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_orders_customer_id_order_date");
@@ -3024,6 +3278,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_orders_due_date", "due_date >= order_date");
 
                             t.HasCheckConstraint("ck_orders_invoice", "(invoice_no IS NULL) = (invoiced_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_orders_phase", "phase IS NULL OR project_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_orders_phase_length", "char_length(phase) <= 60");
 
                             t.HasCheckConstraint("ck_orders_site", "char_length(site) BETWEEN 1 AND 150");
 
@@ -3848,6 +4106,43 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_team_members_teams_team_id");
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Sales.ContractProject", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Crm.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contract_projects_customers_customer_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.ContractorPrice", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Crm.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_contractor_prices_customers_customer_id");
+
+                    b.HasOne("Rawaq.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_contractor_prices_products_product_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.ContractorTerms", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Crm.Customer", null)
+                        .WithOne()
+                        .HasForeignKey("Rawaq.Domain.Sales.ContractorTerms", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_contractor_terms_customers_customer_id");
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Sales.Order", b =>
                 {
                     b.HasOne("Rawaq.Domain.Crm.Customer", null)
@@ -3856,6 +4151,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_orders_customers_customer_id");
+
+                    b.HasOne("Rawaq.Domain.Sales.ContractProject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_orders_contract_projects_project_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Sales.OrderItem", b =>

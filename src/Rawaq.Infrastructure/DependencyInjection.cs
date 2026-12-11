@@ -183,12 +183,13 @@ public static class DependencyInjection
         services.AddScoped<CrmSeeder>();
     }
 
-    /// <summary>Parts 05 and 06: the ChangeMap (topics quotes and orders) and the development seeders.</summary>
+    /// <summary>Parts 05, 06 and 20: the ChangeMap (topics quotes, orders, projects, contractor-pricing) and the development seeders.</summary>
     private static void AddSales(IServiceCollection services)
     {
         services.AddSingleton<IChangeMap, SalesChangeMap>();
         services.AddScoped<SalesSeeder>();
         services.AddScoped<OrderSeeder>();
+        services.AddScoped<ProjectSeeder>();
     }
 
     /// <summary>Part 07: the ChangeMap (topics stock, stock-moves, vouchers, purchase-orders), the row locks and the development seeder.</summary>

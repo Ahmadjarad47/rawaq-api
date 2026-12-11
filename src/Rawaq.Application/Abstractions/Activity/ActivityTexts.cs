@@ -26,6 +26,15 @@ public static class ActivityTexts
     public static ActivityText InvoiceIssued(string orderNo, string invoiceNo) =>
         new($"إصدار فاتورة {invoiceNo} للطلب {orderNo}", $"Invoice {invoiceNo} issued for order {orderNo}");
 
+    public static ActivityText ProjectCreated(string no, string name) => new($"مشروع جديد {no}: {name}", $"New project {no}: {name}");
+
+    public static ActivityText ProjectHandedOver(string no, string name) => new($"تم تسليم المشروع {no}: {name}", $"Project {no} handed over: {name}");
+
+    public static ActivityText RetentionReleased(string no, decimal amount) =>
+        new($"فك محتجزات المشروع {no} بمبلغ {Money(amount, "د.ك")}", $"Retention of project {no} released: {Money(amount, "KWD")}");
+
+    public static ActivityText ProjectClosed(string no, string name) => new($"تم إغلاق المشروع {no}: {name}", $"Project {no} closed: {name}");
+
     public static ActivityText QuoteReceived(string no, string name) =>
         new($"عرض سعر جديد {no} من {name}", $"New quote request {no} from {name}");
 

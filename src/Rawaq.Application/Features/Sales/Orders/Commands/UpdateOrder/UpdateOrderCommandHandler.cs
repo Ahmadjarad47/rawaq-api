@@ -53,6 +53,12 @@ internal sealed class UpdateOrderCommandHandler(
             return items.Error;
         }
 
+        var previousProject = order.ProjectId;
+        if (await db.EnsureProjectAsync(draft.ProjectId, draft.CustomerId, previousProject, clock.UtcNow, cancellationToken) is { IsFailure: true } project)
+        {
+            return project.Error;
+        }
+
         var previousCustomer = order.CustomerId;
         if (order.ApplyDraft(draft, clock.UtcNow, user.UserId) is { IsFailure: true } refused)
         {

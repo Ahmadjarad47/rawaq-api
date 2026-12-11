@@ -33,6 +33,8 @@ internal static class OrderReader
                               o.Notes,
                               o.InvoiceNo,
                               o.InvoicedAt,
+                              o.ProjectId,
+                              o.Phase,
                               o.StageChangedAt,
                               o.CompletedAt,
                               o.CancelledAt,
@@ -47,6 +49,9 @@ internal static class OrderReader
         var items = (await ItemsAsync(db, [id], cancellationToken)).GetValueOrDefault(id, []);
         var payments = (await PaymentsAsync(db, [id], cancellationToken)).GetValueOrDefault(id, []);
         var quote = await db.Quotes.AsNoTracking().Where(q => q.OrderId == id).Select(q => new OrderQuoteRef(q.Id, q.No)).FirstOrDefaultAsync(cancellationToken);
+        var project = root.ProjectId is { } projectId
+            ? await db.ContractProjects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new OrderProjectRef(p.Id, p.No, p.Name)).FirstOrDefaultAsync(cancellationToken)
+            : null;
 
         return new OrderResponse(
             root.Id,
@@ -73,6 +78,8 @@ internal static class OrderReader
             items,
             payments,
             quote,
+            project,
+            root.Phase,
             root.StageChangedAt,
             root.CompletedAt,
             root.CancelledAt,

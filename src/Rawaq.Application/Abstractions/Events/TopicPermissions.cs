@@ -22,6 +22,8 @@ public static class TopicPermissions
         ["activities"] = "dashboard.view",
         ["quotes"] = "quotes.view",
         ["orders"] = "orders.view",
+        ["projects"] = "orders.view",
+        ["contractor-pricing"] = "orders.view",
         ["stock"] = "stock.view",
         ["stock-moves"] = "stock.view",
         ["vouchers"] = "vouchers.view",

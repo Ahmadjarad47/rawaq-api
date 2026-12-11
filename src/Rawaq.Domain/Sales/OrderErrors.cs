@@ -92,6 +92,18 @@ public static class OrderErrors
     /// <summary>R15.</summary>
     public static readonly Error HasPayments = Error.Conflict("Order.HasPayments", "على الطلب دفعات فلا يمكن حذفه. احذف الدفعات أولاً أو ألغِ الطلب.");
 
+    /// <summary>Spec 20 R4.</summary>
+    public static readonly Error ProjectCustomerMismatch = Error.Failure("Order.ProjectCustomerMismatch", "المشروع يتبع عميلاً آخر. اختر مشروع نفس العميل.");
+
+    /// <summary>Spec 20 R6.</summary>
+    public static readonly Error PhaseWithoutProject = Error.Validation("Order.PhaseWithoutProject", "المرحلة تحتاج مشروعاً. اختر المشروع أو احذف المرحلة.");
+
+    /// <summary>Spec 20: the phase is at most 60 characters.</summary>
+    public static readonly Error PhaseInvalid = Error.Validation("Order.PhaseInvalid", "المرحلة يجب ألا تتجاوز 60 حرفاً.");
+
+    /// <summary>Spec 20 R4: the project of the order does not exist.</summary>
+    public static readonly Error ProjectNotFound = Error.Failure("Order.ProjectNotFound", "المشروع غير موجود.");
+
     /// <summary>R15. The usage is listed per source (vouchers, inspections, jobs).</summary>
     public static Error InUse(IReadOnlyList<UsageEntry> usage) =>
         Error.Conflict("Order.InUse", "الطلب مرتبط بسجلات أخرى فلا يمكن حذفه. ألغِه بدل الحذف.")

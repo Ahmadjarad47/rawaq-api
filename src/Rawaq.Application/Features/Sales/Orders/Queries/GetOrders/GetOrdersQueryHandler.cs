@@ -35,6 +35,7 @@ internal sealed class GetOrdersQueryHandler(IApplicationDbContext db, ICacheServ
             ("pay", filter.Pay),
             ("stage", filter.Stage),
             ("customer", filter.CustomerId),
+            ("project", filter.ProjectId),
             ("due", filter.DueWithinDays),
             ("from", filter.From),
             ("to", filter.To),

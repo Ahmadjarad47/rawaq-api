@@ -6,4 +6,7 @@ public interface IDocumentRenderer
     byte[] RenderInvoice(InvoiceDocument document);
 
     byte[] RenderReceipt(ReceiptDocument document);
+
+    /// <summary>Spec 20 section 6.1: the account statement of a contractor, A4 portrait.</summary>
+    byte[] RenderStatement(StatementDocument document);
 }

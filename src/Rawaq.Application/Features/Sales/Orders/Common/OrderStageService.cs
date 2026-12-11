@@ -3,6 +3,7 @@ using Rawaq.Application.Abstractions.Activity;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Sales;
 using Rawaq.Application.Abstractions.Time;
+using Rawaq.Application.Features.Sales.Projects.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Sales;
@@ -43,6 +44,7 @@ internal sealed class OrderStageService(IApplicationDbContext db, IDbLocks locks
         {
             var (ar, en) = OrderStages.Name(order.Stage);
             activity.Write(ActivityKind.Stage, ActivityTexts.StageChanged(order.No, ar, en), new ActivitySubject("orders", order.Id, order.No));
+            await db.TouchProjectAsync(order.ProjectId, clock.UtcNow, cancellationToken);
         }
 
         return new StageMove(order.No, fromStage, order.Stage, fromStatus, order.Status);

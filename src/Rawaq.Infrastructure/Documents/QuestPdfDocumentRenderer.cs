@@ -3,7 +3,7 @@ using Rawaq.Application.Abstractions.Documents;
 
 namespace Rawaq.Infrastructure.Documents;
 
-/// <summary>QuestPDF behind <see cref="IDocumentRenderer"/>: lays out the invoice and the receipt from plain values; nothing is stored.</summary>
+/// <summary>QuestPDF behind <see cref="IDocumentRenderer"/>: lays out the invoice, the receipt and the account statement from plain values; nothing is stored.</summary>
 internal sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 {
     public byte[] RenderInvoice(InvoiceDocument document)
@@ -16,5 +16,11 @@ internal sealed class QuestPdfDocumentRenderer : IDocumentRenderer
     {
         PdfFonts.EnsureReady();
         return new ReceiptPdfDocument(document).GeneratePdf();
+    }
+
+    public byte[] RenderStatement(StatementDocument document)
+    {
+        PdfFonts.EnsureReady();
+        return new StatementPdfDocument(document).GeneratePdf();
     }
 }

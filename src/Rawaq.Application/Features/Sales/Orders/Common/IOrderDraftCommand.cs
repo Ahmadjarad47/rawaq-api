@@ -12,4 +12,10 @@ public interface IOrderDraftCommand
     string? Notes { get; }
 
     IReadOnlyList<OrderItemInput>? Items { get; }
+
+    /// <summary>The contract project this order is a phase of, if any (spec 20).</summary>
+    Guid? ProjectId { get; }
+
+    /// <summary>The phase or floor of the project, only with a project.</summary>
+    string? Phase { get; }
 }

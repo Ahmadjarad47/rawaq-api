@@ -25,12 +25,16 @@ internal static class OrderMapping
         OrderRules.PaymentState(r.Total, r.Paid),
         r.InvoiceNo,
         r.InvoicedAt,
-        r.Version);
+        r.Version,
+        r.ProjectId,
+        r.Phase);
 
     public static OrderDraft ToDraft(this IOrderDraftCommand command) => new(
         command.CustomerId,
         command.Site,
         command.DueDate ?? default,
         command.Notes,
-        [.. (command.Items ?? []).Select(i => new OrderItemDraft(i.Id, i.ProductId, (int)Math.Clamp(i.Qty, 0m, int.MaxValue), i.UnitPrice, i.Color, i.Width, i.Height))]);
+        [.. (command.Items ?? []).Select(i => new OrderItemDraft(i.Id, i.ProductId, (int)Math.Clamp(i.Qty, 0m, int.MaxValue), i.UnitPrice, i.Color, i.Width, i.Height))],
+        command.ProjectId,
+        command.Phase);
 }
