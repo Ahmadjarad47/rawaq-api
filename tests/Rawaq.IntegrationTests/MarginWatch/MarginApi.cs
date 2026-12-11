@@ -25,6 +25,7 @@ internal static class MarginApi
     /// <summary>The seed state, then no quotes or orders at all, no price history, no marks, no notifications and the default margin settings.</summary>
     public static async Task ResetAsync(ApiFactory factory)
     {
+        await DropTestProductsAsync(factory);
         await factory.ResetOrdersAsync();
         await factory.ResetMessagingAsync();
         await factory.ExecuteAsync("""
@@ -38,12 +39,19 @@ internal static class MarginApi
 
     public static async Task CleanUpAsync(ApiFactory factory)
     {
+        await DropTestProductsAsync(factory);
         await factory.ExecuteAsync("""
             TRUNCATE inventory.cost_changes, inventory.margin_alert_marks;
             UPDATE masterdata.settings SET min_margin_percent = 25, margin_lookback_days = 30, cost_from_receipt = true;
             """);
         await factory.ResetOrdersAsync();
         await factory.ResetMessagingAsync();
+    }
+
+    /// <summary>The products the tests made (names start with <c>MW </c>) go, with the quotes and orders that point at them, so the seeders find only the seed products.</summary>
+    private static async Task DropTestProductsAsync(ApiFactory factory)
+    {
+        await factory.ExecuteAsync("TRUNCATE sales.orders CASCADE; TRUNCATE sales.quotes CASCADE; DELETE FROM catalog.products WHERE name_en LIKE 'MW %'");
     }
 
     /// <summary>After a change made with SQL: the cached margin watch and the lists it reads are dropped, as the ChangeMap does for a change made through the API.</summary>
@@ -54,7 +62,7 @@ internal static class MarginApi
     /// <summary>A product that is 90 x 210 and costs 100 unless said otherwise, in the given colours.</summary>
     public static async Task<Guid> ProductAsync(HttpClient client, string nameEn, decimal price = 100m, string[]? colors = null, int width = 90, int height = 210)
     {
-        var response = await client.PostAsJsonAsync("/api/v1/products", CatalogApi.NewProduct(nameEn, colors: colors, price: price, width: width, height: height));
+        var response = await client.PostAsJsonAsync("/api/v1/products", CatalogApi.NewProduct($"MW {nameEn} {Guid.NewGuid():N}", colors: colors, price: price, width: width, height: height));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return CatalogApi.IdOf(await IdentityApi.JsonAsync(response));
     }
@@ -66,7 +74,7 @@ internal static class MarginApi
             lines = lines.Select(l => new { itemId = l.Item, qtyPerDoor = l.Qty, wastePct = l.Waste, color = l.Color, scalesWithArea = l.Scales }).ToArray(),
             processMinutes = new { cutting = 10, assembly = 10, finishing = 10, packing = 10 },
         };
-        var response = await CatalogApi.PutBomAsync(client, productId, body, await CatalogApi.BomEtagAsync(client, productId));
+        var response = await CatalogApi.PutBomAsync(client, productId, body);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
     }
 

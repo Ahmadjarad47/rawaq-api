@@ -107,7 +107,7 @@ public sealed class MarginWatchSeeder(ApplicationDbContext db, IDbLocks locks, I
             var line = new QuoteLineDraft(
                 product.Id, product.Name, product.NameEn, product.Type, product.Family, product.ColorCodes[0], product.Width, product.Height, i + 2,
                 decimal.Round(costs[i] * 1.12m, 3, MidpointRounding.AwayFromZero), []);
-            var quote = Quote.Create(quoteNos[i], new QuoteDraft(i == 0 ? "فهد العنزي" : "مريم الكندري", "+965 9900 12" + (30 + i), null, "الكويت", "من بيانات تنبيه الهامش التجريبية", QuoteSource.Contact, null), [line], now.AddDays(-(i + 1))).Value;
+            var quote = Quote.Create(quoteNos[i], new QuoteDraft(i == 0 ? "فهد العنزي" : "مريم الكندري", "+965 9900 12" + (30 + i), null, "الكويت", "من بيانات تنبيه الهامش التجريبية", QuoteSource.Configurator, null), [line], now.AddDays(-(i + 1))).Value;
             if (i == 1)
             {
                 quote.ChangeStatus(QuoteStatus.Contacted, now.AddDays(-1), out _);

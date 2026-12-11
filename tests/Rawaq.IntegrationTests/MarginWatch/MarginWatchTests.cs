@@ -81,16 +81,16 @@ public sealed class MarginWatchTests(ApiFactory factory) : IAsyncLifetime
 
         await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'contacted' WHERE no = '{quotes[1]}'");
         await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'lost' WHERE no = '{quotes[2]}'");
-        await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'converted', order_id = (SELECT id FROM sales.orders WHERE no = '{orders[0]}') WHERE no = '{quotes[3]}'");
-        await factory.ExecuteAsync($"UPDATE sales.orders SET stage = 1, status = 'in-progress' WHERE no = '{orders[1]}'");
-        await factory.ExecuteAsync($"UPDATE sales.orders SET status = 'cancelled' WHERE no = '{orders[2]}'");
-        await factory.ExecuteAsync($"UPDATE sales.orders SET stage = 5, status = 'completed' WHERE no = '{orders[3]}'");
+        await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'converted', order_id = (SELECT id FROM sales.orders WHERE order_no = '{orders[0]}') WHERE no = '{quotes[3]}'");
+        await factory.ExecuteAsync($"UPDATE sales.orders SET stage = 1, status = 'in-progress' WHERE order_no = '{orders[1]}'");
+        await factory.ExecuteAsync($"UPDATE sales.orders SET status = 'cancelled' WHERE order_no = '{orders[2]}'");
+        await factory.ExecuteAsync($"UPDATE sales.orders SET stage = 5, status = 'completed' WHERE order_no = '{orders[3]}'");
         await MarginApi.EvictAsync(factory);
 
         var list = await MarginApi.ListAsync(owner);
 
         Assert.Equal(
-            [quotes[0], quotes[1], orders[0]],
+            [orders[0], quotes[0], quotes[1]],
             list.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("docNo").GetString()).Order(StringComparer.Ordinal));
         Assert.Equal("contacted", MarginApi.RowOf(list, quotes[1]).GetProperty("status").GetString());
         Assert.Equal(0, MarginApi.RowOf(list, orders[0]).GetProperty("stage").GetInt32());

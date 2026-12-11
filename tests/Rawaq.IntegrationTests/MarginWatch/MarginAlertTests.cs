@@ -121,11 +121,11 @@ public sealed class MarginAlertTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM messaging.notifications WHERE kind = 'margin-daily'"));
 
         // The price goes up: the line is above the limit, the scan forgets it; a later drop is told again.
-        await factory.ExecuteAsync($"UPDATE sales.order_items SET unit_price = 100 WHERE order_id = (SELECT id FROM sales.orders WHERE no = '{no}')");
+        await factory.ExecuteAsync($"UPDATE sales.order_items SET unit_price = 100 WHERE order_id = (SELECT id FROM sales.orders WHERE order_no = '{no}')");
         await MarginApi.EvictAsync(factory);
         await MarginApi.RunDailyAsync(factory.Services, day.AddDays(2));
         Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM inventory.margin_alert_marks"));
-        await factory.ExecuteAsync($"UPDATE sales.order_items SET unit_price = 60 WHERE order_id = (SELECT id FROM sales.orders WHERE no = '{no}')");
+        await factory.ExecuteAsync($"UPDATE sales.order_items SET unit_price = 60 WHERE order_id = (SELECT id FROM sales.orders WHERE order_no = '{no}')");
         await MarginApi.EvictAsync(factory);
         await MarginApi.RunDailyAsync(factory.Services, day.AddDays(3));
 
