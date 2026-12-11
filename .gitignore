@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Part 26: ops/backup is the backup container source, not VS backup output.
 !ops/backup/
+
+# Part 26: the Backups feature folders (src/**/Ops/Backups) are source, not VS backup output (they were missed by Backup*/ above).
+!src/**/Backups/
