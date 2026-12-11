@@ -6,7 +6,9 @@ namespace Rawaq.Api.Infrastructure;
 
 /// <summary>
 /// <c>GET /health</c>: Postgres, Redis and outbox lag as JSON (503 when unhealthy, 200 when degraded).
-/// <c>GET /health/live</c>: always 200 while the process runs. Both anonymous and outside the rate limiter.
+/// <c>GET /health/live</c>: always 200 while the process runs.
+/// <c>GET /health/ready</c> (part 26): only the checks tagged <c>ready</c> (Postgres, Redis, outbox); 503 when unhealthy, 200 when degraded.
+/// The <c>backup</c> check of <c>/health</c> is tagged <c>ops</c>, not <c>ready</c>, on purpose (R11). All anonymous and outside the rate limiter.
 /// </summary>
 public static class HealthEndpoints
 {
@@ -16,6 +18,7 @@ public static class HealthEndpoints
     {
         app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = Write }).AllowAnonymous().DisableRateLimiting();
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false, ResponseWriter = Write }).AllowAnonymous().DisableRateLimiting();
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready"), ResponseWriter = Write }).AllowAnonymous().DisableRateLimiting();
         return app;
     }
 

@@ -15,4 +15,7 @@ public static class Schemas
     public const string Operations = "operations";
     public const string Analytics = "analytics";
     public const string Assistant = "assistant";
+
+    /// <summary>Part 26: the backup runs the backup container records.</summary>
+    public const string Ops = "ops";
 }

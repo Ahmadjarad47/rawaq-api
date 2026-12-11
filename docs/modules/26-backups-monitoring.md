@@ -1,6 +1,6 @@
 # الجزء 26: النسخ الاحتياطي والمراقبة — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مسودة، بانتظار موافقة المالك**.
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **«مُسلَّم»**.
 > جزء بنية تحتية: ما فيه جداول عمل. فيه جدول تشغيلي واحد صغير (`ops.backup_runs`) حتى الـ API يعرف حالة النسخ.
 > المرجع: `docker-compose.yml` و`docker-compose.full.yml` (بهالمستودع)، `src/Rawaq.Api/Infrastructure/HealthEndpoints.cs`،
 > `src/Rawaq.Infrastructure/Health/*`، إعدادات Serilog بـ `appsettings.json`، و`../rawaq-web/nginx.conf`.
@@ -227,3 +227,18 @@
 | **كلمة سر التشفير** محفوظة بمكانين برّا السيرفر | بدونها النسخة الخارجية ما بتنفتح أبداً | إلزامي إذا في رفع خارجي |
 | حساب **Sentry** (المجاني بيكفي) أو GlitchTip | تتبّع الأخطاء | اختياري |
 | كلمة سر أدمن Seq للإنتاج | حماية السجلات | إلزامي بالإنتاج |
+
+## 12. انحرافات أثناء التنفيذ
+- **جدول سجل الـ migrations:** بالكود الفعلي اسمه `public.__ef_migrations_history` وعموده `migration_id` (مش `__EFMigrationsHistory`/`MigrationId`)؛ السكربتات بتستعمل الاسم الفعلي.
+- **الصورة:** `rclone` بيننسخ من الصورة الرسمية `rclone/rclone:1.68` (multi-stage) بدل حزمة alpine، لأنّ حزمة alpine فشلت بالفك (I/O error) على Docker المحلي. والسكربتات بتشتغل بـ bash (مش sh) وبتستعمل `gosu` (موجود بالصورة) لتشغيل Postgres المؤقت.
+- **التوافق مع الـ snapshot:** الأعداد بالـ manifest بتتاخد بنفس جلسة `REPEATABLE READ` اللي بياخد منها `pg_dump --snapshot`، فبتطابق النسخة للسطر حتى لو انكتب شي وقت النسخ.
+- **الجداول بالـ manifest:** اسمها `sales.orders`... كما بالمواصفة؛ وفحص الـ join على `sales.order_items.order_id`.
+- **ملف الـ sha256:** `rawaq-X.sha256` (مش `.dump.sha256`)، والرفع الخارجي بيرفع معه الـ `.sha256` (غير مشفّر) حتى `restore.sh` يتحقق من النسخة المفكوكة؛ `restore.sh` بيرفض ملف بلا `.sha256`.
+- **الحالة بدون سجل:** إذا ما انسجّل أي تشغيل (مثلاً التطوير بدون حاوية backup) فحص `backup` بـ `/health` بيرجّع Healthy ("No backup run was recorded yet") حتى ما يتعطّل `/health` الموجود؛ بينما `GET /ops/backups` بيرجّع `status: "stale"`. وأي رفع خارجي أو اختبار استرجاع فاشل بيعطي `failing` (مش بس النسخة).
+- **اختبارات S26.1–S26.9:** `ops/backup/test/run-all.sh` بيشغّل الصورة الحقيقية على Postgres مؤقت بشبكة Docker خاصة (بدون منافذ) مع مخطط مصغّر (`fixtures.sql`) بدل الـ stack الكامل بـ compose (45 فحص، كلها ناجحة). وجرّبنا النسخ والاسترجاع كمان على مخطط الـ API الحقيقي (migrations) بقاعدة مؤقتة.
+- **INotifier (الجزء 18) مش مبني:** `BackupWatchService` بينادي `IBackupAlerts` والتنفيذ الحالي `LoggingBackupAlerts` (سطر `Error`)؛ TODO بالكود لاستبداله بـ `INotifier`. التكرار بيتمنع بالذاكرة (`backup-run:{id}`)؛ التنبيه "قديم" مرة لكل فترة.
+- **Seq:** `SEQ_FIRSTRUN_ADMINPASSWORD` بيتقرأ من `.env` بس مش إلزامي بالـ compose حتى ما تتعطّل تجربة الـ stack الكامل؛ الإلزام مكتوب بالـ runbook وبـ `.env.example`.
+- **ملف السجل:** `logs/rawaq-.log` نسبي لمجلد التشغيل (`/app/logs` بالحاوية، مع `chown` للمستخدم غير الجذر).
+- **تحديث حزمة:** `Microsoft.Bcl.Cryptography` (انتقالية من JwtBearer) رُفعت لـ 10.0.16 بـ `CentralPackageTransitivePinningEnabled` لأنّ التنبيه NU1903 (ثغرة معروفة) كان بيكسر البناء أصلاً.
+- **الواجهة:** بطاقة النسخ الاحتياطي صفحة `setup/backups` جديدة (نفس نمط صفحات الإعدادات)، و`nginx.conf` بيمرّر `/health/ready` فقط؛ الجرس (إشعار داخل النظام) لما ينبني الجزء 18.
+- **ما انعمل:** اختبار Sentry على سيرفر Sentry حقيقي (بس transport وهمي)، وrclone مع B2 فعلي.

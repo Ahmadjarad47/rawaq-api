@@ -5,6 +5,7 @@ using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Operations;
+using Rawaq.Domain.Ops;
 using Rawaq.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
@@ -32,6 +33,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     private readonly AfterCommitQueue _afterCommit = new();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
+    public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
 
     public DbSet<User> Users => Set<User>();
 

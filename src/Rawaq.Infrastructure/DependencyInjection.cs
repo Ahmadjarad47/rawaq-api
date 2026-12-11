@@ -20,7 +20,10 @@ using Rawaq.Infrastructure.Crm;
 using Rawaq.Infrastructure.Sales;
 using Rawaq.Infrastructure.Inventory;
 using Rawaq.Infrastructure.Operations;
+using Rawaq.Infrastructure.Ops;
 using Rawaq.Application.Abstractions.Inventory;
+using Rawaq.Application.Abstractions.Ops;
+using Rawaq.Application.Features.Ops.Backups.Common;
 using Rawaq.Infrastructure.Identity;
 using Rawaq.Infrastructure.MasterData;
 using Rawaq.Infrastructure.Seeding;
@@ -64,12 +67,14 @@ public static class DependencyInjection
         AddSales(services);
         AddInventory(services);
         AddOperations(services);
+        AddOps(services, configuration);
         AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
             .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
-            .AddCheck<OutboxLagHealthCheck>("outbox", tags: ["ready"]);
+            .AddCheck<OutboxLagHealthCheck>("outbox", tags: ["ready"])
+            .AddCheck<BackupHealthCheck>("backup", tags: ["ops"]);
 
         return services;
     }
@@ -170,6 +175,18 @@ public static class DependencyInjection
             MaxRetries = 2,
         });
         services.AddSingleton<IAssistantModel, AnthropicAssistantModel>();
+    }
+
+    /// <summary>Part 26: the backup thresholds, the health check, the hourly watch and the alert sink (a log line until part 18 has a notifier).</summary>
+    private static void AddOps(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(BackupThresholds.Section);
+        services.AddSingleton(new BackupThresholds(
+            TimeSpan.FromHours(section.GetValue("BackupStaleHours", 26d)),
+            TimeSpan.FromDays(section.GetValue("RestoreTestStaleDays", 8d))));
+        services.AddSingleton<IBackupAlerts, LoggingBackupAlerts>();
+        services.AddSingleton<BackupWatchService>();
+        services.AddHostedService(sp => sp.GetRequiredService<BackupWatchService>());
     }
 
     /// <summary>Part 04: the ChangeMap (customers, contacts, activities), the activity log, the nightly retention job and the development seeder.</summary>

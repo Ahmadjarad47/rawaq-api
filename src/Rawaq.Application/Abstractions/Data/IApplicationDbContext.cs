@@ -6,6 +6,7 @@ using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Operations;
+using Rawaq.Domain.Ops;
 using Rawaq.Domain.Sales;
 using Rawaq.Domain.Identity;
 using Rawaq.Domain.MasterData;
@@ -70,6 +71,9 @@ public interface IApplicationDbContext
 
     /// <summary>Read only: the audit log is written by the server (interceptor and <c>IAuditTrail</c>), never by handlers.</summary>
     DbSet<AuditLogEntry> AuditLog { get; }
+
+    /// <summary>Read only: the backup container writes the runs with psql (part 26).</summary>
+    DbSet<BackupRun> BackupRuns { get; }
 
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;

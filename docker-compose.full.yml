@@ -1,9 +1,27 @@
-# Full stack: PostgreSQL, Redis, Seq, the API and the web app (nginx serving the SPA and proxying /api to the API).
+# Full stack: PostgreSQL, Redis, Seq, the API, the web app (nginx serving the SPA and proxying /api to the API) and the backup container.
 #   docker compose -f docker-compose.yml -f docker-compose.full.yml up -d --build
 #   -> web on http://localhost:8080 (admin at /admin, API under /api/v1 through the same origin)
 # Needs the web repo next to this one (../rawaq-web). The API is reachable inside the network as `api` (port 8080), which is
 # the host name the web container's nginx.conf proxies to.
+# Part 26: the backup container (ops/backup, no published port), a volume for the backups and one for the API's warning log, Docker log
+# rotation on every service, and the optional Sentry / off-site settings, all read from .env (see .env.example; no secret lives in this file).
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
 services:
+  postgres:
+    logging: *logging
+
+  redis:
+    logging: *logging
+
+  seq:
+    # Production: set SEQ_FIRSTRUN_ADMINPASSWORD before the first start, keep the port closed to the public, and set Retention to 30 days in Seq.
+    environment:
+      SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_FIRSTRUN_ADMINPASSWORD:-}
+    logging: *logging
+
   web:
     build:
       context: ../rawaq-web
@@ -13,10 +31,58 @@ services:
     depends_on:
       api: { condition: service_healthy }
     restart: unless-stopped
+    logging: *logging
 
   api:
     environment:
       # X-Forwarded-For / -Proto from the web container: real client IP for rate limiting, https-aware scheme.
       ForwardedHeaders__Enabled: "true"
+      # Error tracking: off while the DSN is empty (Sentry.AspNetCore + Sentry.Serilog, Error and above, no personal data).
+      Sentry__Dsn: ${SENTRY_DSN:-}
+      Sentry__Environment: ${SENTRY_ENVIRONMENT:-production}
+      Ops__BackupStaleHours: ${OPS_BACKUP_STALE_HOURS:-26}
+      Ops__RestoreTestStaleDays: ${OPS_RESTORE_TEST_STALE_DAYS:-8}
+    # The warning-and-above log (rotated daily, 14 files, 50 MB each) is the fallback when Seq is down.
+    volumes: [apilogs:/app/logs]
     # The browser only talks to the web container, so the API port is not published (the proxy trust above is only safe that way).
     ports: !reset []
+    logging: *logging
+
+  # Nightly pg_dump on Kuwait time, 7 daily / 4 weekly / 6 monthly, optional encrypted off-site copy, weekly restore test. Reaches PostgreSQL
+  # only through the compose network (postgres:5432), so it cannot clash with any port on the host.
+  #   docker compose -f docker-compose.yml -f docker-compose.full.yml exec backup backup.sh        (a backup now)
+  backup:
+    build:
+      context: ops/backup
+    image: rawaq-backup:dev
+    container_name: rawaq-backup
+    environment:
+      PGHOST: postgres
+      PGDATABASE: rawaq
+      PGUSER: rawaq
+      PGPASSWORD: ${PGPASSWORD:-rawaq_dev}   # the same password the postgres service uses
+      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 3 * * *}
+      RESTORE_TEST_SCHEDULE: ${RESTORE_TEST_SCHEDULE:-30 4 * * 6}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
+      BACKUP_MIN_FREE_MB: ${BACKUP_MIN_FREE_MB:-2048}
+      # Off-site: off while BACKUP_OFFSITE_REMOTE is empty. The passphrase is required for any upload and must be kept in two places off the server.
+      BACKUP_OFFSITE_REMOTE: ${BACKUP_OFFSITE_REMOTE:-}
+      BACKUP_OFFSITE_PATH: ${BACKUP_OFFSITE_PATH:-rawaq-backups}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:-}
+      BACKUP_HEALTHCHECK_URL: ${BACKUP_HEALTHCHECK_URL:-}
+      RESTORE_TEST_HEALTHCHECK_URL: ${RESTORE_TEST_HEALTHCHECK_URL:-}
+      # rclone remote, e.g. Backblaze B2: BACKUP_OFFSITE_REMOTE=b2, RCLONE_CONFIG_B2_TYPE=b2, RCLONE_CONFIG_B2_ACCOUNT, RCLONE_CONFIG_B2_KEY.
+      RCLONE_CONFIG_B2_TYPE: ${RCLONE_CONFIG_B2_TYPE:-}
+      RCLONE_CONFIG_B2_ACCOUNT: ${RCLONE_CONFIG_B2_ACCOUNT:-}
+      RCLONE_CONFIG_B2_KEY: ${RCLONE_CONFIG_B2_KEY:-}
+    volumes: [backups:/backups]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  backups:
+  apilogs:

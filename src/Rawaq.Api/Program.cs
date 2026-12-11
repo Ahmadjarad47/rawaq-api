@@ -12,7 +12,10 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration));
+builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration).WriteToSentryWhenEnabled(context.Configuration));
+
+// Part 26: Sentry only when Sentry:Dsn is set.
+builder.WebHost.UseRawaqSentry(builder.Configuration);
 
 builder.Services
     .AddApplication()
