@@ -4,7 +4,7 @@ namespace Rawaq.Application.Features.Inventory.StockItems.Common;
 
 /// <summary>
 /// A stock item as the API shows it (the list rows and the detail). <c>Level</c> is <c>ok</c>, <c>low</c> (at or below <c>MinQty</c>) or <c>out</c> (zero), <c>Value</c> is
-/// <c>qty x cost</c> to three decimals; <c>Version</c> is the ETag.
+/// <c>qty x cost</c> to three decimals; <c>Version</c> is the ETag; <c>CostChanged</c> (part 23) is true only in the answer of an edit that changed the cost.
 /// </summary>
 public sealed record StockItemResponse(
     Guid Id,
@@ -20,7 +20,8 @@ public sealed record StockItemResponse(
     int? LeadDays,
     string Level,
     decimal Value,
-    uint Version)
+    uint Version,
+    bool CostChanged = false)
 {
     public static StockItemResponse From(StockItem i) => new(
         i.Id,

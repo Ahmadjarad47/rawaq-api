@@ -2,13 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Application.Abstractions.Messaging;
+using Rawaq.Application.Features.Insights.MarginWatch.Common;
 using Rawaq.Application.Features.Inventory.StockItems.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Inventory;
 
 namespace Rawaq.Application.Features.Inventory.StockItems.Commands.UpdateStockItem;
 
-internal sealed class UpdateStockItemCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IStockLocks locks)
+internal sealed class UpdateStockItemCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IStockLocks locks, CostChangeRecorder costChanges, MarginAlerts marginAlerts)
     : ICommandHandler<UpdateStockItemCommand, StockItemResponse>
 {
     public async ValueTask<Result<StockItemResponse>> Handle(UpdateStockItemCommand command, CancellationToken cancellationToken)
@@ -46,12 +47,22 @@ internal sealed class UpdateStockItemCommandHandler(IApplicationDbContext db, IU
             return key.Error;
         }
 
+        var oldCost = item.Cost;
         if (item.Update(draft) is { IsFailure: true } failed)
         {
             return failed.Error;
         }
 
+        // R9: the price history gets a row in the same transaction, and only when the cost really changed.
+        var change = costChanges.Record(item.Id, oldCost, item.Cost, CostChangeSource.Manual);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return StockItemResponse.From(item);
+        if (change is not null)
+        {
+            // R11: the lines this change pushed under the margin limit are told to the staff, in the same transaction.
+            await marginAlerts.AfterCostChangeAsync(change, item.Name, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return StockItemResponse.From(item) with { CostChanged = change is not null };
     }
 }
