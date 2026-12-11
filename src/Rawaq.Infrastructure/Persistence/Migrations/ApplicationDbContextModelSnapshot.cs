@@ -1410,6 +1410,102 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Inventory.CostChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by");
+
+                    b.Property<decimal>("NewCost")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("new_cost");
+
+                    b.Property<decimal>("OldCost")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("old_cost");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("SourceRef")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("source_ref");
+
+                    b.Property<Guid>("StockItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_item_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cost_changes");
+
+                    b.HasIndex("ChangedAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_cost_changes_at");
+
+                    b.HasIndex("StockItemId", "ChangedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_cost_changes_item_at");
+
+                    b.ToTable("cost_changes", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_cost_changes_changed", "new_cost <> old_cost");
+
+                            t.HasCheckConstraint("ck_cost_changes_new_cost", "new_cost >= 0");
+
+                            t.HasCheckConstraint("ck_cost_changes_old_cost", "old_cost >= 0");
+
+                            t.HasCheckConstraint("ck_cost_changes_source", "source IN ('manual','po-receive','import')");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.MarginAlertMark", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("LineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("line_id");
+
+                    b.Property<DateTimeOffset>("MarkedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marked_at");
+
+                    b.HasKey("Kind", "LineId")
+                        .HasName("pk_margin_alert_marks");
+
+                    b.ToTable("margin_alert_marks", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_margin_alert_marks_kind", "kind IN ('quote','order')");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Inventory.PoLine", b =>
                 {
                     b.Property<Guid>("PoId")
@@ -1994,6 +2090,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(15)")
                         .HasColumnName("contact_whatsapp");
 
+                    b.Property<bool>("CostFromReceipt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("cost_from_receipt");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2062,6 +2164,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(4,1)")
                         .HasColumnName("hours_per_day");
 
+                    b.Property<short>("MarginLookbackDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)30)
+                        .HasColumnName("margin_lookback_days");
+
                     b.Property<int>("MaxH")
                         .HasColumnType("integer")
                         .HasColumnName("max_h");
@@ -2079,6 +2187,13 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("min_lead_days");
+
+                    b.Property<decimal>("MinMarginPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(25m)
+                        .HasColumnName("min_margin_percent");
 
                     b.Property<int>("MinW")
                         .HasColumnType("integer")
@@ -2157,7 +2272,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_settings_hours_per_day", "hours_per_day BETWEEN 1 AND 24");
 
+                            t.HasCheckConstraint("ck_settings_margin_lookback_days", "margin_lookback_days BETWEEN 1 AND 365");
+
                             t.HasCheckConstraint("ck_settings_min_lead_days", "min_lead_days BETWEEN 0 AND 120");
+
+                            t.HasCheckConstraint("ck_settings_min_margin_percent", "min_margin_percent BETWEEN 0 AND 90");
 
                             t.HasCheckConstraint("ck_settings_presets", "jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= 20");
 
@@ -4751,6 +4870,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_permission_overrides_users_user_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Inventory.CostChange", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Inventory.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("StockItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cost_changes_stock_items_stock_item_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Inventory.PoLine", b =>
