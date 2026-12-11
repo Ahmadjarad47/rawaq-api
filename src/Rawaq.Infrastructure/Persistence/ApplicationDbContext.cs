@@ -4,6 +4,7 @@ using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
+using Rawaq.Domain.Messaging;
 using Rawaq.Domain.Operations;
 using Rawaq.Domain.Ops;
 using Rawaq.Domain.Sales;
@@ -81,6 +82,16 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<PageHit> PageHits => Set<PageHit>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
+
+    public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
+
+    public DbSet<OutboundMessage> OutboundMessages => Set<OutboundMessage>();
+
+    public DbSet<DailyJobRun> DailyJobRuns => Set<DailyJobRun>();
 
     public DbSet<Conversation> Conversations => Set<Conversation>();
 

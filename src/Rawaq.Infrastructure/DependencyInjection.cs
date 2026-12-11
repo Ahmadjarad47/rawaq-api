@@ -10,6 +10,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Abstractions.Analytics;
+using Rawaq.Application.Abstractions.Notifications;
 using Rawaq.Infrastructure.Analytics;
 using Rawaq.Infrastructure.Authentication;
 using Rawaq.Infrastructure.Caching;
@@ -21,6 +22,7 @@ using Rawaq.Infrastructure.Sales;
 using Rawaq.Infrastructure.Inventory;
 using Rawaq.Infrastructure.Operations;
 using Rawaq.Infrastructure.Ops;
+using Rawaq.Infrastructure.Messaging;
 using Rawaq.Application.Abstractions.Inventory;
 using Rawaq.Application.Abstractions.Ops;
 using Rawaq.Application.Features.Ops.Backups.Common;
@@ -68,6 +70,7 @@ public static class DependencyInjection
         AddInventory(services);
         AddOperations(services);
         AddOps(services, configuration);
+        AddMessaging(services, configuration);
         AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
@@ -247,6 +250,23 @@ public static class DependencyInjection
         services.AddSingleton<AnalyticsRollup>();
         services.AddHostedService<AnalyticsRollupJob>();
         services.AddHostedService<DevTrafficGenerator>();
+    }
+
+    /// <summary>Part 18: the ChangeMap (topics messages, message-templates).</summary>
+    private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<MessagingOptions>(configuration.GetSection(MessagingOptions.Section));
+        services.AddSingleton<IChangeMap, MessagingChangeMap>();
+        services.AddSingleton<IMessagingChannels, MessagingChannels>();
+        services.AddHttpClient(WhatsAppCloudChannel.ClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<IMessageChannel, WhatsAppCloudChannel>();
+        services.AddScoped<IMessageChannel, SmtpEmailChannel>();
+        services.AddSingleton<DailyTaskRunner>();
+        services.AddSingleton<IDailyTaskRunner>(sp => sp.GetRequiredService<DailyTaskRunner>());
+        services.AddHostedService(sp => sp.GetRequiredService<DailyTaskRunner>());
+        services.AddSingleton<OutboundMessageSender>();
+        services.AddHostedService(sp => sp.GetRequiredService<OutboundMessageSender>());
+        services.AddScoped<MessagingSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

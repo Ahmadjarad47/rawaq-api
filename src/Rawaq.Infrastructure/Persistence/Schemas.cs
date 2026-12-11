@@ -18,4 +18,5 @@ public static class Schemas
 
     /// <summary>Part 26: the backup runs the backup container records.</summary>
     public const string Ops = "ops";
+    public const string Messaging = "messaging";
 }

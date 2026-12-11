@@ -1,3 +1,4 @@
+using Rawaq.Application.Abstractions.Notifications;
 using Rawaq.Domain.MasterData;
 
 namespace Rawaq.Application.Features.MasterData.Settings.Common;
@@ -5,5 +6,9 @@ namespace Rawaq.Application.Features.MasterData.Settings.Common;
 internal static class SettingsMapping
 {
     public static SettingsResponse ToResponse(this AppSettings settings) =>
-        new(settings.Sizes, settings.Presets, settings.Contact, settings.Production, settings.Planning, settings.Company, settings.Version);
+        new(
+            settings.Sizes, settings.Presets, settings.Contact, settings.Production, settings.Planning, settings.Company,
+            new MessagingSettingsResponse(
+                settings.DailyTasksHour, settings.DigestEnabled, settings.DigestEmail, settings.CustomerMessageLang, MessagingChannelStatus.WhatsApp, MessagingChannelStatus.Email),
+            settings.Version);
 }

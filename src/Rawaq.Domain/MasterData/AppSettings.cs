@@ -73,6 +73,16 @@ public sealed partial class AppSettings : AuditableEntity
 
     public string? DocumentNoteEn { get; private set; }
 
+    public short DailyTasksHour { get; private set; } = 7;
+
+    public bool DigestEnabled { get; private set; } = true;
+
+    public bool DigestEmail { get; private set; }
+
+    public string CustomerMessageLang { get; private set; } = "ar";
+
+    public MessagingSettings Messaging => new(DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang);
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
@@ -258,6 +268,34 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         return failed;
+    }
+
+    /// <summary>R21 (part 18): <c>dailyTasksHour</c> 0..23, <c>customerMessageLang</c> ar or en.</summary>
+    public static IReadOnlyList<string> FailedMessagingRules(MessagingSettings m)
+    {
+        var failed = new List<string>();
+        if (m.DailyTasksHour is < 0 or > 23)
+        {
+            failed.Add("dailyTasksHour");
+        }
+
+        if (m.CustomerMessageLang is not ("ar" or "en"))
+        {
+            failed.Add("customerMessageLang");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateMessaging(MessagingSettings messaging)
+    {
+        if (FailedMessagingRules(messaging) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.MessagingInvalid(failed);
+        }
+
+        (DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang) = ((short)messaging.DailyTasksHour, messaging.DigestEnabled, messaging.DigestEmail, messaging.CustomerMessageLang);
+        return Result.Success();
     }
 
     public Result UpdateCompany(CompanyInfo company)

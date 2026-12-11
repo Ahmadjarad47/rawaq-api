@@ -33,7 +33,9 @@ public sealed class RedisStreamPublisher(IConnectionMultiplexer redis, IOptions<
             : string.Empty;
 
         var topic = Text("topic");
-        var permission = row.Type == OutboxTypes.Change || row.Type == OutboxTypes.Activity
+        var permission = row.Type == OutboxTypes.Notification
+            ? Text("permission")
+            : row.Type == OutboxTypes.Change || row.Type == OutboxTypes.Activity
             ? TopicPermissions.PermissionFor(topic) ?? string.Empty
             : string.Empty;
 

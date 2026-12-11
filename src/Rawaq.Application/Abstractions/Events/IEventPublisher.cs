@@ -11,4 +11,7 @@ public interface IEventPublisher
 
     /// <summary>A <c>session-revoked</c> event for one user; <paramref name="sessionId"/> null revokes every session.</summary>
     Task PublishSessionRevokedAsync(Guid userId, Guid? sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>A <c>notification</c> event carrying the whole notification, aimed at the holders of <paramref name="permission"/> and/or one user (one outbox row for each).</summary>
+    Task PublishNotificationAsync(Guid id, string? permission, Guid? targetUserId, object data, CancellationToken cancellationToken = default);
 }

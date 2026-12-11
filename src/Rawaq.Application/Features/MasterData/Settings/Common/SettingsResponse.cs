@@ -2,7 +2,7 @@ using Rawaq.Domain.MasterData;
 
 namespace Rawaq.Application.Features.MasterData.Settings.Common;
 
-/// <summary>The settings document as the admin reads it. One <c>version</c> for the whole document (all three pages).</summary>
+/// <summary>The settings document as the admin reads it. One <c>version</c> for the whole document (all the pages).</summary>
 public sealed record SettingsResponse(
     SizeLimits Sizes,
     IReadOnlyList<SizePreset> Presets,
@@ -10,4 +10,5 @@ public sealed record SettingsResponse(
     ProductionSettings Production,
     PlanningSettings Planning,
     CompanyInfo Company,
+    MessagingSettingsResponse Messaging,
     uint Version);

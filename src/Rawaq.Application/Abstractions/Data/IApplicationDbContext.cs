@@ -5,6 +5,7 @@ using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
+using Rawaq.Domain.Messaging;
 using Rawaq.Domain.Operations;
 using Rawaq.Domain.Ops;
 using Rawaq.Domain.Sales;
@@ -62,6 +63,16 @@ public interface IApplicationDbContext
     DbSet<PageHit> PageHits { get; }
 
     DbSet<Customer> Customers { get; }
+
+    DbSet<Notification> Notifications { get; }
+
+    DbSet<NotificationRead> NotificationReads { get; }
+
+    DbSet<MessageTemplate> MessageTemplates { get; }
+
+    DbSet<OutboundMessage> OutboundMessages { get; }
+
+    DbSet<DailyJobRun> DailyJobRuns { get; }
 
     DbSet<Conversation> Conversations { get; }
 
