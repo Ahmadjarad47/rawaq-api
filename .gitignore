@@ -264,6 +264,8 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+# Part 26 sources live in folders named Backups (Features/Ops/Backups, Endpoints/Ops/Backups): keep them tracked.
+!src/**/Ops/Backups/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/
