@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Rawaq.Application.Abstractions.Notifications;
 using Rawaq.Infrastructure.Messaging;
 using Rawaq.IntegrationTests.Identity;
 using Rawaq.IntegrationTests.Infrastructure;
@@ -23,6 +24,13 @@ public sealed class DailyTaskTests(ApiFactory factory) : IAsyncLifetime
 
     private async Task<HttpClient> OwnerAsync() => await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
 
+    /// <summary>How many daily tasks the host has registered (each part adds its own, so the count is read, not fixed).</summary>
+    private static int TaskCount(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        return scope.ServiceProvider.GetServices<IDailyTask>().Count();
+    }
+
     [Fact]
     public async Task S18_12_two_instances_at_the_same_moment_run_a_task_once_and_leave_one_row()
     {
@@ -34,7 +42,7 @@ public sealed class DailyTaskTests(ApiFactory factory) : IAsyncLifetime
             first.Services.GetRequiredService<DailyTaskRunner>().TickAsync(CancellationToken.None),
             second.Services.GetRequiredService<DailyTaskRunner>().TickAsync(CancellationToken.None));
 
-        Assert.Equal(3, ran.Sum());
+        Assert.Equal(TaskCount(first.Services), ran.Sum());
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM messaging.daily_job_runs WHERE task_code = 'digest'"));
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM messaging.daily_job_runs WHERE task_code = 'notifications-cleanup'"));
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM messaging.notifications WHERE kind = 'digest'"));
@@ -73,12 +81,12 @@ public sealed class DailyTaskTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM messaging.daily_job_runs"));
 
         clock.Advance(TimeSpan.FromHours(3));
-        Assert.Equal(3, await runner.TickAsync(CancellationToken.None));
+        Assert.Equal(TaskCount(host.Services), await runner.TickAsync(CancellationToken.None));
         Assert.Equal(0, await runner.TickAsync(CancellationToken.None));
 
         // R16: a server that was down at the hour runs the tasks when it is up, still the same day; the days missed are not made up.
         clock.Advance(TimeSpan.FromHours(24));
-        Assert.Equal(3, await runner.TickAsync(CancellationToken.None));
+        Assert.Equal(TaskCount(host.Services), await runner.TickAsync(CancellationToken.None));
         Assert.Equal(2, await factory.CountAsync("SELECT count(*) FROM messaging.daily_job_runs WHERE task_code = 'digest'"));
     }
 

@@ -80,8 +80,8 @@ public sealed class MarginWatchTests(ApiFactory factory) : IAsyncLifetime
         }
 
         await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'contacted' WHERE no = '{quotes[1]}'");
-        await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'lost' WHERE no = '{quotes[2]}'");
-        await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'converted', order_id = (SELECT id FROM sales.orders WHERE order_no = '{orders[0]}') WHERE no = '{quotes[3]}'");
+        await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'lost', follow_up_at = NULL WHERE no = '{quotes[2]}'");
+        await factory.ExecuteAsync($"UPDATE sales.quotes SET status = 'converted', follow_up_at = NULL, order_id = (SELECT id FROM sales.orders WHERE order_no = '{orders[0]}') WHERE no = '{quotes[3]}'");
         await factory.ExecuteAsync($"UPDATE sales.orders SET stage = 1, status = 'in-progress' WHERE order_no = '{orders[1]}'");
         await factory.ExecuteAsync($"UPDATE sales.orders SET status = 'cancelled' WHERE order_no = '{orders[2]}'");
         await factory.ExecuteAsync($"UPDATE sales.orders SET stage = 5, status = 'completed' WHERE order_no = '{orders[3]}'");
