@@ -1,0 +1,54 @@
+### الجزء 24: أداء الفرق والعمولة (Team performance)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: التقرير وتفاصيل المهمات والتصدير: delivery.view · عمود العمولة: accounting.view فوقها (بدونها null وcommissionVisible=false والعمود ما بيطلع بالـ Excel) · أسعار العمولة: accounting.edit (+ If-Match). ما في مفاتيح جديدة.
+### الأداء لكل فريق مش لكل فني. «بالموعد» = أُنجزت بأول تاريخ انحطّت عليه (first_job_date) أو قبله، بتوقيت الكويت. الفشل والتأجيل بينعدّوا على المهمات اللي first_job_date تبعها ضمن الفترة.
+### التذاكر (19) لفرق التركيب بس، والتقييم (25) null لحد ما يتبنى 25 (الواجهة بتعرض —). التقرير مخزّن 10 دقايق (يبطّله أي تغيير بالمهمات أو الفرق أو الإعدادات أو التذاكر).
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) التقرير: from وto (yyyy-MM-dd، الافتراضي من أول الشهر لليوم، أطول فترة 366 يوم)، kind = delivery|installation (فاضي = الكل). from بعد to أو فترة أطول ← 400 Report.RangeInvalid، kind غلط ← 400 Validation
+# @name report
+GET {{api}}/insights/teams?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+@teamId = {{report.response.body.$.teams[0].teamId}}
+
+### 2) فريق التركيب بس
+GET {{api}}/insights/teams?from=2026-12-01&to=2026-12-31&kind=installation
+Authorization: Bearer {{token}}
+
+### 3) مهمات فريق بالفترة (منجزة أو مخطّطة فيها)، مع onTime وعدّادات التأجيل والفشل. فريق مش موجود ← 404 Team.NotFound
+GET {{api}}/insights/teams/{{teamId}}/jobs?from=2026-12-01&to=2026-12-31&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### 4) تصدير Excel مصمّم (ورقة «الملخّص» + ورقة «المهمات») أو CSV (format=csv): عنوان مدموج، RTL، رأس مجمّد مع فلتر، النسبة رقم بصيغة 0.0% ملوّن، SUBTOTAL لكل نوع وللكل
+GET {{api}}/insights/teams/export?from=2026-12-01&to=2026-12-31&format=xlsx
+Authorization: Bearer {{token}}
+
+### 5) أسعار العمولة بالإعدادات: GET /settings بيرجع commission لأصحاب accounting.view بس (null لغيرهم) والـ ETag
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+@etag = {{settings.response.headers.ETag}}
+
+### 6) تعديل أسعار العمولة (accounting.edit، If-Match بنسخة المستند). مبلغ بالدينار لكل مهمة منجزة 0..999.999 بثلاث منازل، 0 = مطفية. سعر غلط ← 400 Settings.CommissionInvalid مع failedRules (delivery|installation)، بدون If-Match ← 428
+PUT {{api}}/settings/commission
+Authorization: Bearer {{token}}
+If-Match: {{etag}}
+Content-Type: application/json
+
+{ "deliveryPerJob": 2.000, "installationPerJob": 5.000 }
+
+### 7) المهمة (08) صار فيها firstJobDate وrescheduleCount وfailCount
+GET {{api}}/jobs?week=2026-12-07
+Authorization: Bearer {{token}}

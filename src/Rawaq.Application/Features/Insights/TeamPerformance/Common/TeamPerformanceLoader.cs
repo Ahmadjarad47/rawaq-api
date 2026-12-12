@@ -13,18 +13,18 @@ namespace Rawaq.Application.Features.Insights.TeamPerformance.Common;
 internal sealed class TeamPerformanceLoader(IApplicationDbContext db, IRawSql sql, IServiceTicketStats serviceTickets, IReviewStats reviews)
 {
     private const string DoneStatement = """
-        SELECT team_id AS "TeamId", count(*) AS "Done",
-               count(*) FILTER (WHERE (completed_at AT TIME ZONE 'Asia/Kuwait')::date <= first_job_date) AS "OnTime"
+        SELECT team_id AS team_id, count(*) AS done,
+               count(*) FILTER (WHERE (completed_at AT TIME ZONE 'Asia/Kuwait')::date <= first_job_date) AS on_time
         FROM operations.jobs
         WHERE status = 'done' AND completed_at >= {0} AND completed_at < {1}
         GROUP BY team_id
         """;
 
     private const string PlannedStatement = """
-        SELECT team_id AS "TeamId", count(*) AS "Planned",
-               count(*) FILTER (WHERE reschedule_count > 0) AS "Rescheduled",
-               count(*) FILTER (WHERE fail_count > 0) AS "Failed",
-               coalesce(sum(fail_count), 0) AS "FailEvents"
+        SELECT team_id AS team_id, count(*) AS planned,
+               count(*) FILTER (WHERE reschedule_count > 0) AS rescheduled,
+               count(*) FILTER (WHERE fail_count > 0) AS failed,
+               coalesce(sum(fail_count), 0) AS fail_events
         FROM operations.jobs
         WHERE first_job_date >= {0}::date AND first_job_date <= {1}::date
         GROUP BY team_id
