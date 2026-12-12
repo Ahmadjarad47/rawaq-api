@@ -16,7 +16,7 @@ public static class SeedRoleCatalog
         new("manager", "مدير", "Manager", "إدارة العمليات اليومية واعتماد المستندات دون إدارة المستخدمين", "#3e7eb6", false,
             [.. Grant(WithoutUsers, Permissions.Actions), Permissions.UsersView]),
         new("sales", "مبيعات", "Sales", "عروض الأسعار والطلبات والعملاء والكتالوج", "#2f8a62", false,
-            [.. Grant(["quotes", "orders", "customers", "contacts"], ["view", "create", "edit", "export"]), .. Grant(["dashboard", "catalog", "delivery"], ["view"]), .. Grant(["aftersales"], ["view", "create", "edit"])]),
+            [.. Grant(["quotes", "orders", "customers", "contacts"], ["view", "create", "edit", "export"]), .. Grant(["dashboard", "catalog", "delivery"], ["view"])]),
         new("factory", "مصنع", "Factory", "المخزون وقوائم المواد والإنتاج والجودة", "#d69a2d", false,
             [
                 .. Grant(["stock", "bom", "production", "quality", "vouchers"], ["view", "create", "edit"]),
@@ -32,7 +32,7 @@ public static class SeedRoleCatalog
                 "customers.export",
             ]),
         new("installer", "فني تركيب", "Installer", "جداول التسليم والتركيب وفحوصات الموقع", "#c8493d", false,
-            [.. Grant(["delivery"], ["view", "edit"]), .. Grant(["dashboard", "orders", "contacts", "aftersales"], ["view"]), "quality.view", "quality.create"]),
+            [.. Grant(["delivery"], ["view", "edit"]), .. Grant(["dashboard", "orders", "contacts"], ["view"]), "quality.view", "quality.create"]),
         new("viewer", "مشاهد", "Viewer", "اطلاع فقط على معظم الوحدات", "#7b7476", false,
             Grant(WithoutUsers.Where(m => m != "accounting"), ["view"])),
     ];
