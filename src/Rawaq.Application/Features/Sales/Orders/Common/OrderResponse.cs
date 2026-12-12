@@ -38,4 +38,5 @@ public sealed record OrderResponse(
     DateTimeOffset? CompletedAt,
     DateTimeOffset? CancelledAt,
     DateTimeOffset CreatedAt,
-    uint Version);
+    uint Version,
+    Rawaq.Application.Features.Aftersales.Reviews.Common.OrderReviewSummary? Review = null);

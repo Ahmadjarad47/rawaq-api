@@ -184,6 +184,169 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Aftersales.Review", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("comment");
+
+                    b.Property<bool>("ConsentPublish")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("consent_publish");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("display_name");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<string>("Family")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("family");
+
+                    b.Property<DateOnly>("InstalledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("installed_on");
+
+                    b.Property<DateTimeOffset?>("ModeratedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("moderated_at");
+
+                    b.Property<Guid?>("ModeratedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("moderated_by");
+
+                    b.Property<string>("ModerationNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("moderation_note");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("PublicToken")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("public_token")
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                    b.Property<short?>("Rating")
+                        .HasColumnType("smallint")
+                        .HasColumnName("rating");
+
+                    b.Property<short>("RequestCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("request_count");
+
+                    b.Property<DateTimeOffset?>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reviews");
+
+                    b.HasIndex("InstalledOn")
+                        .HasDatabaseName("ix_reviews_pending")
+                        .HasFilter("status = 'pending'");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reviews_order");
+
+                    b.HasIndex("PublicToken")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reviews_public_token");
+
+                    b.HasIndex("SubmittedAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_reviews_approved")
+                        .HasFilter("status = 'approved'");
+
+                    b.HasIndex("Status", "SubmittedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_reviews_status_submitted");
+
+                    b.HasIndex("TeamId", "SubmittedAt")
+                        .HasDatabaseName("ix_reviews_team_submitted");
+
+                    b.ToTable("reviews", "aftersales", t =>
+                        {
+                            t.HasCheckConstraint("ck_reviews_approved_consent", "status <> 'approved' OR consent_publish");
+
+                            t.HasCheckConstraint("ck_reviews_comment", "comment IS NULL OR char_length(comment) <= 1000");
+
+                            t.HasCheckConstraint("ck_reviews_display_name", "display_name IS NULL OR char_length(display_name) <= 60");
+
+                            t.HasCheckConstraint("ck_reviews_moderation_note", "moderation_note IS NULL OR char_length(moderation_note) <= 300");
+
+                            t.HasCheckConstraint("ck_reviews_public_token", "public_token ~ '^[0-9a-f]{32}$'");
+
+                            t.HasCheckConstraint("ck_reviews_rating", "rating IS NULL OR rating BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_reviews_request_count", "request_count BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_reviews_status", "status IN ('pending','requested','submitted','approved','hidden')");
+
+                            t.HasCheckConstraint("ck_reviews_submitted", "(status IN ('submitted','approved','hidden')) = (rating IS NOT NULL AND submitted_at IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Aftersales.ServiceTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2486,6 +2649,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(100m)
                         .HasColumnName("efficiency_pct");
 
+                    b.Property<string>("GoogleReviewUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("google_review_url");
+
                     b.Property<decimal>("HoursPerDay")
                         .HasPrecision(4, 1)
                         .HasColumnType("numeric(4,1)")
@@ -2561,6 +2729,24 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDefaultValue((short)14)
                         .HasColumnName("quote_valid_days");
 
+                    b.Property<short>("ReviewLinkValidDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)60)
+                        .HasColumnName("review_link_valid_days");
+
+                    b.Property<short>("ReviewRequestDelayDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("review_request_delay_days");
+
+                    b.Property<bool>("ReviewRequestsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("review_requests_enabled");
+
                     b.Property<decimal>("ReworkPct")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(5, 2)
@@ -2633,6 +2819,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_settings_efficiency_pct", "efficiency_pct BETWEEN 50 AND 100");
 
+                            t.HasCheckConstraint("ck_settings_google_review_url", "google_review_url IS NULL OR (google_review_url LIKE 'https://%' AND char_length(google_review_url) <= 300)");
+
                             t.HasCheckConstraint("ck_settings_hours_per_day", "hours_per_day BETWEEN 1 AND 24");
 
                             t.HasCheckConstraint("ck_settings_maintenance_interval_months", "maintenance_interval_months BETWEEN 0 AND 60");
@@ -2652,6 +2840,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_settings_quote_reminder_max", "quote_reminder_max BETWEEN 0 AND 5");
 
                             t.HasCheckConstraint("ck_settings_quote_valid_days", "quote_valid_days BETWEEN 1 AND 90");
+
+                            t.HasCheckConstraint("ck_settings_review_link_valid_days", "review_link_valid_days BETWEEN 7 AND 180");
+
+                            t.HasCheckConstraint("ck_settings_review_request_delay_days", "review_request_delay_days BETWEEN 0 AND 14");
 
                             t.HasCheckConstraint("ck_settings_rework_pct", "rework_pct BETWEEN 0 AND 50");
 
@@ -5152,6 +5344,22 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_door_units_products_product_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Aftersales.Review", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reviews_orders_order_id");
+
+                    b.HasOne("Rawaq.Domain.Operations.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reviews_teams_team_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Aftersales.ServiceTicket", b =>

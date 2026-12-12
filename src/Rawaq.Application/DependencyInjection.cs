@@ -172,6 +172,14 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<Team>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerTeamCounter>();
         services.AddScoped<IUsageCounter<Team>, Features.Aftersales.ServiceTickets.Common.ServiceTicketsPerTeamCounter>();
         services.AddScoped<IUsageCounter<Product>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerProductCounter>();
+        // Reviews (part 25): the pending review prepared when an order is installed, the request message and its daily task, the real IReviewStats (AddScoped after the TryAdd above, so it wins) and the usage counters.
+        services.AddScoped<IOrderStageObserver, Features.Aftersales.Reviews.Common.ReviewStageObserver>();
+        services.AddScoped<Features.Aftersales.Reviews.Common.ReviewRequestor>();
+        services.AddScoped<Abstractions.Aftersales.IReviewStats, Features.Aftersales.Stats.ReviewStats>();
+        services.AddSingleton<IMessageTemplateSource, Features.Aftersales.Reviews.Common.ReviewTemplates>();
+        services.AddScoped<IDailyTask, Features.Aftersales.Reviews.Common.ReviewRequestTask>();
+        services.AddScoped<IUsageCounter<Order>, Features.Aftersales.Reviews.Common.ReviewsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Team>, Features.Aftersales.Reviews.Common.ReviewsPerTeamCounter>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();

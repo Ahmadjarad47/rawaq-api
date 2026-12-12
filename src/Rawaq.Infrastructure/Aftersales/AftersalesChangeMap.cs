@@ -12,6 +12,8 @@ public sealed class AftersalesChangeMap : ChangeMap
     public AftersalesChangeMap()
     {
         Map<DoorUnit>("door-units", e => e.Id, u => ["orders:" + u.OrderId]);
+        // Part 25: a review gives reviews, reviews:{id}, orders:{orderId} (the order page shows its review) and reviews-public (the site list: any change, since a hide has to evict it too).
+        Map<Review>("reviews", e => e.Id, r => ["orders:" + r.OrderId, "reviews-public"]);
         Map<ServiceTicket>("service-tickets", e => e.Id, t => t.DoorUnitId is { } unit ? ["door-units:" + unit, "orders:" + t.OrderId] : ["orders:" + t.OrderId]);
     }
 }

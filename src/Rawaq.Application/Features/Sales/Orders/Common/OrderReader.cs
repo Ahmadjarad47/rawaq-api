@@ -58,6 +58,9 @@ internal static class OrderReader
         var openTickets = await db.ServiceTickets.AsNoTracking()
             .CountAsync(t => t.OrderId == id && (t.Status == Rawaq.Domain.Aftersales.ServiceTicketStatus.Open || t.Status == Rawaq.Domain.Aftersales.ServiceTicketStatus.Scheduled), cancellationToken);
 
+        var review = await db.Reviews.AsNoTracking().Where(r => r.OrderId == id)
+            .Select(r => new Rawaq.Application.Features.Aftersales.Reviews.Common.OrderReviewSummary(r.Status, r.Rating == null ? null : (int?)r.Rating)).FirstOrDefaultAsync(cancellationToken);
+
         return new OrderResponse(
             root.Id,
             root.No,
@@ -90,7 +93,8 @@ internal static class OrderReader
             root.CompletedAt,
             root.CancelledAt,
             root.CreatedAt,
-            root.Version);
+            root.Version,
+            review);
     }
 
     /// <summary>The lines of the given orders with their product names, in line order, in one query (the list's <c>include=items</c> and the detail share it).</summary>

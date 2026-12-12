@@ -14,4 +14,5 @@ public sealed record SettingsResponse(
     MarginSettings Margin,
     QuoteSettingsResponse Quotes,
     AftersalesSettings Aftersales,
+    ReviewSettings Reviews,
     uint Version);

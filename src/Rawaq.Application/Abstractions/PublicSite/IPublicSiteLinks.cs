@@ -11,4 +11,7 @@ public interface IPublicSiteLinks
 
     /// <summary>The public page of a door: <c>{BaseUrl}/d/{token}</c> (part 19; the QR sticker carries exactly this).</summary>
     string Door(string token);
+
+    /// <summary>The public review page: <c>{BaseUrl}/review/{token}</c> (part 25).</summary>
+    string Review(string token);
 }
