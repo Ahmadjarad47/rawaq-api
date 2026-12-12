@@ -163,6 +163,8 @@ public static class DependencyInjection
         services.AddScoped<IOrderStageObserver, Features.Aftersales.DoorUnits.Common.DoorUnitIssuer>();
         services.AddScoped<Features.Aftersales.ServiceTickets.Common.ServiceTicketOpener>();
         services.AddScoped<Abstractions.Aftersales.IServiceTicketStats, Features.Aftersales.Stats.ServiceTicketStats>();
+        // Part 24 reads the reviews of part 25 through IReviewStats; until part 25 registers its reader (AddScoped, which wins), no team has reviews.
+        services.TryAddScoped<Abstractions.Aftersales.IReviewStats, Features.Aftersales.Stats.NoReviewStats>();
         services.AddSingleton<IMessageTemplateSource, Features.Aftersales.Maintenance.AftersalesTemplates>();
         services.AddScoped<IDailyTask, Features.Aftersales.Maintenance.MaintenanceReminderTask>();
         services.AddScoped<IUsageCounter<Order>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerOrderCounter>();
