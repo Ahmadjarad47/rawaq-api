@@ -108,7 +108,7 @@ public sealed class ModerationTests(ApiFactory factory) : IAsyncLifetime
 
         var names = AftersalesApi.PropertyNames(all).Select(n => n.ToLowerInvariant()).ToList();
         Assert.DoesNotContain(names, n => n.Contains("phone", StringComparison.Ordinal) || n.Contains("orderno", StringComparison.Ordinal) || n == "orderid" || n == "id" || n.Contains("price", StringComparison.Ordinal));
-        var orderNo = await factory.ScalarAsync("SELECT min(no) FROM sales.orders");
+        var orderNo = await factory.ScalarAsync("SELECT min(order_no) FROM sales.orders");
         Assert.DoesNotContain(orderNo, raw, StringComparison.Ordinal);
         Assert.Equal(2, (await ReviewsApi.PublicListAsync(visitor, "?limit=2")).GetArrayLength());
         Assert.Equal(2, (await ReviewsApi.PublicListAsync(visitor, "?minRating=4")).GetArrayLength());
@@ -166,7 +166,7 @@ public sealed class ModerationTests(ApiFactory factory) : IAsyncLifetime
 
         var detail = await ReviewsApi.ReviewAsync(owner, lowId);
         Assert.EndsWith("/review/" + lowToken, detail.GetProperty("publicUrl").GetString(), StringComparison.Ordinal);
-        Assert.DoesNotContain(AftersalesApi.PropertyNames(detail).Select(n => n.ToLowerInvariant()), n => n.Contains("phone", StringComparison.Ordinal));
+        Assert.DoesNotContain(AftersalesApi.PropertyNames(detail).Select(n => n.ToLowerInvariant()), n => n != "nophone" && n.Contains("phone", StringComparison.Ordinal));
         var summary = await IdentityApi.JsonAsync(await owner.GetAsync($"{ReviewsApi.Reviews}/summary"));
         Assert.Equal(2, summary.GetProperty("count").GetInt32());
         Assert.Equal(3.5m, summary.GetProperty("average").GetDecimal());

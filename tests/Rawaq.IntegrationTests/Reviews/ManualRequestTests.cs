@@ -153,7 +153,8 @@ public sealed class ManualRequestTests(ApiFactory factory) : IAsyncLifetime
         var (id, _, team) = await AftersalesApi.InstalledByJobAsync(factory, owner, products, 1);
 
         Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM aftersales.reviews WHERE order_id = '{id}' AND team_id = '{team}'"));
-        var deleted = await owner.DeleteAsync($"/api/v1/teams/{team}");
+        var etag = (await owner.GetAsync($"/api/v1/teams/{team}")).Headers.ETag!.ToString();
+        var deleted = await IdentityApi.SendAsync(owner, HttpMethod.Delete, $"/api/v1/teams/{team}", etag);
         Assert.Equal(HttpStatusCode.Conflict, deleted.StatusCode);
     }
 }
