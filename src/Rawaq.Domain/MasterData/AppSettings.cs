@@ -107,6 +107,14 @@ public sealed partial class AppSettings : AuditableEntity
 
     public AftersalesSettings Aftersales => new(WarrantyDefaultMonths, MaintenanceIntervalMonths);
 
+    /// <summary>Part 24: the commission per done delivery job (KWD, three decimals; 0 is off).</summary>
+    public decimal CommissionDeliveryPerJob { get; private set; }
+
+    /// <summary>Part 24: the commission per done installation job (KWD, three decimals; 0 is off).</summary>
+    public decimal CommissionInstallationPerJob { get; private set; }
+
+    public CommissionSettings Commission => new(CommissionDeliveryPerJob, CommissionInstallationPerJob);
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
@@ -403,6 +411,36 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         return failed;
+    }
+
+    /// <summary>R13 (part 24): <c>delivery</c> and <c>installation</c> each 0..999.999 with at most three decimals.</summary>
+    public static IReadOnlyList<string> FailedCommissionRules(CommissionSettings c)
+    {
+        var failed = new List<string>();
+        if (!ValidRate(c.DeliveryPerJob))
+        {
+            failed.Add("delivery");
+        }
+
+        if (!ValidRate(c.InstallationPerJob))
+        {
+            failed.Add("installation");
+        }
+
+        return failed;
+
+        static bool ValidRate(decimal v) => v is >= 0 and <= CommissionSettings.MaxPerJob && decimal.Round(v, 3) == v;
+    }
+
+    public Result UpdateCommission(CommissionSettings commission)
+    {
+        if (FailedCommissionRules(commission) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.CommissionInvalid(failed);
+        }
+
+        (CommissionDeliveryPerJob, CommissionInstallationPerJob) = (commission.DeliveryPerJob, commission.InstallationPerJob);
+        return Result.Success();
     }
 
     public Result UpdateAftersales(AftersalesSettings aftersales)

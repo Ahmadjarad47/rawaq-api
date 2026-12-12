@@ -8,8 +8,8 @@ public sealed record StationSeed(int Number, string Name, string NameEn, Station
 /// <summary>One delivery or installation team (<c>seedTeams()</c>).</summary>
 public sealed record TeamSeed(int Number, string Name, string NameEn, TeamKind Kind, IReadOnlyList<string> Members);
 
-/// <summary>One job (<c>seedJobs()</c>): the order by its seed number (1..28), the team by its number (tm1..tm4), <c>DayOffset</c> days from today (a working day is picked, see the seeder).</summary>
-public sealed record JobSeed(int Number, int OrderNumber, TeamKind Kind, int TeamNumber, int DayOffset, JobWindow Window, JobStatus Status, string Address, string? Notes);
+/// <summary>One job (<c>seedJobs()</c>; <c>MovedFromDays</c> puts the job first on an earlier day and moves it, so it is done late, part 24): the order by its seed number (1..28), the team by its number (tm1..tm4), <c>DayOffset</c> days from today (a working day is picked, see the seeder).</summary>
+public sealed record JobSeed(int Number, int OrderNumber, TeamKind Kind, int TeamNumber, int DayOffset, JobWindow Window, JobStatus Status, string Address, string? Notes, int MovedFromDays = 0);
 
 /// <summary>One inspection (<c>seedInspections()</c>): the order by its seed number, <c>DaysAgo</c> from today, the failed check codes, the outcome and a note. The results are the ten check items (the WPC ones only on even orders).</summary>
 public sealed record InspectionSeed(int Number, int OrderNumber, int DaysAgo, string Inspector, InspectionOutcome Outcome, IReadOnlyList<string> Failed, string? Notes);
@@ -46,7 +46,7 @@ public static class OperationsSeedCatalog
         new(6, 19, TeamKind.Delivery, 2, 2, JobWindow.Am, JobStatus.Planned, "عمارة حولي", null),
         new(7, 22, TeamKind.Installation, 3, 2, JobWindow.Pm, JobStatus.Planned, "فيلا مشرف", null),
         new(8, 4, TeamKind.Delivery, 1, -1, JobWindow.Am, JobStatus.Failed, "مستشفى الأحمدي", "الموقع مغلق — إعادة جدولة"),
-        new(9, 6, TeamKind.Delivery, 2, -2, JobWindow.Pm, JobStatus.Done, "مكاتب شرق", null),
+        new(9, 6, TeamKind.Delivery, 2, -2, JobWindow.Pm, JobStatus.Done, "مكاتب شرق", null, MovedFromDays: 2),
         new(10, 1, TeamKind.Installation, 4, -3, JobWindow.Am, JobStatus.Done, "قسائم صباح السالم", null),
     ];
 

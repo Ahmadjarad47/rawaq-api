@@ -45,7 +45,7 @@ internal sealed class GetJobsQueryHandler(IApplicationDbContext db, ICacheServic
                       join o in db.Orders.AsNoTracking() on j.OrderId equals o.Id
                       join c in db.Customers.AsNoTracking() on o.CustomerId equals c.Id
                       orderby j.JobDate, j.Window, j.Id
-                      select new JobResponse(j.Id, j.OrderId, o.No, c.Name, j.Kind, j.TeamId, j.JobDate, j.Window, j.Status, j.Address, j.Notes, j.CompletedAt, j.Version))
+                      select new JobResponse(j.Id, j.OrderId, o.No, c.Name, j.Kind, j.TeamId, j.JobDate, j.Window, j.Status, j.Address, j.Notes, j.CompletedAt, j.FirstJobDate, j.RescheduleCount, j.FailCount, j.Version))
             .ToListAsync(cancellationToken);
     }
 

@@ -16,4 +16,7 @@ public sealed record JobResponse(
     string Address,
     string? Notes,
     DateTimeOffset? CompletedAt,
+    DateOnly FirstJobDate,
+    int RescheduleCount,
+    int FailCount,
     uint Version);

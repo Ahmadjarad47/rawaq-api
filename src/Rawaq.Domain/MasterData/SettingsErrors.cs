@@ -51,4 +51,9 @@ public static class SettingsErrors
     public static Error QuotesInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.QuotesInvalid", "إعدادات العروض غير صحيحة: الصلاحية من 1 إلى 90 يوماً، والمتابعة من 1 إلى 30، والتنبيه قبل الانتهاء من 0 إلى 14، والتذكيرات من 0 إلى 5.")
             .WithExtension("failedRules", failedRules);
+
+    /// <summary>R13 (part 24). Rules: <c>delivery</c> and <c>installation</c> (each 0 to 999.999, three decimals).</summary>
+    public static Error CommissionInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.CommissionInvalid", "أسعار العمولة غير صحيحة: كل سعر من 0 إلى 999.999 (ثلاث منازل عشرية)، و0 يعني بدون عمولة.")
+            .WithExtension("failedRules", failedRules);
 }

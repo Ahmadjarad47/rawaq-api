@@ -2362,6 +2362,20 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(30)
                         .HasColumnName("big_order_doors");
 
+                    b.Property<decimal>("CommissionDeliveryPerJob")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("commission_delivery_per_job");
+
+                    b.Property<decimal>("CommissionInstallationPerJob")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("commission_installation_per_job");
+
                     b.Property<string>("CompanyAddressAr")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -2614,6 +2628,10 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_settings_big_order_delivery_days", "big_order_delivery_days BETWEEN delivery_days AND 30");
 
                             t.HasCheckConstraint("ck_settings_big_order_doors", "big_order_doors BETWEEN 1 AND 10000");
+
+                            t.HasCheckConstraint("ck_settings_commission_delivery_per_job", "commission_delivery_per_job BETWEEN 0 AND 999.999");
+
+                            t.HasCheckConstraint("ck_settings_commission_installation_per_job", "commission_installation_per_job BETWEEN 0 AND 999.999");
 
                             t.HasCheckConstraint("ck_settings_company", "char_length(company_name_ar) BETWEEN 2 AND 120 AND char_length(company_name_en) BETWEEN 2 AND 120 AND char_length(company_address_ar) <= 300 AND char_length(company_address_en) <= 300");
 
@@ -3601,6 +3619,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<short>("FailCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("fail_count");
+
+                    b.Property<DateOnly>("FirstJobDate")
+                        .HasColumnType("date")
+                        .HasColumnName("first_job_date");
+
                     b.Property<DateOnly>("JobDate")
                         .HasColumnType("date")
                         .HasColumnName("job_date");
@@ -3619,6 +3647,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid")
                         .HasColumnName("order_id");
+
+                    b.Property<short>("RescheduleCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("reschedule_count");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3658,6 +3692,13 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_jobs_live_per_order_kind")
                         .HasFilter("status <> 'failed'");
 
+                    b.HasIndex("TeamId", "CompletedAt")
+                        .HasDatabaseName("ix_jobs_team_completed")
+                        .HasFilter("status = 'done'");
+
+                    b.HasIndex("TeamId", "FirstJobDate")
+                        .HasDatabaseName("ix_jobs_team_first_date");
+
                     b.HasIndex("TeamId", "JobDate")
                         .HasDatabaseName("ix_jobs_team_date");
 
@@ -3677,9 +3718,13 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_jobs_done", "status <> 'done' OR completed_at IS NOT NULL");
 
+                            t.HasCheckConstraint("ck_jobs_fail_count", "fail_count >= 0");
+
                             t.HasCheckConstraint("ck_jobs_kind", "kind IN ('delivery','installation')");
 
                             t.HasCheckConstraint("ck_jobs_notes", "notes IS NULL OR char_length(notes) <= 300");
+
+                            t.HasCheckConstraint("ck_jobs_reschedule_count", "reschedule_count >= 0");
 
                             t.HasCheckConstraint("ck_jobs_status", "status IN ('planned','on-the-way','done','failed')");
 
