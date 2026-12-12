@@ -107,6 +107,20 @@ public sealed partial class AppSettings : AuditableEntity
 
     public AftersalesSettings Aftersales => new(WarrantyDefaultMonths, MaintenanceIntervalMonths);
 
+    /// <summary>Part 25: whether review requests are sent after an installation.</summary>
+    public bool ReviewRequestsEnabled { get; private set; } = true;
+
+    /// <summary>Part 25: the days between the installation and the request message (0 to 14).</summary>
+    public short ReviewRequestDelayDays { get; private set; } = 1;
+
+    /// <summary>Part 25: the days a review link works (7 to 180).</summary>
+    public short ReviewLinkValidDays { get; private set; } = 60;
+
+    /// <summary>Part 25: the Google review page shown to every customer after the submit; <c>https://</c> only, null when not set.</summary>
+    public string? GoogleReviewUrl { get; private set; }
+
+    public ReviewSettings Reviews => new(ReviewRequestsEnabled, ReviewRequestDelayDays, ReviewLinkValidDays, GoogleReviewUrl);
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
@@ -413,6 +427,40 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         (WarrantyDefaultMonths, MaintenanceIntervalMonths) = ((short)aftersales.WarrantyDefaultMonths, (short)aftersales.MaintenanceIntervalMonths);
+        return Result.Success();
+    }
+
+    /// <summary>R15 (part 25): <c>delayDays</c> 0..14, <c>linkValidDays</c> 7..180, <c>googleReviewUrl</c> an <c>https://</c> address up to 300 characters (or empty).</summary>
+    public static IReadOnlyList<string> FailedReviewRules(ReviewSettings r)
+    {
+        var failed = new List<string>();
+        if (r.DelayDays is < 0 or > ReviewSettings.MaxDelayDays)
+        {
+            failed.Add("delayDays");
+        }
+
+        if (r.LinkValidDays is < ReviewSettings.MinLinkValidDays or > ReviewSettings.MaxLinkValidDays)
+        {
+            failed.Add("linkValidDays");
+        }
+
+        if (Clean(r.GoogleReviewUrl) is { } url
+            && (url.Length > ReviewSettings.MaxUrlLength || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host)))
+        {
+            failed.Add("googleReviewUrl");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateReviews(ReviewSettings reviews)
+    {
+        if (FailedReviewRules(reviews) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.ReviewsInvalid(failed);
+        }
+
+        (ReviewRequestsEnabled, ReviewRequestDelayDays, ReviewLinkValidDays, GoogleReviewUrl) = (reviews.Enabled, (short)reviews.DelayDays, (short)reviews.LinkValidDays, Clean(reviews.GoogleReviewUrl));
         return Result.Success();
     }
 

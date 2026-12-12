@@ -13,5 +13,6 @@ internal static class SettingsMapping
             settings.Margin,
             new QuoteSettingsResponse(settings.QuoteValidDays, settings.QuoteFollowupDays, settings.QuoteExpiringDays, settings.QuoteReminderMax),
             settings.Aftersales,
+            settings.Reviews,
             settings.Version);
 }

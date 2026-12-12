@@ -13,6 +13,7 @@ public enum ErrorType
     PreconditionRequired = 7,
     Unavailable = 8,
     TooManyRequests = 9,
+    Gone = 10,
 }
 
 /// <summary>
@@ -48,6 +49,9 @@ public sealed record Error(string Code, string Description, ErrorType Type, IRea
 
     /// <summary>A quota of the caller is used up (429).</summary>
     public static Error TooManyRequests(string code, string description) => new(code, description, ErrorType.TooManyRequests);
+
+    /// <summary>The thing existed but is gone for good, for example an expired link (410).</summary>
+    public static Error Gone(string code, string description) => new(code, description, ErrorType.Gone);
 
     /// <summary>The record was saved by someone else since the caller read it (stale ETag / version).</summary>
     public static readonly Error StaleVersion = PreconditionFailed(

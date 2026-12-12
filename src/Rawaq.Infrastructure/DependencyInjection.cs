@@ -260,6 +260,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<IChangeMap, Rawaq.Infrastructure.Aftersales.AftersalesChangeMap>();
         services.AddScoped<AftersalesSeeder>();
+        services.AddScoped<ReviewSeeder>();
         services.AddSingleton<Rawaq.Application.Abstractions.PublicSite.IPublicSiteLinks>(_ => new Rawaq.Infrastructure.PublicSite.PublicSiteLinks(configuration["PublicSite:BaseUrl"] ?? string.Empty));
     }
 

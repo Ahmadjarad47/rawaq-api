@@ -30,6 +30,7 @@ public static class ResultExtensions
             ErrorType.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
             ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
             ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
+            ErrorType.Gone => StatusCodes.Status410Gone,
             _ => StatusCodes.Status422UnprocessableEntity,
         };
 

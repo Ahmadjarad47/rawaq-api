@@ -51,4 +51,9 @@ public static class SettingsErrors
     public static Error QuotesInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.QuotesInvalid", "إعدادات العروض غير صحيحة: الصلاحية من 1 إلى 90 يوماً، والمتابعة من 1 إلى 30، والتنبيه قبل الانتهاء من 0 إلى 14، والتذكيرات من 0 إلى 5.")
             .WithExtension("failedRules", failedRules);
+
+    /// <summary>R15 (part 25). Rules: <c>delayDays</c> (0 to 14), <c>linkValidDays</c> (7 to 180), <c>googleReviewUrl</c> (https, up to 300).</summary>
+    public static Error ReviewsInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.ReviewsInvalid", "إعدادات التقييمات غير صحيحة: التأخير من 0 إلى 14 يوماً، وصلاحية الرابط من 7 إلى 180 يوماً، ورابط Google يبدأ بـ https:// وحتى 300 حرف.")
+            .WithExtension("failedRules", failedRules);
 }

@@ -102,6 +102,8 @@ public interface IApplicationDbContext
 
     DbSet<ServiceTicket> ServiceTickets { get; }
 
+    DbSet<Review> Reviews { get; }
+
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;
 }
