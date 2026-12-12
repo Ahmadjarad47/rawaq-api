@@ -211,13 +211,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// </summary>
     public async Task ResetQuoteFollowUpAsync()
     {
+        // The conversions of these tests make orders and (for a new phone) customers: the orders reset removes the orders, then the customers made from a quote go too,
+        // so a later test that matches a customer by the same phone sees only its own.
+        await ExecuteAsync("TRUNCATE sales.quotes CASCADE;");
+        await ResetOrdersAsync();
+        await ExecuteAsync("DELETE FROM crm.customers WHERE notes LIKE 'من عرض %'");
         await ResetMessagingAsync();
-        await ResetSalesAsync();
         await ExecuteAsync("UPDATE masterdata.settings SET quote_valid_days = 14, quote_followup_days = 2, quote_expiring_days = 3, quote_reminder_max = 2; DELETE FROM masterdata.lookups WHERE kind = 'lost-reason';");
         await Services.SeedMasterDataAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
-        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["quotes", "settings", "master-data", "lookups", "reports", "message-templates", "activities"]);
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["quotes", "customers", "settings", "master-data", "lookups", "reports", "message-templates", "activities", "orders"]);
     }
+
     /// <summary>Empties the CRM tables, seeds them again (the development customers, contacts and activity lines), clears their cache entries, the audit, outbox and event stream.</summary>
     public async Task ResetCrmAsync()
     {
