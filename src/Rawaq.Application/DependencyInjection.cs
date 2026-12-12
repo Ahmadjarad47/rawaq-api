@@ -151,6 +151,7 @@ public static class DependencyInjection
 
         // Margin watch (part 23): the lines under the margin limit, the cost-change history and the staff alerts (immediate after a cost change, and the daily scan).
         services.AddScoped<MarginWatchLoader>();
+        services.AddScoped<Features.Insights.TeamPerformance.Common.TeamPerformanceLoader>();
         services.AddScoped<MarginAlerts>();
         services.AddScoped<CostChangeRecorder>();
         services.AddScoped<IDailyTask, MarginWatchTask>();

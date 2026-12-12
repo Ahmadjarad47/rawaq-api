@@ -34,6 +34,15 @@ public sealed class Job : AuditableEntity
     /// <summary>Set when the job is done.</summary>
     public DateTimeOffset? CompletedAt { get; private set; }
 
+    /// <summary>Part 24: the first day the job was put on; fixed at creation and never changed, so "on time" is measured against it and a later move cannot hide a delay.</summary>
+    public DateOnly FirstJobDate { get; private set; }
+
+    /// <summary>Part 24: how many times an edit moved the job to a different day.</summary>
+    public short RescheduleCount { get; private set; }
+
+    /// <summary>Part 24: how many times the job was turned to failed.</summary>
+    public short FailCount { get; private set; }
+
     /// <summary>R16 and the limits of the text fields.</summary>
     public static Result Validate(JobDraft d)
     {
@@ -70,6 +79,7 @@ public sealed class Job : AuditableEntity
 
         var job = new Job { OrderId = draft.OrderId, Kind = draft.Kind, Status = JobStatus.Planned };
         job.Assign(draft);
+        job.FirstJobDate = draft.Date;
         return job;
     }
 
@@ -84,6 +94,11 @@ public sealed class Job : AuditableEntity
         if (Validate(draft with { OrderId = OrderId, Kind = Kind }) is { IsFailure: true } invalid)
         {
             return invalid;
+        }
+
+        if (draft.Date != JobDate)
+        {
+            RescheduleCount++;
         }
 
         Assign(draft);
@@ -104,6 +119,11 @@ public sealed class Job : AuditableEntity
         }
 
         Status = status;
+        if (status == JobStatus.Failed)
+        {
+            FailCount++;
+        }
+
         CompletedAt = status == JobStatus.Done ? now : null;
         return Result.Success();
     }

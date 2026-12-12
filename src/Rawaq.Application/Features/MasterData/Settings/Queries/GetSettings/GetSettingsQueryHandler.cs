@@ -12,6 +12,6 @@ internal sealed class GetSettingsQueryHandler(IApplicationDbContext db) : IQuery
     public async ValueTask<Result<SettingsResponse>> Handle(GetSettingsQuery query, CancellationToken cancellationToken)
     {
         var settings = await db.AppSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-        return settings is null ? SettingsErrors.NotFound : settings.ToResponse();
+        return settings is null ? SettingsErrors.NotFound : settings.ToResponse(withCommission: true);
     }
 }

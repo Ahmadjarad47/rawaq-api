@@ -6,6 +6,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Common.Time;
 using Rawaq.Domain.Common;
+using Rawaq.Domain.MasterData;
 using Rawaq.Domain.Operations;
 using Rawaq.Infrastructure.Persistence;
 
@@ -46,6 +47,13 @@ public sealed class OperationsSeeder(ApplicationDbContext db, IDbLocks locks, IC
             if (!await db.Teams.AnyAsync(token))
             {
                 SeedTeams();
+
+                // Part 24, development only: commission rates so the team report has a column to show (the rates are 0, off, everywhere else).
+                if (await db.AppSettings.FirstOrDefaultAsync(token) is { } settings && settings.Commission == CommissionSettings.Defaults)
+                {
+                    Require(settings.UpdateCommission(new CommissionSettings(2m, 5m)), "commission rates");
+                }
+
                 await db.SaveChangesAsync(token);
             }
 
@@ -100,8 +108,16 @@ public sealed class OperationsSeeder(ApplicationDbContext db, IDbLocks locks, IC
             }
 
             var date = WorkingDay(today.AddDays(seed.DayOffset), seed.DayOffset >= 0 ? 1 : -1);
-            var created = Job.Create(new JobDraft(order.Id, teams[OperationsSeedCatalog.Teams[seed.TeamNumber - 1].Name], seed.Kind, date, seed.Window, seed.Address, seed.Notes));
+            var team = teams[OperationsSeedCatalog.Teams[seed.TeamNumber - 1].Name];
+            var firstDate = seed.MovedFromDays > 0 ? WorkingDay(date.AddDays(-seed.MovedFromDays), -1) : date;
+            var created = Job.Create(new JobDraft(order.Id, team, seed.Kind, firstDate, seed.Window, seed.Address, seed.Notes));
             var job = created.IsSuccess ? created.Value : throw new InvalidOperationException($"Bad job seed {seed.Number}: {created.Error.Code}");
+            if (firstDate != date)
+            {
+                // Part 24: a job put on an earlier day and moved here, so it counts as rescheduled and, when done, as late.
+                Require(job.Update(new JobDraft(order.Id, team, seed.Kind, date, seed.Window, seed.Address, seed.Notes)), $"job {seed.Number} move");
+            }
+
             if (seed.Status != JobStatus.Planned)
             {
                 Require(job.ChangeStatus(seed.Status, seed.Status == JobStatus.Done ? KuwaitDays.StartOf(date).AddHours(14) < now ? KuwaitDays.StartOf(date).AddHours(14) : now : now), $"job {seed.Number}");

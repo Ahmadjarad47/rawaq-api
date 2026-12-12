@@ -56,4 +56,9 @@ public static class SettingsErrors
     public static Error ReviewsInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.ReviewsInvalid", "إعدادات التقييمات غير صحيحة: التأخير من 0 إلى 14 يوماً، وصلاحية الرابط من 7 إلى 180 يوماً، ورابط Google يبدأ بـ https:// وحتى 300 حرف.")
             .WithExtension("failedRules", failedRules);
+
+    /// <summary>R13 (part 24). Rules: <c>delivery</c> and <c>installation</c> (each 0 to 999.999, three decimals).</summary>
+    public static Error CommissionInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.CommissionInvalid", "أسعار العمولة غير صحيحة: كل سعر من 0 إلى 999.999 (ثلاث منازل عشرية)، و0 يعني بدون عمولة.")
+            .WithExtension("failedRules", failedRules);
 }
