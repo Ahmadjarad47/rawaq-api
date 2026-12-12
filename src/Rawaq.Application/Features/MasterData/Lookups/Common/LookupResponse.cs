@@ -23,4 +23,5 @@ public sealed record LookupResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DescAr,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DescEn,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? WarrantyMonths,
     uint Version);

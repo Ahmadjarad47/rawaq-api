@@ -14,6 +14,7 @@ public sealed partial class Lookup : AuditableEntity
     public const int IconMaxLength = 30;
     public const int DescriptionMaxLength = 300;
     public const decimal MaxPrice = 999_999_999.999m;
+    public const int MaxWarrantyMonths = 120;
 
     public static readonly IReadOnlyList<string> Materials = ["PVC", "WPVC"];
 
@@ -65,6 +66,9 @@ public sealed partial class Lookup : AuditableEntity
 
     public string? DescEn { get; private set; }
 
+    /// <summary>Part 19: the warranty months of a door family (0 to 120), or null to use the default of the settings. Only a <c>door-family</c> has it.</summary>
+    public short? WarrantyMonths { get; private set; }
+
     /// <summary>Checks the draft against R1 and R4. A null code is fine here (the handler makes one, R8).</summary>
     public static Result Validate(LookupDraft draft)
     {
@@ -97,7 +101,7 @@ public sealed partial class Lookup : AuditableEntity
         return draft.Kind switch
         {
             LookupKinds.DoorType => Materials.Contains(draft.Material) ? Result.Success() : LookupErrors.MaterialInvalid,
-            LookupKinds.DoorFamily => Shapes.Contains(draft.Shape) ? Result.Success() : LookupErrors.ShapeInvalid,
+            LookupKinds.DoorFamily => !Shapes.Contains(draft.Shape) ? LookupErrors.ShapeInvalid : draft.WarrantyMonths is < 0 or > MaxWarrantyMonths ? LookupErrors.WarrantyInvalid : Result.Success(),
             LookupKinds.DoorColor => draft.Hex is not null && HexPattern().IsMatch(draft.Hex) ? Result.Success() : LookupErrors.HexInvalid,
             LookupKinds.Accessory => ValidateAccessory(draft),
             LookupKinds.CheckItem => string.IsNullOrWhiteSpace(draft.Category) ? LookupErrors.CategoryInvalid : Result.Success(),
@@ -168,6 +172,7 @@ public sealed partial class Lookup : AuditableEntity
 
         Material = Kind == LookupKinds.DoorType ? d.Material : null;
         Shape = Kind == LookupKinds.DoorFamily ? d.Shape : null;
+        WarrantyMonths = Kind == LookupKinds.DoorFamily ? (short?)d.WarrantyMonths : null;
         Hex = Kind == LookupKinds.DoorColor ? d.Hex!.Trim() : null;
 
         var accessory = Kind == LookupKinds.Accessory;

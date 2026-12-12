@@ -15,7 +15,7 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task S01_1_the_owner_signs_in_gets_a_token_a_scoped_httponly_cookie_and_all_102_permissions()
+    public async Task S01_1_the_owner_signs_in_gets_a_token_a_scoped_httponly_cookie_and_all_108_permissions()
     {
         using var client = factory.CreateBareClient();
 
@@ -24,7 +24,7 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, login.Response.StatusCode);
         Assert.False(string.IsNullOrEmpty(login.AccessToken));
         Assert.Equal(900, login.Body.GetProperty("expiresIn").GetInt32());
-        Assert.Equal(102, login.Body.GetProperty("user").GetProperty("permissions").GetArrayLength());
+        Assert.Equal(108, login.Body.GetProperty("user").GetProperty("permissions").GetArrayLength());
         Assert.True(login.Body.GetProperty("user").GetProperty("role").GetProperty("system").GetBoolean());
         Assert.False(login.Body.TryGetProperty("refreshToken", out _));
 
@@ -48,7 +48,7 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(IdentityApi.OwnerEmail, me.GetProperty("email").GetString());
         Assert.Equal("active", me.GetProperty("status").GetString());
         Assert.Equal("owner", me.GetProperty("role").GetProperty("code").GetString());
-        Assert.Equal(102, me.GetProperty("permissions").GetArrayLength());
+        Assert.Equal(108, me.GetProperty("permissions").GetArrayLength());
         Assert.True(me.GetProperty("mfaEnabled").GetBoolean());
         Assert.False(me.GetProperty("mustChangePassword").GetBoolean());
         Assert.NotEqual(Guid.Empty, me.GetProperty("sessionId").GetGuid());

@@ -158,6 +158,18 @@ public static class DependencyInjection
         services.AddScoped<IDailyTask, Features.Sales.Quotes.FollowUp.QuoteFollowUpTask>();
         services.AddSingleton<IMessageTemplateSource, Features.Sales.Quotes.Common.QuoteTemplates>();
         services.AddLookupUsageCounter<QuoteLostReasonUsageCounter>();
+        // After-sales (part 19): the door units issued when an order is installed (a stage observer), the ticket opener, the stats for part 24, the maintenance reminder and its template, and the usage counters
+        // that keep an order, a product or a team with door units or tickets from being deleted.
+        services.AddScoped<IOrderStageObserver, Features.Aftersales.DoorUnits.Common.DoorUnitIssuer>();
+        services.AddScoped<Features.Aftersales.ServiceTickets.Common.ServiceTicketOpener>();
+        services.AddScoped<Abstractions.Aftersales.IServiceTicketStats, Features.Aftersales.Stats.ServiceTicketStats>();
+        services.AddSingleton<IMessageTemplateSource, Features.Aftersales.Maintenance.AftersalesTemplates>();
+        services.AddScoped<IDailyTask, Features.Aftersales.Maintenance.MaintenanceReminderTask>();
+        services.AddScoped<IUsageCounter<Order>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Order>, Features.Aftersales.ServiceTickets.Common.ServiceTicketsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Team>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerTeamCounter>();
+        services.AddScoped<IUsageCounter<Team>, Features.Aftersales.ServiceTickets.Common.ServiceTicketsPerTeamCounter>();
+        services.AddScoped<IUsageCounter<Product>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerProductCounter>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();

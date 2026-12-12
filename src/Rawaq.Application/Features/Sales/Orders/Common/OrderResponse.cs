@@ -32,6 +32,7 @@ public sealed record OrderResponse(
     IReadOnlyList<OrderPaymentResponse> Payments,
     OrderQuoteRef? Quote,
     OrderProjectRef? Project,
+    OrderDoorUnitsSummary DoorUnits,
     string? Phase,
     DateTimeOffset StageChangedAt,
     DateTimeOffset? CompletedAt,

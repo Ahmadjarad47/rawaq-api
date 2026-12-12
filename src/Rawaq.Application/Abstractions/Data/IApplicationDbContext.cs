@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Rawaq.Domain.Aftersales;
 using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
@@ -97,6 +98,9 @@ public interface IApplicationDbContext
 
     /// <summary>The lines the margin watch already told the staff about (part 23, R13).</summary>
     DbSet<MarginAlertMark> MarginAlertMarks { get; }
+    DbSet<DoorUnit> DoorUnits { get; }
+
+    DbSet<ServiceTicket> ServiceTickets { get; }
 
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;

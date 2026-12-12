@@ -24,6 +24,12 @@ internal sealed class QuestPdfDocumentRenderer : IDocumentRenderer
         return new ReceiptPdfDocument(document).GeneratePdf();
     }
 
+    public byte[] RenderStickerSheet(StickerSheetDocument document)
+    {
+        PdfFonts.EnsureReady();
+        return new StickerSheetPdfDocument(document, document.CutLines).GeneratePdf();
+    }
+
     public byte[] RenderStatement(StatementDocument document)
     {
         PdfFonts.EnsureReady();

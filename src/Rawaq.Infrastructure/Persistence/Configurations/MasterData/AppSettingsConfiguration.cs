@@ -40,6 +40,8 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             t.HasCheckConstraint("ck_settings_quote_followup_days", "quote_followup_days BETWEEN 1 AND 30");
             t.HasCheckConstraint("ck_settings_quote_expiring_days", "quote_expiring_days BETWEEN 0 AND 14");
             t.HasCheckConstraint("ck_settings_quote_reminder_max", "quote_reminder_max BETWEEN 0 AND 5");
+            t.HasCheckConstraint("ck_settings_warranty_default_months", "warranty_default_months BETWEEN 0 AND 120");
+            t.HasCheckConstraint("ck_settings_maintenance_interval_months", "maintenance_interval_months BETWEEN 0 AND 60");
         });
 
         builder.HasKey(s => s.Id);
@@ -75,6 +77,8 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.QuoteFollowupDays).HasDefaultValue((short)2);
         builder.Property(s => s.QuoteExpiringDays).HasDefaultValue((short)3);
         builder.Property(s => s.QuoteReminderMax).HasDefaultValue((short)2);
+        builder.Property(s => s.WarrantyDefaultMonths).HasDefaultValue((short)12);
+        builder.Property(s => s.MaintenanceIntervalMonths).HasDefaultValue((short)12);
 
         // A small value that is always read whole, never queried inside: a json array of {w, h}.
         builder.Property(s => s.Presets)

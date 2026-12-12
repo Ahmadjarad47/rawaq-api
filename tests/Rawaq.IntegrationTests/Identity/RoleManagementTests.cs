@@ -127,7 +127,7 @@ public sealed class RoleManagementTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(7, roles.Count);
         Assert.Equal("owner", roles[0].GetProperty("code").GetString());
         Assert.True(roles[0].GetProperty("system").GetBoolean());
-        Assert.Equal(102, roles[0].GetProperty("permissions").GetArrayLength());
+        Assert.Equal(108, roles[0].GetProperty("permissions").GetArrayLength());
         Assert.Equal(1, roles[0].GetProperty("memberCount").GetInt32());
         Assert.Equal(3, roles.Single(r => r.GetProperty("code").GetString() == "sales").GetProperty("memberCount").GetInt32());
         Assert.All(roles, r => Assert.True(r.GetProperty("version").GetUInt32() > 0));
@@ -217,7 +217,7 @@ public sealed class RoleManagementTests(ApiFactory factory) : IAsyncLifetime
 
         var renamed = await IdentityApi.SendAsync(owner, HttpMethod.Put, url, await IdentityApi.EtagAsync(owner, url), Body(role, name: "المالك الأعلى"));
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-        Assert.Equal(102, (await IdentityApi.JsonAsync(renamed)).GetProperty("permissions").GetArrayLength());
+        Assert.Equal(108, (await IdentityApi.JsonAsync(renamed)).GetProperty("permissions").GetArrayLength());
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class RoleManagementTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("مبيعات (نسخة 2)", (await IdentityApi.JsonAsync(second)).GetProperty("name").GetString());
         var system = await IdentityApi.JsonAsync(ownerCopy);
         Assert.False(system.GetProperty("system").GetBoolean());
-        Assert.Equal(102, system.GetProperty("permissions").GetArrayLength());
+        Assert.Equal(108, system.GetProperty("permissions").GetArrayLength());
     }
 
     [Fact]

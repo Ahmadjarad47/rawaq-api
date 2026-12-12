@@ -11,4 +11,7 @@ public interface IDocumentRenderer
     byte[] RenderSurveySheet(SurveySheetDocument document);
     /// <summary>Spec 20 section 6.1: the account statement of a contractor, A4 portrait.</summary>
     byte[] RenderStatement(StatementDocument document);
+
+    /// <summary>Spec 19 section 6: the door sticker sheet, bilingual, with a QR code per door.</summary>
+    byte[] RenderStickerSheet(StickerSheetDocument document);
 }

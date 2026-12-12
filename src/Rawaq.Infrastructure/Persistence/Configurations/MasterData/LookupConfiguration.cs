@@ -31,6 +31,7 @@ internal sealed class LookupConfiguration : IEntityTypeConfiguration<Lookup>
             t.HasCheckConstraint("ck_lookups_door_color_hex", $"kind <> '{LookupKinds.DoorColor}' OR hex IS NOT NULL");
             t.HasCheckConstraint("ck_lookups_accessory_fields", $"kind <> '{LookupKinds.Accessory}' OR (price IS NOT NULL AND acc_kind IS NOT NULL)");
             t.HasCheckConstraint("ck_lookups_check_item_category", $"kind <> '{LookupKinds.CheckItem}' OR category IS NOT NULL");
+            t.HasCheckConstraint("ck_lookups_warranty_months", $"warranty_months IS NULL OR (kind = '{LookupKinds.DoorFamily}' AND warranty_months BETWEEN 0 AND {Lookup.MaxWarrantyMonths})");
         });
 
         builder.HasKey(l => l.Id);
@@ -48,6 +49,7 @@ internal sealed class LookupConfiguration : IEntityTypeConfiguration<Lookup>
         builder.Property(l => l.DescAr).HasMaxLength(Lookup.DescriptionMaxLength);
         builder.Property(l => l.DescEn).HasMaxLength(Lookup.DescriptionMaxLength);
         builder.Property(l => l.DoorTypes).HasColumnType("text[]");
+        builder.Property(l => l.WarrantyMonths).HasColumnType("smallint");
 
         // (kind, code) is unique (R2) and is the target of every composite foreign key that points at a lookup.
         builder.HasAlternateKey(l => new { l.Kind, l.Code });

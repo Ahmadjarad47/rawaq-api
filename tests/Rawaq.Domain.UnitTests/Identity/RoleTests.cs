@@ -34,7 +34,7 @@ public sealed class RoleTests
         Assert.Equal(RoleErrors.SystemRoleLocked, owner.EnsureDeletable().Error);
         Assert.Equal(RoleErrors.SystemRoleLocked, owner.SetPermissions(["orders.view"]).Error);
         Assert.True(owner.SetPermissions(Permissions.All).IsSuccess);
-        Assert.Equal(102, owner.PermissionKeys.Count);
+        Assert.Equal(108, owner.PermissionKeys.Count);
     }
 
     [Fact]
