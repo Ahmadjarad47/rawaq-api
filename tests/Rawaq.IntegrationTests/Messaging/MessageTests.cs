@@ -197,11 +197,11 @@ public sealed class MessageTests(ApiFactory factory) : IAsyncLifetime
     public async Task S18_11_start_up_adds_the_missing_templates_and_keeps_an_edited_one()
     {
         await factory.ExecuteAsync("UPDATE messaging.message_templates SET body_ar = 'نص معدّل {summary}' WHERE code = 'digest-email'; DELETE FROM messaging.message_templates WHERE code = 'general'");
-        Assert.Equal(2, await factory.CountAsync("SELECT count(*) FROM messaging.message_templates")); // digest-email and quote-reminder (part 22)
+        Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM messaging.message_templates")); // digest-email, quote-reminder (part 22) and reviews-request (part 25)
 
         await factory.Services.SeedMessagingAsync();
 
-        Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM messaging.message_templates"));
+        Assert.Equal(4, await factory.CountAsync("SELECT count(*) FROM messaging.message_templates"));
         Assert.Equal("نص معدّل {summary}", await factory.ScalarAsync("SELECT body_ar FROM messaging.message_templates WHERE code = 'digest-email'"));
         Assert.Equal("مرحبا {customerName}، {text} — {companyName}", await factory.ScalarAsync("SELECT body_ar FROM messaging.message_templates WHERE code = 'general'"));
     }
