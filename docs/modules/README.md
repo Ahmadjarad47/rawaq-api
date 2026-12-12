@@ -24,7 +24,7 @@
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | موافق عليها — قيد البناء |
 | 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | موافق عليها — قيد البناء |
 | 21 | القياس الميداني (Site survey) | [21-site-survey.md](21-site-survey.md) | `operations` | مُسلَّم |
-| 22 | متابعة عروض الأسعار (الصلاحية، التذكير، سبب الخسارة) | [22-quote-followup.md](22-quote-followup.md) | `sales` (تعديلات) | موافق عليها — قيد البناء |
+| 22 | متابعة عروض الأسعار (الصلاحية، التذكير، سبب الخسارة) | [22-quote-followup.md](22-quote-followup.md) | `sales` (تعديلات) | مُسلَّم |
 | 23 | تنبيه الهامش (Margin watch) | [23-margin-watch.md](23-margin-watch.md) | `inventory` (`cost_changes`) + قراءة | موافق عليها — قيد البناء |
 | 24 | أداء الفرق والعمولة | [24-team-performance.md](24-team-performance.md) | `operations` (أعمدة `jobs`) + قراءة | موافق عليها — قيد البناء |
 | 25 | التقييم بعد التركيب وآراء العملاء بالموقع | [25-reviews.md](25-reviews.md) | `aftersales` | موافق عليها — قيد البناء |

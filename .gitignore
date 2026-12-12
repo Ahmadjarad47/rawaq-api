@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 !ops/backup/
 !src/Rawaq.Application/Features/Ops/Backups/
 !src/Rawaq.Api/Endpoints/Ops/Backups/
+
+# Part 26: the Backups feature folders (src/**/Ops/Backups) are source, not VS backup output (they were missed by Backup*/ above).
+!src/**/Backups/

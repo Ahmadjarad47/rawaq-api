@@ -7,6 +7,10 @@ public sealed class QuoteTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
 
+    private static readonly DateOnly Today = new(2026, 12, 7);
+
+    private static QuoteStatusChange Change(DateTimeOffset now, string? reason = null, string? note = null) => new(now, Today, 2, reason, note);
+
     private static QuoteDraft Designer() => new("زبون", "+965 9955 1234", null, "حولي", null, QuoteSource.Configurator, null);
 
     private static QuoteLineDraft Line(int qty = 2, decimal unit = 75m, params decimal[] accessories) => new(
@@ -93,7 +97,7 @@ public sealed class QuoteTests
     {
         var quote = AtStatus(from);
 
-        var result = quote.ChangeStatus(to, Now.AddHours(1), out var changed);
+        var result = quote.ChangeStatus(to, Change(Now.AddHours(1), to == QuoteStatus.Lost ? "price" : null), out var changed);
 
         Assert.Equal(allowed, result.IsSuccess);
         Assert.Equal(allowed, changed);
@@ -109,11 +113,11 @@ public sealed class QuoteTests
     {
         var quote = AtStatus(QuoteStatus.Contacted);
 
-        Assert.True(quote.ChangeStatus(QuoteStatus.Contacted, Now.AddHours(1), out var changed).IsSuccess);
+        Assert.True(quote.ChangeStatus(QuoteStatus.Contacted, Change(Now.AddHours(1)), out var changed).IsSuccess);
         Assert.False(changed);
         Assert.Equal(Now, quote.StatusChangedAt);
-        Assert.Equal(QuoteErrors.UseConvert, quote.ChangeStatus(QuoteStatus.Converted, Now, out _).Error);
-        Assert.Equal(QuoteErrors.UseConvert, AtStatus(QuoteStatus.New).ChangeStatus(QuoteStatus.Converted, Now, out _).Error);
+        Assert.Equal(QuoteErrors.UseConvert, quote.ChangeStatus(QuoteStatus.Converted, Change(Now), out _).Error);
+        Assert.Equal(QuoteErrors.UseConvert, AtStatus(QuoteStatus.New).ChangeStatus(QuoteStatus.Converted, Change(Now), out _).Error);
     }
 
     [Fact]
@@ -130,10 +134,10 @@ public sealed class QuoteTests
         switch (status)
         {
             case QuoteStatus.Contacted:
-                quote.ChangeStatus(QuoteStatus.Contacted, Now, out _);
+                quote.ChangeStatus(QuoteStatus.Contacted, Change(Now), out _);
                 break;
             case QuoteStatus.Lost:
-                quote.ChangeStatus(QuoteStatus.Lost, Now, out _);
+                quote.ChangeStatus(QuoteStatus.Lost, Change(Now, "price"), out _);
                 break;
         }
 

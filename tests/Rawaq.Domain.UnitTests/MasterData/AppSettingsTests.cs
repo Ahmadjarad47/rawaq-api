@@ -96,4 +96,35 @@ public sealed class AppSettingsTests
         Assert.Equal(["email"], AppSettings.FailedContactRules(new("+965 2290 0000", "96522900000", "not-an-email")));
         Assert.Equal(["phone", "whatsapp", "email"], AppSettings.FailedContactRules(new("", "", "")));
     }
+
+    [Fact]
+    public void R16_the_quote_settings_start_at_the_defaults_and_are_edited_whole()
+    {
+        var settings = Seeded();
+
+        Assert.Equal(new QuoteSettings(14, 2, 3, 2), settings.Quotes);
+        Assert.True(settings.UpdateQuotes(new QuoteSettings(30, 5, 0, 5)).IsSuccess);
+        Assert.Equal(new QuoteSettings(30, 5, 0, 5), settings.Quotes);
+    }
+
+    [Theory]
+    [InlineData(0, 2, 3, 2, "quoteValidDays")]
+    [InlineData(91, 2, 3, 2, "quoteValidDays")]
+    [InlineData(14, 0, 3, 2, "quoteFollowupDays")]
+    [InlineData(14, 31, 3, 2, "quoteFollowupDays")]
+    [InlineData(14, 2, -1, 2, "quoteExpiringDays")]
+    [InlineData(14, 2, 15, 2, "quoteExpiringDays")]
+    [InlineData(14, 2, 3, -1, "quoteReminderMax")]
+    [InlineData(14, 2, 3, 6, "quoteReminderMax")]
+    public void R16_a_quote_setting_out_of_range_is_refused_and_named(int valid, int follow, int expiring, int max, string rule)
+    {
+        var settings = Seeded();
+
+        var result = settings.UpdateQuotes(new QuoteSettings(valid, follow, expiring, max));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Settings.QuotesInvalid", result.Error.Code);
+        Assert.Equal([rule], (IReadOnlyList<string>)result.Error.Extensions!["failedRules"]!);
+        Assert.Equal(QuoteSettings.Defaults, settings.Quotes);
+    }
 }

@@ -12,4 +12,5 @@ public sealed record SettingsResponse(
     CompanyInfo Company,
     MessagingSettingsResponse Messaging,
     MarginSettings Margin,
+    QuoteSettingsResponse Quotes,
     uint Version);

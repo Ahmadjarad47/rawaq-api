@@ -85,6 +85,15 @@ public static class ActivityTexts
     public static ActivityText QuoteFromSurvey(string quoteNo, string surveyNo) =>
         new($"عرض سعر جديد {quoteNo} من القياس {surveyNo}", $"New quote {quoteNo} from survey {surveyNo}");
 
+    /// <summary>A contact with the customer about a quote (spec 22 R2); the note is optional.</summary>
+    public static ActivityText QuoteContacted(string customer, string quoteNo, string? note) =>
+        string.IsNullOrWhiteSpace(note)
+            ? new($"تواصل مع {customer} بخصوص {quoteNo}", $"Contacted {customer} about {quoteNo}")
+            : new($"تواصل مع {customer} بخصوص {quoteNo} — {note.Trim()}", $"Contacted {customer} about {quoteNo} — {note.Trim()}");
+
+    /// <summary>A WhatsApp reminder was queued for the customer of a quote (spec 22 R9).</summary>
+    public static ActivityText QuoteReminderSent(string quoteNo) => new($"تذكير واتساب {quoteNo}", $"WhatsApp reminder {quoteNo}");
+
     /// <summary>Money as the front end shows it: three decimals, then the currency.</summary>
     public static string Money(decimal amount, string currency) =>
         $"{amount.ToString("0.000", CultureInfo.InvariantCulture)} {currency}";

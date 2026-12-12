@@ -133,6 +133,18 @@ public static class MasterDataSeedCatalog
         ];
         AddAll(list, sectors, (s, i) => new(LookupKinds.Sector, s.Code, s.Ar, s.En, true, i, Icon: s.Icon, DescAr: s.DescAr, DescEn: s.DescEn));
 
+        (string Code, string Ar, string En)[] lostReasons =
+        [
+            ("price", "السعر غالي", "Price too high"),
+            ("lead-time", "المدة طويلة", "Lead time too long"),
+            ("competitor", "اختار منافس", "Chose a competitor"),
+            ("no-response", "ما عاد رد", "No response"),
+            ("changed-mind", "لغى المشروع", "Project cancelled"),
+            ("design", "ما عجبه التصميم أو الموديل", "Did not like the design or model"),
+            ("other", "غير ذلك", "Other"),
+        ];
+        AddAll(list, lostReasons, (r, i) => new(LookupKinds.LostReason, r.Code, r.Ar, r.En, true, i + 1));
+
         return list;
     }
 

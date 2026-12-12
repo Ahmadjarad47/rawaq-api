@@ -11,5 +11,6 @@ internal static class SettingsMapping
             new MessagingSettingsResponse(
                 settings.DailyTasksHour, settings.DigestEnabled, settings.DigestEmail, settings.CustomerMessageLang, MessagingChannelStatus.WhatsApp, MessagingChannelStatus.Email),
             settings.Margin,
+            new QuoteSettingsResponse(settings.QuoteValidDays, settings.QuoteFollowupDays, settings.QuoteExpiringDays, settings.QuoteReminderMax),
             settings.Version);
 }

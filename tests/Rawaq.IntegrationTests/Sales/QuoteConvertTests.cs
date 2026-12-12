@@ -190,7 +190,7 @@ public sealed class QuoteConvertTests(ApiFactory factory) : IAsyncLifetime
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var quote = await SalesApi.QuoteByNoAsync(owner, "Q-0002");
-        await IdentityApi.SendAsync(owner, HttpMethod.Patch, $"/api/v1/quotes/{SalesApi.IdOf(quote)}/status", SalesApi.Etag(quote), new { status = "lost" });
+        await IdentityApi.SendAsync(owner, HttpMethod.Patch, $"/api/v1/quotes/{SalesApi.IdOf(quote)}/status", SalesApi.Etag(quote), new { status = "lost", lostReason = "price" });
         quote = await SalesApi.QuoteByNoAsync(owner, "Q-0002");
 
         var converted = await Convert(owner, quote);

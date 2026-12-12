@@ -1,0 +1,127 @@
+### الجزء 22: متابعة عروض الأسعار: الصلاحية، موعد المتابعة، سبب الخسارة، تسجيل التواصل، تذكير العميل بواتساب، تقرير الربح والخسارة
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: quotes.view (القائمة بالفلاتر الجديدة، العدّادات، التفاصيل، تقرير الربح والخسارة) · quotes.edit (تسجيل تواصل، تعديل المتابعة/الصلاحية، تغيير الحالة مع السبب، تذكير العميل) · setup.edit (إعدادات العروض). ما في مفاتيح جديدة.
+### كل أمر على عرض بياخد If-Match (ETag العرض). بدون If-Match 428، بنسخة قديمة 412.
+### بيانات التطوير (Seed:Demo): Q-0001 جديد، Q-0002 تم التواصل وموعده فات، وتسعة عروض تواصل بعدها: 2 بدها متابعة، 2 بتنتهي خلال يومين، 1 منتهي، 4 خاسرة بأسباب مختلفة.
+### المهمة اليومية quote-followup وقسم الملخص quotes وقالب الرسالة quote-reminder بيتسجّلوا لحالهم عند الإقلاع.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) القائمة بفلتر المتابعة (quotes.view): followUp = due (مفتوح وموعده اليوم أو فات، الأقدم أولاً) | expiring (بينتهي خلال أيام التنبيه) | expired (مفتوح وفات تاريخه) | none (بدون موعد). قيمة تانية 400
+### الصف فيه كمان: validUntil, followUpAt, lastContactAt, expired, lostReason, remindersSent
+# @name due
+GET {{api}}/quotes?followUp=due&pageSize=20
+Authorization: Bearer {{token}}
+
+@quoteId = {{due.response.body.$.items[0].id}}
+
+### 2) العدّادات: كالسابق + followUpDue وexpiring وexpired (للمفتوحة)
+GET {{api}}/quotes/counts
+Authorization: Bearer {{token}}
+
+### 3) تفاصيل عرض + ETag: كالسابق + validUntil, followUpAt, lastContactAt, expired, lostReason, lostNote, remindersSent, messages [{ id, status, channel, queuedAt, sentAt }]
+# @name quote
+GET {{api}}/quotes/{{quoteId}}
+Authorization: Bearer {{token}}
+
+@etag = {{quote.response.headers.ETag}}
+
+### 4) تسجيل تواصل (quotes.edit، If-Match): بيحدّث آخر تواصل وموعد المتابعة (nextFollowUp من اليوم حتى +90، وإلا اليوم + أيام المتابعة من الإعدادات) ويحوّل new إلى contacted ويكتب نشاط
+### 400 Quote.FollowUpInvalid مع failedRules (nextFollowUp, note حتى 300) · 409 Quote.Closed (محوَّل أو خاسر)
+# @name contact
+POST {{api}}/quotes/{{quoteId}}/contact-log
+Authorization: Bearer {{token}}
+If-Match: {{etag}}
+Content-Type: application/json
+
+{ "note": "اتصلت وطلب مهلة أسبوع", "nextFollowUp": "2026-12-20" }
+
+@etag2 = {{contact.response.headers.ETag}}
+
+### 5) تعديل المتابعة والصلاحية (quotes.edit، If-Match): الحقل الغايب ما بيتغيّر، followUpAt: null يعني بدون متابعة
+### followUpAt من اليوم حتى +90، وvalidUntil من يوم الإنشاء حتى +180 (التمديد مسموح حتى لو منتهي) · 400 Quote.FollowUpInvalid (followUpAt, validUntil) · 409 Quote.Closed
+# @name followup
+PATCH {{api}}/quotes/{{quoteId}}/follow-up
+Authorization: Bearer {{token}}
+If-Match: {{etag2}}
+Content-Type: application/json
+
+{ "validUntil": "2026-12-31" }
+
+@etag3 = {{followup.response.headers.ETag}}
+
+### 5b) بدون متابعة
+PATCH {{api}}/quotes/{{quoteId}}/follow-up
+Authorization: Bearer {{token}}
+If-Match: {{etag3}}
+Content-Type: application/json
+
+{ "followUpAt": null }
+
+### 6) تذكير العميل بواتساب (quotes.edit، If-Match): بيضيف رسالة من القالب quote-reminder (قناة manual: waLink جاهز) ويزيد remindersSent ويحدّث آخر تواصل بدون تغيير المتابعة
+### 200 { messageId, channel, status, waLink, remindersSent } + ETag · 409 Quote.Closed · 409 Quote.ReminderLimit (الحد من الإعدادات) · 409 Message.TemplateInactive · 422 Message.InvalidPhone · 422 Message.TooLong
+### بعدها الموظف بيفتح الرابط وبيضغط «تم الإرسال»: POST /messages/{messageId}/sent (بصلاحية quotes.edit)
+# @name remind
+POST {{api}}/quotes/{{quoteId}}/remind
+Authorization: Bearer {{token}}
+If-Match: {{etag3}}
+Content-Type: application/json
+
+{ "lang": "ar" }
+
+### 7) تغيير الحالة مع السبب (quotes.edit، If-Match): lost لازم معه lostReason (كود lost-reason نشط) وlostNote اختيارية حتى 300
+### 400 Quote.LostReasonRequired · 422 Quote.LostReasonUnknown · بيمسح موعد المتابعة. إعادة الفتح (lost → contacted) بتمسح السبب وبتحط موعد جديد
+PATCH {{api}}/quotes/{{quoteId}}/status
+Authorization: Bearer {{token}}
+If-Match: {{etag3}}
+Content-Type: application/json
+
+{ "status": "lost", "lostReason": "price", "lostNote": "المنافس أرخص بـ 40 دينار" }
+
+### 8) التحويل لطلب (orders.create): مسموح حتى لو العرض منتهي، والرد فيه wasExpired (تحذير) وبيمسح موعد المتابعة
+POST {{api}}/quotes/{{quoteId}}/convert
+Authorization: Bearer {{token}}
+If-Match: {{etag3}}
+
+### 9) تقرير الربح والخسارة (quotes.view): from وto (yyyy-MM-dd، حتى 731 يوم، الافتراضي آخر 6 أشهر). المجموعة = العروض المنشأة بالفترة (بتوقيت الكويت)
+### { from, to, totals:{ created, converted, lost, open, expired, winRatePct, convertedValue, lostValue, avgDaysToConvert }, byReason:[{ code, ar, en, count, value, pct }], bySource:[...], byMonth:[...] }
+### winRatePct = محوّل ÷ (محوّل + خاسر) والمفتوح ما بيدخل. الخاسر القديم بدون سبب تحت unknown. 400 Insights.InvalidRange
+GET {{api}}/insights/quotes/win-loss?from=2026-06-01&to=2026-12-11
+Authorization: Bearer {{token}}
+
+### 10) إعدادات العروض: القسم quotes داخل مستند الإعدادات
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+@settingsVersion = {{settings.response.headers.ETag}}
+
+### 11) تعديل إعدادات العروض (setup.edit، If-Match بنسخة مستند الإعدادات): quoteValidDays 1..90 · quoteFollowupDays 1..30 · quoteExpiringDays 0..14 · quoteReminderMax 0..5
+### 400 Settings.QuotesInvalid مع failedRules. التغيير ما بيمس العروض الموجودة
+PUT {{api}}/settings/quotes
+Authorization: Bearer {{token}}
+If-Match: {{settingsVersion}}
+Content-Type: application/json
+
+{ "quoteValidDays": 14, "quoteFollowupDays": 2, "quoteExpiringDays": 3, "quoteReminderMax": 2 }
+
+### 12) أسباب الخسارة: lookup نوعه lost-reason (القائمة: أي مستخدم داخل، التعديل والحذف: setup.*). المستعمل ما بينحذف: 409 Lookup.InUse مع usage [{ source: "quotes", n }]
+GET {{api}}/lookups?kind=lost-reason
+Authorization: Bearer {{token}}
+
+### 13) المهمة اليومية quote-followup بالتشغيل اليدوي (setup.edit): تنبيهين بالأكتر لـ quotes.edit ("بدها متابعة" و"بتنتهي قريباً")، ما بتكرّر بنفس اليوم
+POST {{api}}/daily-tasks/quote-followup/run
+Authorization: Bearer {{token}}
+
+### 14) ملخص الصبح (dashboard.view): فيه قسم quotes (عروض بدها متابعة / بتنتهي قريباً / منتهية وما انسكّرت) بدل قسم «عروض جديدة» القديم
+GET {{api}}/insights/digest
+Authorization: Bearer {{token}}

@@ -55,7 +55,9 @@ internal sealed class ConvertSurveyCommandHandler(
 
         // R11 and R13: the groups are priced by the same rules as a public request.
         var groups = SurveyGrouping.Group(survey.Openings);
-        var priced = await pricer.PriceAsync([.. groups.Select(g => new QuoteLineInput(g.ProductId, g.Color, g.Width, g.Height, g.Qty, g.AccessoryCodes))], cancellationToken);
+        // Spec 21 R13 (with part 20): a survey of a known customer is priced from the contractor list (a fixed price, the discount, or the catalog price).
+        var priced = await pricer.PriceAsync(
+            [.. groups.Select(g => new QuoteLineInput(g.ProductId, g.Color, g.Width, g.Height, g.Qty, g.AccessoryCodes))], cancellationToken, survey.CustomerId);
         if (priced.IsFailure)
         {
             return priced.Error;
@@ -64,6 +66,8 @@ internal sealed class ConvertSurveyCommandHandler(
         // R12: at most 10 lines a quote; a group is never split between two quotes.
         var chunks = SurveyGrouping.Split(groups);
         var now = clock.UtcNow;
+        var terms = await QuoteSettingsReader.LoadAsync(db, cancellationToken);
+        var schedule = QuoteSchedule.For(clock.Today, terms.ValidDays, terms.FollowupDays);
         var quotes = new List<Quote>(chunks.Count);
         var offset = 0;
         for (var i = 0; i < chunks.Count; i++)
@@ -72,7 +76,7 @@ internal sealed class ConvertSurveyCommandHandler(
             offset += chunks[i].Count;
             var draft = new QuoteDraft(survey.ContactName, survey.Phone, null, survey.City, SurveyQuoteNotes.Build(survey, chunks[i], i + 1, chunks.Count), QuoteSource.Survey, null);
             var number = await numbers.NextAsync(QuoteScope, 0, cancellationToken);
-            var made = Quote.Create(Quote.FormatNo(number), draft, lines, now, survey.Id);
+            var made = Quote.Create(Quote.FormatNo(number), draft, lines, now, survey.Id, schedule);
             if (made.IsFailure)
             {
                 return made.Error;

@@ -42,4 +42,21 @@ public static class QuoteErrors
 
     /// <summary>R16.</summary>
     public static readonly Error CannotDelete = Error.Conflict("Quote.CannotDelete", "يُحذف فقط العرض الجديد أو الخاسر الذي لم يُحوَّل إلى طلب.");
+
+    /// <summary>Spec 22 R2, R4, R9: a contact, a follow-up change or a reminder on a quote that is converted or lost.</summary>
+    public static readonly Error Closed = Error.Conflict("Quote.Closed", "عرض السعر مُغلق (محوَّل أو خاسر) فلا يمكن متابعته.");
+
+    /// <summary>Spec 22 R9: the reminders of one quote reached the limit of the settings.</summary>
+    public static readonly Error ReminderLimit = Error.Conflict("Quote.ReminderLimit", "وصل عرض السعر للحد الأقصى من التذكيرات.");
+
+    /// <summary>Spec 22 R5: a loss without a reason.</summary>
+    public static readonly Error LostReasonRequired = Error.Validation("Quote.LostReasonRequired", "اختر سبب الخسارة.");
+
+    /// <summary>Spec 22 R5: the reason is not an active <c>lost-reason</c>.</summary>
+    public static readonly Error LostReasonUnknown = Error.Failure("Quote.LostReasonUnknown", "سبب الخسارة غير معروف أو غير مفعّل.");
+
+    /// <summary>Spec 22 R3, R4, R5. Rules: <c>nextFollowUp</c>, <c>note</c>, <c>followUpAt</c>, <c>validUntil</c>, <c>lostNote</c>.</summary>
+    public static Error FollowUpInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Quote.FollowUpInvalid", "بيانات المتابعة غير صحيحة: الموعد من اليوم حتى 90 يوماً، والصلاحية من يوم الإنشاء حتى 180 يوماً، والملاحظة حتى 300 حرف.")
+            .WithExtension("failedRules", failedRules);
 }

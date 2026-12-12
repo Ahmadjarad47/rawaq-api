@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.MasterData;
+using Rawaq.Application.Features.Sales.Contractors.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.MasterData;
 using Rawaq.Domain.Sales;
@@ -11,12 +12,15 @@ namespace Rawaq.Application.Features.Sales.Quotes.Common;
 /// Prices quote lines from identifiers and sizes (spec 05 R3, R4, R7, R8): the products and the accessory prices come from the database and the lookups, never from the request. Shared by the public
 /// request (part 05) and the conversion of a site survey (part 21), so both decide a price in one place.
 /// </summary>
-internal sealed class QuoteLinePricer(IApplicationDbContext db, IMasterDataReader master)
+internal sealed class QuoteLinePricer(IApplicationDbContext db, IMasterDataReader master, ContractorPriceResolver contractors)
 {
     private const string GlassShape = "glass";
 
-    /// <summary>R3, R4, R7, R8: loads the products and the accessory prices and prices every line (the request carries no price).</summary>
-    public async Task<Result<List<QuoteLineDraft>>> PriceAsync(IReadOnlyList<QuoteLineInput> inputs, CancellationToken cancellationToken)
+    /// <summary>
+    /// R3, R4, R7, R8: loads the products and the accessory prices and prices every line (the request carries no price). With a <paramref name="customerId"/> (a site survey of a known customer,
+    /// spec 21 R13) the base price is the contractor price of spec 20 R16 (a fixed price, else the discount, else the catalog price) and is then scaled by the size as always; accessories are never discounted.
+    /// </summary>
+    public async Task<Result<List<QuoteLineDraft>>> PriceAsync(IReadOnlyList<QuoteLineInput> inputs, CancellationToken cancellationToken, Guid? customerId = null)
     {
         if (inputs.Count == 0)
         {
@@ -25,6 +29,7 @@ internal sealed class QuoteLinePricer(IApplicationDbContext db, IMasterDataReade
 
         var ids = inputs.Select(i => i.ProductId).Distinct().ToList();
         var products = await db.Products.AsNoTracking().Include(p => p.Colors).Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        var pricing = customerId is { } customer ? await contractors.LoadAsync(customer, ids, cancellationToken) : ContractorPricingContext.None;
         var accessories = (await master.GetLookupsAsync(LookupKinds.Accessory, cancellationToken)).Where(a => a.Active).ToList();
         var families = (await master.GetLookupsAsync(LookupKinds.DoorFamily, cancellationToken)).ToDictionary(f => f.Code, f => f.Shape, StringComparer.Ordinal);
 
@@ -52,7 +57,7 @@ internal sealed class QuoteLinePricer(IApplicationDbContext db, IMasterDataReade
                 return QuoteErrors.AccessoryNotAllowed;
             }
 
-            var unitPrice = QuotePricing.ScaledUnitPrice(product.Price, input.Width, input.Height, product.Width, product.Height);
+            var unitPrice = QuotePricing.ScaledUnitPrice(pricing.BasePrice(product.Id, product.Price).Price, input.Width, input.Height, product.Width, product.Height);
             lines.Add(new QuoteLineDraft(
                 product.Id,
                 product.Name,

@@ -22,7 +22,7 @@ internal sealed class GetPublicMasterDataQueryHandler(IApplicationDbContext db) 
         var byKind = lookups.ToLookup(l => l.Kind);
 
         // Every kind is present, in the documented order, even when it has no entries.
-        IReadOnlyDictionary<string, IReadOnlyList<LookupEntry>> grouped = LookupKinds.All.ToDictionary(
+        IReadOnlyDictionary<string, IReadOnlyList<LookupEntry>> grouped = LookupKinds.Public.ToDictionary(
             kind => kind,
             kind => (IReadOnlyList<LookupEntry>)[.. byKind[kind].Select(l => l.ToEntry())]);
 

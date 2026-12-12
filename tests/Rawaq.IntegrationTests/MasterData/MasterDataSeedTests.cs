@@ -62,7 +62,7 @@ public sealed class MasterDataSeedTests(ApiFactory factory) : IAsyncLifetime
 
         Assert.Equal("اسم معدّل", await factory.ScalarAsync("SELECT name_ar FROM masterdata.lookups WHERE kind = 'sector' AND code = 'villas'"));
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM masterdata.lookups WHERE kind = 'customer-type' AND code = 'individual'"));
-        Assert.Equal(50, await factory.CountAsync("SELECT count(*) FROM masterdata.lookups"));
+        Assert.Equal(57, await factory.CountAsync("SELECT count(*) FROM masterdata.lookups")); // the 50 of part 02 and the 7 lost reasons of part 22
         Assert.Equal("6.0", await factory.ScalarAsync("SELECT hours_per_day FROM masterdata.settings"));
         Assert.Equal(4, await factory.CountAsync("SELECT count(*) FROM masterdata.site_projects"));
     }

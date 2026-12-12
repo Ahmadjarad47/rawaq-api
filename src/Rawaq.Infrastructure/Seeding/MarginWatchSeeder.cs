@@ -110,7 +110,7 @@ public sealed class MarginWatchSeeder(ApplicationDbContext db, IDbLocks locks, I
             var quote = Quote.Create(quoteNos[i], new QuoteDraft(i == 0 ? "فهد العنزي" : "مريم الكندري", "+965 9900 12" + (30 + i), null, "الكويت", "من بيانات تنبيه الهامش التجريبية", QuoteSource.Configurator, null), [line], now.AddDays(-(i + 1))).Value;
             if (i == 1)
             {
-                quote.ChangeStatus(QuoteStatus.Contacted, now.AddDays(-1), out _);
+                quote.ChangeStatus(QuoteStatus.Contacted, new QuoteStatusChange(now.AddDays(-1), DateOnly.FromDateTime(now.AddDays(-1).UtcDateTime), QuoteSchedule.DefaultFollowUpDays), out _);
             }
 
             db.Quotes.Add(quote);

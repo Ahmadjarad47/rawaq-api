@@ -145,7 +145,7 @@ public static class DependencyInjection
         services.AddScoped<IDigestSection, CollectedYesterdayDigestSection>();
         services.AddScoped<IDigestSection, LowStockDigestSection>();
         services.AddScoped<IDigestSection, TodayJobsDigestSection>();
-        services.AddScoped<IDigestSection, NewQuotesDigestSection>();
+        services.AddScoped<IDigestSection, Features.Sales.Quotes.FollowUp.QuoteFollowUpDigestSection>();
         services.AddScoped<IDailyTask, DigestTask>();
         services.AddScoped<IDailyTask, NotificationsCleanupTask>();
 
@@ -154,6 +154,10 @@ public static class DependencyInjection
         services.AddScoped<MarginAlerts>();
         services.AddScoped<CostChangeRecorder>();
         services.AddScoped<IDailyTask, MarginWatchTask>();
+        // Quote follow-up (part 22): the daily task, the reminder template, and the lost-reason lookup usage (a lost quote keeps its reason from being deleted).
+        services.AddScoped<IDailyTask, Features.Sales.Quotes.FollowUp.QuoteFollowUpTask>();
+        services.AddSingleton<IMessageTemplateSource, Features.Sales.Quotes.Common.QuoteTemplates>();
+        services.AddLookupUsageCounter<QuoteLostReasonUsageCounter>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();
