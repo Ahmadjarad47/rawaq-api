@@ -1264,7 +1264,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<string>("Notes")
@@ -1364,7 +1364,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<string>("Notes")
@@ -2202,7 +2202,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<decimal>("Qty")
@@ -4444,7 +4444,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<string>("No")

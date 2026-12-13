@@ -185,6 +185,20 @@ public static class DependencyInjection
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();
 
+        // Global search (part 14): one ISearchSource per group (multiple registrations); later parts add their own groups the same way.
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.OrderSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.QuoteSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.CustomerSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.SurveySearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ProjectSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ServiceTicketSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.DoorUnitSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ContactSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ProductSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.StockItemSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.PurchaseOrderSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.VoucherSearchSource>();
+
         return services;
     }
 }
