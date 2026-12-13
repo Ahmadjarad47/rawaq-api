@@ -187,6 +187,9 @@ public static class DependencyInjection
         services.AddScoped<IOrderCreatedObserver, Features.Sales.Tracking.Common.TrackingLinkSender>();
         services.AddScoped<Abstractions.Operations.IJobScheduleObserver, Features.Sales.Tracking.Common.TrackingJobNotifier>();
         services.AddSingleton<IMessageTemplateSource, Features.Sales.Tracking.Common.TrackingTemplates>();
+        // Teams and calendar (part 16): the teams of a technician, for the technician app (part 17).
+        services.AddScoped<Abstractions.Operations.ITechnicianTeams, Features.Operations.Teams.Common.TechnicianTeams>();
+        services.AddScoped<Features.Operations.Jobs.Common.JobCardLoader>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();

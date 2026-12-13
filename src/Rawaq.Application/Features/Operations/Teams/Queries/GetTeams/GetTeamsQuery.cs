@@ -11,7 +11,7 @@ public sealed record GetTeamsQuery(string? Kind, bool? Active) : ICachedQuery<IR
 
     public string CacheKey => CacheKeys.For("operations", "teams:list", ("kind", Kind), ("active", Active));
 
-    public IReadOnlyCollection<string> Tags => ["teams"];
+    public IReadOnlyCollection<string> Tags => ["teams", "users"];
 
     public TimeSpan? Duration => null;
 }

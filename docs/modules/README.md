@@ -20,6 +20,7 @@
 | 11 | مساعد الإدارة الذكي (Claude) | [11-assistant.md](11-assistant.md) | `assistant` | مبني — بانتظار التسليم (المفتاح لاحقاً) |
 | 12 | بيانات التخطيط لمحرك موعد التسليم | [12-planning.md](12-planning.md) | — (تعديلات على `masterdata` و`inventory` و`catalog`) | مُسلَّم |
 | 13 | المستندات المصمّمة (فاتورة وإيصال PDF، وExcel) | [13-documents.md](13-documents.md) | — (تعديلات على `sales` و`masterdata`) | مُسلَّم |
+| 16 | شاشة الفرق، تقويم التوصيل والتركيب، وبطاقة الشغل QR | [16-teams-calendar.md](16-teams-calendar.md) | `operations` (`holidays` + أعمدة `teams`/`team_members`) | مُسلَّم |
 | 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | مُسلَّم |
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | مُسلَّم |
 | 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | مُسلَّم |
@@ -59,6 +60,8 @@
 | `IOrderCreatedObserver` | 27 | 27 (رسالة رابط التتبّع) | `OnOrderCreatedAsync(Order, ct)` بيناديه إنشاء الطلب وتحويل العرض (05) بعد `db.Orders.Add`، بنفس المعاملة وبدون `SaveChanges`؛ العميل ممكن يكون جديد بنفس المعاملة (اقرأ `Local` أول) |
 | `IJobScheduleObserver` | 27 | 27 (رسالة موعد التوصيل/التركيب) | `OnJobScheduledAsync(Job, ct)` بيناديه إنشاء وتعديل المهمة (08) قبل الحفظ، بنفس المعاملة وبدون `SaveChanges`؛ بينادى مع كل تعديل فلازم يكون idempotent (dedupe) |
 | `IPublicSiteLinks.Track` | 27 | 27 | `{BaseUrl}/track/{token}` (إضافة على عقد 19) |
+| `ITechnicianTeams` | 16 | 17 | `TeamIdsAsync(userId, ct)` ← معرّفات الفرق **الفعّالة** اللي المستخدم عضو فيها (`team_members.user_id`). مهام الفني = `jobs.team_id` منها، وزياراته = `service_tickets` (`scheduled`/`done`) `team_id` منها |
+| `IPublicSiteLinks.TechJob(jobId)` | 16 (على عقد 19) | 16، 17 | `{PublicSite:BaseUrl}/tech/jobs/{jobId}`: رابط QR بطاقة الشغل؛ 17 بيخدم المسار بعد الدخول |
 
 **عدّادات الاستعمال المسجّلة:**
 | الهدف | المصدر (الجزء) |
@@ -98,7 +101,7 @@
 - إعادة التشغيل: ترويسة `Last-Event-ID` أو معامل `lastEventId`. معرّف مقصوص/مشوّه أو فوات > 1000 حدث → `reset`.
 - **topic → صلاحية البث:** `users`/`roles`/`sessions` → `users.view`؛ `lookups`/`settings`/`site-projects`/`products` → أي مسجّل؛ `cost-profiles` → `accounting.view`؛
   `boms` → `bom.view`؛ `customers` → `customers.view`؛ `contacts` → `contacts.view`؛ `activities` → `dashboard.view`؛ `quotes` → `quotes.view`؛ `orders` → `orders.view`؛
-  `stock`/`stock-moves` → `stock.view`؛ `vouchers` → `vouchers.view`؛ `purchase-orders` → `purchasing.view`؛ `stations` → `production.view`؛ `inspections` → `quality.view`؛ `teams`/`jobs` → `delivery.view`.
+  `stock`/`stock-moves` → `stock.view`؛ `vouchers` → `vouchers.view`؛ `purchase-orders` → `purchasing.view`؛ `stations` → `production.view`؛ `inspections` → `quality.view`؛ `teams`/`jobs`/`holidays` (16) → `delivery.view`.
 - بث تحليلات الموقع (`GET /api/v1/analytics/stream`، الجزء 10) **مستقل** عن الـ outbox وبعقده الخاص (`snapshot`، `hit`، `pulse`).
 
 ### 2.4 تذاكر SSE

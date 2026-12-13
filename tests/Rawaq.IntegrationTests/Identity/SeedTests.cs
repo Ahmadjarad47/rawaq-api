@@ -23,7 +23,8 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
     [InlineData("accountant", 21)]
     [InlineData("installer", 7)]
     [InlineData("viewer", 16)]
-    public async Task The_seven_roles_have_exactly_the_permissions_of_the_front_end_seed(string code, int count)
+    [InlineData("technician", 4)]
+    public async Task The_seeded_roles_have_exactly_their_permissions(string code, int count)
     {
         Assert.Equal(count, await factory.CountAsync(
             $"SELECT count(*) FROM identity.role_permissions p JOIN identity.roles r ON r.id = p.role_id WHERE r.code = '{code}'"));
@@ -73,7 +74,7 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
         await factory.Services.SeedIdentityAsync();
 
         Assert.Equal(12, await factory.CountAsync("SELECT count(*) FROM identity.users"));
-        Assert.Equal(7, await factory.CountAsync("SELECT count(*) FROM identity.roles"));
+        Assert.Equal(Rawaq.Infrastructure.Seeding.SeedRoleCatalog.Roles.Count, await factory.CountAsync("SELECT count(*) FROM identity.roles"));
         Assert.Equal("اسم معدّل", await factory.ScalarAsync("SELECT name FROM identity.roles WHERE code = 'sales'"));
         Assert.Equal("اسم آخر", await factory.ScalarAsync("SELECT name FROM identity.users WHERE email = 'dana@rawaq.example'"));
         Assert.Equal(18, await factory.CountAsync("SELECT count(*) FROM identity.role_permissions p JOIN identity.roles r ON r.id = p.role_id WHERE r.code = 'sales'"));

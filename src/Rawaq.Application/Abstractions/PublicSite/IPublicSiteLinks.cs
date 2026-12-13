@@ -17,4 +17,6 @@ public interface IPublicSiteLinks
 
     /// <summary>The public order tracking page: <c>{BaseUrl}/track/{token}</c> (part 27).</summary>
     string Track(string token);
+    /// <summary>A job in the technician app: <c>{BaseUrl}/tech/jobs/{jobId}</c> (part 16 job card QR; part 17 serves the route, behind sign-in).</summary>
+    string TechJob(Guid jobId);
 }

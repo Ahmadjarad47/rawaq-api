@@ -104,6 +104,9 @@ public interface IApplicationDbContext
 
     DbSet<Review> Reviews { get; }
 
+    /// <summary>The public holidays the delivery calendar marks (part 16).</summary>
+    DbSet<Holiday> Holidays { get; }
+
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;
 }

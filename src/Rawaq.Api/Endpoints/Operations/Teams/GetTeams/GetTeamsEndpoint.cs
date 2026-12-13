@@ -12,5 +12,5 @@ internal sealed class GetTeamsEndpoint : IEndpoint
             .RequireAuthorization(Permissions.DeliveryView)
             .WithTags(OperationsTags.Teams)
             .WithSummary("فرق التوصيل والتركيب (delivery.view): kind: delivery|installation، active")
-            .WithDescription("كل صف: id, name, nameEn, kind, members (مصفوفة أسماء), active, version. مخزّنة 5 دقائق.");
+            .WithDescription("كل صف: id, name, nameEn, kind, members (مصفوفة أسماء), active, version، ومن الجزء 16 capacity وmemberDetails:[{position,name,userId,userName,userNameEn}]. مخزّنة 5 دقائق.");
 }
