@@ -94,14 +94,15 @@ public sealed class TeamsCalendarTests(ApiFactory factory) : IAsyncLifetime
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         using var viewer = AftersalesApi.ClientWith(factory, "delivery.view");
 
-        var users = (await OperationsApi.GetAsync(owner, "/api/v1/teams/linkable-users")).EnumerateArray().ToList();
+        var users = (await OperationsApi.GetAsync(owner, "/api/v1/teams/linkable-users?q=rawaq.example")).EnumerateArray().ToList();
+        var suspended = (await OperationsApi.GetAsync(owner, "/api/v1/teams/linkable-users?q=hamad")).EnumerateArray().ToList();
         var search = (await OperationsApi.GetAsync(owner, "/api/v1/teams/linkable-users?q=bader")).EnumerateArray().ToList();
         var forbidden = await viewer.GetAsync("/api/v1/teams/linkable-users");
 
         var bader = users.Single(u => u.GetProperty("email").GetString() == Bader);
         Assert.Contains(bader.GetProperty("teams").EnumerateArray(), t => t.GetProperty("nameEn").GetString() == "Installation team A");
         Assert.Equal("فني تركيب", bader.GetProperty("roleName").GetString());
-        Assert.DoesNotContain(users, u => u.GetProperty("email").GetString() == "hamad@rawaq.example");
+        Assert.Empty(suspended);
         Assert.Equal(Bader, Assert.Single(search).GetProperty("email").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
     }

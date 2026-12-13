@@ -74,7 +74,7 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
         await factory.Services.SeedIdentityAsync();
 
         Assert.Equal(12, await factory.CountAsync("SELECT count(*) FROM identity.users"));
-        Assert.Equal(7, await factory.CountAsync("SELECT count(*) FROM identity.roles"));
+        Assert.Equal(Rawaq.Infrastructure.Seeding.SeedRoleCatalog.Roles.Count, await factory.CountAsync("SELECT count(*) FROM identity.roles"));
         Assert.Equal("اسم معدّل", await factory.ScalarAsync("SELECT name FROM identity.roles WHERE code = 'sales'"));
         Assert.Equal("اسم آخر", await factory.ScalarAsync("SELECT name FROM identity.users WHERE email = 'dana@rawaq.example'"));
         Assert.Equal(18, await factory.CountAsync("SELECT count(*) FROM identity.role_permissions p JOIN identity.roles r ON r.id = p.role_id WHERE r.code = 'sales'"));
