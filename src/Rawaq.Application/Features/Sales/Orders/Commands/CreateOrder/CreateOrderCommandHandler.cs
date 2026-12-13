@@ -15,7 +15,8 @@ internal sealed class CreateOrderCommandHandler(
     IUnitOfWork unitOfWork,
     IOrderNumbers numbers,
     IActivityLog activity,
-    IClock clock) : ICommandHandler<CreateOrderCommand, OrderResponse>
+    IClock clock,
+    IEnumerable<IOrderCreatedObserver> observers) : ICommandHandler<CreateOrderCommand, OrderResponse>
 {
     public async ValueTask<Result<OrderResponse>> Handle(CreateOrderCommand command, CancellationToken cancellationToken)
     {
@@ -50,6 +51,13 @@ internal sealed class CreateOrderCommandHandler(
         var order = created.Value;
         db.Orders.Add(order);
         activity.Write(ActivityKind.Order, ActivityTexts.OrderCreated(order.No), new ActivitySubject("orders", order.Id, order.No));
+
+        // Part 27: the parts that react to a new order (the tracking link message) add their rows to this save.
+        foreach (var observer in observers)
+        {
+            await observer.OnOrderCreatedAsync(order, cancellationToken);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await OrderReader.LoadAsync(db, order.Id, today, cancellationToken) ?? throw new InvalidOperationException("The order that was just saved is missing.");
     }

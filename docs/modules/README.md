@@ -29,6 +29,7 @@
 | 24 | أداء الفرق والعمولة | [24-team-performance.md](24-team-performance.md) | `operations` (أعمدة `jobs`) + قراءة | مُسلَّم |
 | 25 | التقييم بعد التركيب وآراء العملاء بالموقع | [25-reviews.md](25-reviews.md) | `aftersales` | مُسلَّم |
 | 26 | النسخ الاحتياطي والمراقبة | [26-backups-monitoring.md](26-backups-monitoring.md) | `ops` | مُسلَّم |
+| 27 | صفحة تتبّع الطلب للعميل (رابط سري، بحث برقم الطلب والهاتف، رسائل المراحل) | [27-order-tracking.md](27-order-tracking.md) | `sales` (`orders.tracking_token`، `order_stage_events`) + إعدادات `masterdata` | مُسلَّم |
 
 > الأجزاء 14–17 محجوزة للخارطة السابقة (البحث، الرفع والتوقيع، الفرق وتقويم التركيب وبطاقة الشغل QR، وPWA الفني) وما انكتبت مواصفاتها لسا. ملاحظة صلاحيات: الوحدة الجديدة الوحيدة بالأجزاء 18–26 هي `aftersales` (19 و25)، والباقي بيمشي على مفاتيح موجودة (ميزانية البتات).
 
@@ -52,9 +53,12 @@
 | `IMessageTemplateSource` | 18 | 19، 22، 23، 25 | كل جزء بيسجّل قوالبه (`TemplateDefinition`)؛ عند الإقلاع بينضاف الناقص بس |
 | `IDailyTask` | 18 | 19، 22، 23، 25 | مهمة يومية idempotent بيشغّلها `DailyTaskRunner` مرة باليوم (`RunAsync(day, ct)`) |
 | `IDigestSection` | 18 | 22 (بيبدّل قسم «عروض جديدة») | قسم من ملخص الصبح (`BuildAsync(day, ct)` ← `DigestBlock?`) |
-| `IOrderStageObserver` | 06 (أدخله 19) | 19، 25 | `OnStageChangedAsync(Order, StageMove, ct)` بعد تغيّر المرحلة فعلاً، بنفس معاملة `IOrderStageService`، بدون `SaveChanges` |
+| `IOrderStageObserver` | 06 (أدخله 19) | 19، 25، 27 | `OnStageChangedAsync(Order, StageMove, ct)` بعد تغيّر المرحلة فعلاً، بنفس معاملة `IOrderStageService`، بدون `SaveChanges` |
 | `IServiceTicketStats` | 19 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamServiceStats(TeamId, InstalledUnits, Tickets, InWarrantyTickets)` |
 | `IReviewStats` | 25 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamReviewStats(TeamId, Count, Average)`: متوسط التقييم لكل فريق تركيب |
+| `IOrderCreatedObserver` | 27 | 27 (رسالة رابط التتبّع) | `OnOrderCreatedAsync(Order, ct)` بيناديه إنشاء الطلب وتحويل العرض (05) بعد `db.Orders.Add`، بنفس المعاملة وبدون `SaveChanges`؛ العميل ممكن يكون جديد بنفس المعاملة (اقرأ `Local` أول) |
+| `IJobScheduleObserver` | 27 | 27 (رسالة موعد التوصيل/التركيب) | `OnJobScheduledAsync(Job, ct)` بيناديه إنشاء وتعديل المهمة (08) قبل الحفظ، بنفس المعاملة وبدون `SaveChanges`؛ بينادى مع كل تعديل فلازم يكون idempotent (dedupe) |
+| `IPublicSiteLinks.Track` | 27 | 27 | `{BaseUrl}/track/{token}` (إضافة على عقد 19) |
 
 **عدّادات الاستعمال المسجّلة:**
 | الهدف | المصدر (الجزء) |

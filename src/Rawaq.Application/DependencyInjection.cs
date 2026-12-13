@@ -181,6 +181,12 @@ public static class DependencyInjection
         services.AddScoped<IDailyTask, Features.Aftersales.Reviews.Common.ReviewRequestTask>();
         services.AddScoped<IUsageCounter<Order>, Features.Aftersales.Reviews.Common.ReviewsPerOrderCounter>();
         services.AddScoped<IUsageCounter<Team>, Features.Aftersales.Reviews.Common.ReviewsPerTeamCounter>();
+        // Order tracking (part 27): the stage history and the ready/installed messages (a stage observer), the link message of a new order, the visit message of a booked job, and the templates.
+        services.AddScoped<Features.Sales.Tracking.Common.TrackingMessenger>();
+        services.AddScoped<IOrderStageObserver, Features.Sales.Tracking.Common.TrackingStageObserver>();
+        services.AddScoped<IOrderCreatedObserver, Features.Sales.Tracking.Common.TrackingLinkSender>();
+        services.AddScoped<Abstractions.Operations.IJobScheduleObserver, Features.Sales.Tracking.Common.TrackingJobNotifier>();
+        services.AddSingleton<IMessageTemplateSource, Features.Sales.Tracking.Common.TrackingTemplates>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();

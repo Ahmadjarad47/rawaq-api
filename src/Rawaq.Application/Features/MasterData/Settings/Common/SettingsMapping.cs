@@ -16,5 +16,6 @@ internal static class SettingsMapping
             settings.Aftersales,
             settings.Reviews,
             withCommission ? settings.Commission : null,
-            settings.Version);
+            settings.Version,
+            settings.Tracking);
 }

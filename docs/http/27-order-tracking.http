@@ -1,0 +1,70 @@
+### الجزء 27: صفحة تتبّع الطلب للعميل (Order tracking): الرابط ورسائله للموظفين، الصفحة العامة، البحث العام، والإعدادات
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات (بدون موديول جديد): orders.view (حالة الرابط ورسائله) · orders.edit (إرسال، رابط جديد، إيقاف). الإعدادات: setup.edit. الصفحة العامة والبحث: مجهول.
+### كل طلب بياخد رمز تتبّع سري (32 hex) مع إنشائه. الرسائل التلقائية (tracking-link، tracking-ready، tracking-delivery، tracking-installation، tracking-installed) بتنحط بالطابور مرة وحدة لكل طلب،
+### والقناة الافتراضية يدوية (wa.me). الصفحة العامة: private, no-cache + ETag و304 وnoindex. البحث: public-write (10/د)، فخ website، وزمن رد 600ms على الأقل للنجاح والفشل.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+# @name orders
+GET {{api}}/orders?pageSize=1
+Authorization: Bearer {{token}}
+
+@orderId = {{orders.response.body.$.items[0].id}}
+@orderNo = {{orders.response.body.$.items[0].no}}
+
+### 1) حالة رابط التتبّع للطلب (orders.view): { active, url, messages:[{ id, templateCode, status, channel, queuedAt, sentAt }], version }؛ الـ ETag = نسخة الطلب
+# @name tracking
+GET {{api}}/orders/{{orderId}}/tracking
+Authorization: Bearer {{token}}
+
+@orderEtag = {{tracking.response.headers.ETag}}
+@trackUrl = {{tracking.response.body.$.url}}
+
+### 2) إرسال الرابط للعميل الآن (orders.edit): { messageId, channel, waLink, duplicate }؛ ضغطتين باليوم نفسه = نفس الرسالة. 409 Tracking.Disabled / OrderCancelled / NoRecipient / TemplateInactive
+POST {{api}}/orders/{{orderId}}/tracking/send
+Authorization: Bearer {{token}}
+
+### 3) رابط جديد (orders.edit + If-Match بنسخة الطلب): القديم بيوقف فوراً. 428 بدون If-Match، 412 نسخة قديمة
+# @name regenerate
+POST {{api}}/orders/{{orderId}}/tracking/regenerate
+Authorization: Bearer {{token}}
+If-Match: {{orderEtag}}
+
+@newEtag = {{regenerate.response.headers.ETag}}
+
+### 4) إيقاف الرابط (orders.edit + If-Match): الصفحة العامة والبحث بيردّوا 404، وما في رسائل تتبّع تلقائية
+POST {{api}}/orders/{{orderId}}/tracking/revoke
+Authorization: Bearer {{token}}
+If-Match: {{newEtag}}
+
+### 5) الصفحة العامة (مجهول): ضع الرمز (آخر 32 حرف من url بعد «رابط جديد»). رقم الطلب، الاسم الأول، خط المراحل، الزيارة القادمة، الأبواب، الدفع والمتبقي (حسب الإعداد)، التواصل
+GET {{api}}/public/track/0123456789abcdef0123456789abcdef
+
+### 6) البحث العام (مجهول، public-write): 200 { token } عند التطابق، 404 Tracking.NotFound لغير ذلك، 400 Tracking.LookupInvalid مع failedRules، 204 للفخ
+POST {{api}}/public/track/lookup
+Content-Type: application/json
+
+{ "orderNo": "{{orderNo}}", "phone": "+965 9912 3456", "website": "" }
+
+### 7) إعدادات تتبّع الطلب (setup.edit + If-Match بنسخة مستند الإعدادات)
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+###
+PUT {{api}}/settings/tracking
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{settings.response.headers.ETag}}
+
+{ "msgCreated": true, "msgReady": true, "msgScheduled": true, "msgInstalled": true, "showBalance": true }
