@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Activity;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
+using Rawaq.Application.Abstractions.Operations;
 using Rawaq.Application.Abstractions.Sales;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Operations.Common;
@@ -20,7 +21,8 @@ internal sealed class ChangeJobStatusCommandHandler(
     IDbLocks locks,
     IOrderStageService stages,
     IActivityLog activity,
-    IClock clock) : ICommandHandler<ChangeJobStatusCommand, ChangeJobStatusResponse>
+    IClock clock,
+    IEnumerable<IJobCompletionCheck> completionChecks) : ICommandHandler<ChangeJobStatusCommand, ChangeJobStatusResponse>
 {
     public async ValueTask<Result<ChangeJobStatusResponse>> Handle(ChangeJobStatusCommand command, CancellationToken cancellationToken)
     {
@@ -59,6 +61,18 @@ internal sealed class ChangeJobStatusCommandHandler(
             if (await db.Jobs.AnyAsync(j => j.OrderId == job.OrderId && j.Kind == kind && j.Status != JobStatus.Failed && j.Id != jobId, cancellationToken))
             {
                 return JobErrors.AlreadyScheduled;
+            }
+        }
+
+        // Part 15 R14: the checks a job must pass before it is done (the customer signature when the settings ask for it).
+        if (status == JobStatus.Done && JobRules.CanTransition(job.Status, status))
+        {
+            foreach (var check in completionChecks)
+            {
+                if (await check.CheckAsync(job, cancellationToken) is { IsFailure: true } refused)
+                {
+                    return refused.Error;
+                }
             }
         }
 
