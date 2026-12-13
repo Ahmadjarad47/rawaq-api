@@ -15,5 +15,5 @@ internal sealed class ConvertQuoteEndpoint : IEndpoint
             .RequireAuthorization(Permissions.OrdersCreate)
             .WithTags(SalesTags.Quotes)
             .WithSummary("تحويل عرض السعر إلى طلب (orders.create، If-Match للعرض): يطابق العميل بالهاتف أو ينشئه individual، ويُنشئ الطلب ويُحوِّل العرض")
-            .WithDescription("200: { quoteId, quoteNo, orderId, orderNo, customerId, customerCreated, quoteVersion } مع ETag العرض الجديد. المحوَّل من قبل 409 Quote.AlreadyConverted، بدون أسطر 422 Quote.NoLines، منتج محذوف 422 Quote.ProductMissing.");
+            .WithDescription("200: { quoteId, quoteNo, orderId, orderNo, customerId, customerCreated, wasExpired, quoteVersion } (wasExpired تحذير: العرض كان منتهياً والتحويل مسموح، ويُمسح موعد المتابعة) مع ETag العرض الجديد. المحوَّل من قبل 409 Quote.AlreadyConverted، بدون أسطر 422 Quote.NoLines، منتج محذوف 422 Quote.ProductMissing.");
 }

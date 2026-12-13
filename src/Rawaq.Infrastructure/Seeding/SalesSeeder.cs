@@ -81,7 +81,7 @@ public sealed class SalesSeeder(ApplicationDbContext db, IDbLocks locks, IClock 
             var draft = new QuoteDraft(
                 "منى عبدالرحمن", "+965 9977 1020", "mona@example.com", "مشرف", null, QuoteSource.Configurator, AddWorkDays(clock.Today.AddDays(-3), 9));
             designer = Quote.Create("Q-0002", draft, [line], created).Value;
-            designer.ChangeStatus(QuoteStatus.Contacted, created, out _);
+            designer.ChangeStatus(QuoteStatus.Contacted, new QuoteStatusChange(created, clock.Today.AddDays(-3), QuoteSchedule.DefaultFollowUpDays), out _);
             db.Quotes.Add(designer);
         }
 

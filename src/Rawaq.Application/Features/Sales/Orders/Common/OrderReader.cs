@@ -33,6 +33,8 @@ internal static class OrderReader
                               o.Notes,
                               o.InvoiceNo,
                               o.InvoicedAt,
+                              o.ProjectId,
+                              o.Phase,
                               o.StageChangedAt,
                               o.CompletedAt,
                               o.CancelledAt,
@@ -47,6 +49,17 @@ internal static class OrderReader
         var items = (await ItemsAsync(db, [id], cancellationToken)).GetValueOrDefault(id, []);
         var payments = (await PaymentsAsync(db, [id], cancellationToken)).GetValueOrDefault(id, []);
         var quote = await db.Quotes.AsNoTracking().Where(q => q.OrderId == id).Select(q => new OrderQuoteRef(q.Id, q.No)).FirstOrDefaultAsync(cancellationToken);
+        var project = root.ProjectId is { } projectId
+            ? await db.ContractProjects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new OrderProjectRef(p.Id, p.No, p.Name)).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        var doorUnits = await db.DoorUnits.AsNoTracking().Where(u => u.OrderId == id).GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Ends = g.Max(u => (DateOnly?)u.WarrantyEndsOn) }).FirstOrDefaultAsync(cancellationToken);
+        var openTickets = await db.ServiceTickets.AsNoTracking()
+            .CountAsync(t => t.OrderId == id && (t.Status == Rawaq.Domain.Aftersales.ServiceTicketStatus.Open || t.Status == Rawaq.Domain.Aftersales.ServiceTicketStatus.Scheduled), cancellationToken);
+
+        var review = await db.Reviews.AsNoTracking().Where(r => r.OrderId == id)
+            .Select(r => new Rawaq.Application.Features.Aftersales.Reviews.Common.OrderReviewSummary(r.Status, r.Rating == null ? null : (int?)r.Rating)).FirstOrDefaultAsync(cancellationToken);
 
         return new OrderResponse(
             root.Id,
@@ -73,11 +86,15 @@ internal static class OrderReader
             items,
             payments,
             quote,
+            project,
+            new OrderDoorUnitsSummary(doorUnits?.Count ?? 0, doorUnits?.Ends, openTickets),
+            root.Phase,
             root.StageChangedAt,
             root.CompletedAt,
             root.CancelledAt,
             root.CreatedAt,
-            root.Version);
+            root.Version,
+            review);
     }
 
     /// <summary>The lines of the given orders with their product names, in line order, in one query (the list's <c>include=items</c> and the detail share it).</summary>

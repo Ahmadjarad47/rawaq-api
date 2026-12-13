@@ -5,7 +5,7 @@ namespace Rawaq.Application.Features.Sales.Orders.Common;
 /// <c>completed</c>, <c>cancelled</c> or <c>overdue</c>, mutually exclusive like the derived status key (a late order is <c>overdue</c>, not pending).
 /// <c>Active</c> keeps the pending and in-progress orders (true) or the others (false). <c>Pay</c> is the payment state. <c>DueWithinDays</c> is the active
 /// orders due from today to today plus N. <c>From</c> and <c>To</c> are order dates (inclusive). <c>Q</c> searches the number, the site and the customer name.
-/// <c>Sort</c> is <c>newest</c> (the default), <c>due</c> (soonest first) or <c>amount</c> (highest first).
+/// <c>Sort</c> is <c>newest</c> (the default), <c>due</c> (soonest first) or <c>amount</c> (highest first). <c>ProjectId</c> keeps the orders of one contract project (spec 20).
 /// </summary>
 public sealed record OrderFilter(
     string? Status,
@@ -17,7 +17,8 @@ public sealed record OrderFilter(
     DateOnly? From,
     DateOnly? To,
     string? Q,
-    string? Sort)
+    string? Sort,
+    Guid? ProjectId = null)
 {
     public static readonly IReadOnlyList<string> Statuses = ["all", "pending", "in-progress", "completed", "cancelled", "overdue"];
 

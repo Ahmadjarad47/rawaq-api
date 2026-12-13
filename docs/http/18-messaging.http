@@ -1,0 +1,128 @@
+### الجزء 18: التنبيهات والرسائل وملخص الصبح
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: التنبيهات لأي مستخدم داخل (كل واحد بيشوف اللي إله أو لصلاحية عنده هلق) · الرسائل: customers.view (السجل) وcustomers.edit (إرسال رسالة عامة) وصلاحية الموضوع للتعليم · القوالب: customers.view|setup.view (قراءة) وsetup.edit (تعديل) · المهام اليومية وإعدادات التنبيهات: setup.view/setup.edit · الملخص: dashboard.view
+### القناة الافتراضية manual: السيرفر بيجهّز waLink (https://wa.me/...) والموظف بيبعت من واتسابه وبيضغط «تم الإرسال». واتساب API والإيميل مطفيين لحد ما تنحط Messaging__WhatsApp__* وMessaging__Smtp__* بمتغيرات البيئة.
+### البث الحي: GET /events/stream (بتذكرة) بيجيب حدث `notification` بحمولة التنبيه كاملة، وأحداث change للموضوعين messages وmessage-templates.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) تنبيهاتي (الأحدث أولاً): unread, kind, page, pageSize ≤ 50. كل صف: id, kind, severity (info|warn|bad), title{ar,en}, body{ar,en}, link, subjectType, subjectId, createdAt, read
+# @name notifications
+GET {{api}}/notifications?unread=true&pageSize=10
+Authorization: Bearer {{token}}
+
+@notificationId = {{notifications.response.body.$.items[0].id}}
+
+### 2) عدّاد غير المقروء (سقف 99)
+GET {{api}}/notifications/unread-count
+Authorization: Bearer {{token}}
+
+### 3) علّم تنبيه مقروءاً (204). تنبيه مش ظاهر للمستخدم: 404 Notification.NotFound
+POST {{api}}/notifications/{{notificationId}}/read
+Authorization: Bearer {{token}}
+
+### 4) علّم الكل مقروءاً (204). الجسم اختياري { "before": "2026-12-11T00:00:00Z" }
+POST {{api}}/notifications/read-all
+Authorization: Bearer {{token}}
+
+### 5) سجل الرسائل الصادرة (customers.view): status, channel, templateCode, customerId, subjectType+subjectId, q, from, to
+# @name messages
+GET {{api}}/messages?status=queued&pageSize=10
+Authorization: Bearer {{token}}
+
+@messageId = {{messages.response.body.$.items[0].id}}
+
+### 6) تفاصيل رسالة + ETag (body المرندر وwaLink وattempts وlastError)
+# @name message
+GET {{api}}/messages/{{messageId}}
+Authorization: Bearer {{token}}
+
+@etag = {{message.response.headers.ETag}}
+
+### 7) ابعت رسالة لعميل بالقالب general (customers.edit): 201 { id, channel, status, waLink, body, version }
+### رقم قصير 422 Message.InvalidPhone · قالب مطفي 409 Message.TemplateInactive · نص أطول من 1000 422 Message.TooLong · قالب مجهول 404 MessageTemplate.NotFound
+POST {{api}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "templateCode": "general", "to": { "name": "علي", "phone": "9912 3456" }, "vars": { "text": "طلبك جاهز للتسليم" } }
+
+### 7b) نفس الشي لعميل موجود (الاسم والرقم من سجله) وبالإنجليزي
+POST {{api}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "templateCode": "general", "customerId": "{{customerId}}", "lang": "en", "vars": { "text": "your order is ready" }, "subjectType": "customer", "subjectId": "{{customerId}}" }
+
+### 8) تم الإرسال (If-Match). queued|failed ← sent. صلاحية الموضوع أو customers.edit أو صاحب الرسالة. 409 Message.InvalidTransition · 403 Message.Forbidden
+POST {{api}}/messages/{{messageId}}/sent
+Authorization: Bearer {{token}}
+If-Match: {{etag}}
+
+### 9) إلغاء (If-Match): queued ← cancelled
+POST {{api}}/messages/{{messageId}}/cancel
+Authorization: Bearer {{token}}
+If-Match: {{etag}}
+
+### 10) إعادة محاولة (If-Match): failed ← queued (صلاحية الموضوع أو customers.edit فقط)
+POST {{api}}/messages/{{messageId}}/retry
+Authorization: Bearer {{token}}
+If-Match: {{etag}}
+
+### 11) قوالب الرسائل (customers.view أو setup.view)
+# @name templates
+GET {{api}}/message-templates
+Authorization: Bearer {{token}}
+
+@templateVersion = {{templates.response.body.$[0].version}}
+
+### 12) تعديل قالب (setup.edit، If-Match). كل {متغير} لازم يكون من variables القالب: 400 MessageTemplate.Invalid مع failedRules (bodyAr, bodyEn, emailSubject, whatsappTemplateName, unknownVariable:x)
+PUT {{api}}/message-templates/general
+Authorization: Bearer {{token}}
+If-Match: "{{templateVersion}}"
+Content-Type: application/json
+
+{ "bodyAr": "مرحبا {customerName}، {text} — {companyName}", "bodyEn": "Hello {customerName}, {text} — {companyName}", "active": true }
+
+### 13) معاينة قالب (setup.view): { body, length }. bodyAr/bodyEn اختياريان لمعاينة مسودة غير محفوظة
+POST {{api}}/message-templates/general/preview
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "lang": "ar", "vars": { "text": "طلبك جاهز" } }
+
+### 14) المهام اليومية وآخر 7 تشغيلات لكل مهمة (setup.view): { hour, nextRunAt, tasks }
+GET {{api}}/daily-tasks
+Authorization: Bearer {{token}}
+
+### 15) شغّل مهمة هلق (setup.edit): digest | notifications-cleanup. 200 { status, summary } · 409 DailyTask.Running · 404 DailyTask.NotFound
+POST {{api}}/daily-tasks/digest/run
+Authorization: Bearer {{token}}
+
+### 16) ملخص الصبح (dashboard.view): day اختياري. بقواعد ثابتة بدون ذكاء اصطناعي، الأقسام بالترتيب والفاضي بينشال
+GET {{api}}/insights/digest
+Authorization: Bearer {{token}}
+
+### 17) الإعدادات: القسم messaging (والقناتين whatsappEnabled/emailEnabled قراءة فقط)
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+@settingsVersion = {{settings.response.headers.ETag}}
+
+### 18) تعديل إعدادات التنبيهات (setup.edit، If-Match بنسخة مستند الإعدادات). dailyTasksHour 0..23 بتوقيت الكويت · 400 Settings.MessagingInvalid مع failedRules
+PUT {{api}}/settings/messaging
+Authorization: Bearer {{token}}
+If-Match: {{settingsVersion}}
+Content-Type: application/json
+
+{ "dailyTasksHour": 7, "digestEnabled": true, "digestEmail": false, "customerMessageLang": "ar" }

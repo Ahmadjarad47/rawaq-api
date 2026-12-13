@@ -1,0 +1,67 @@
+### الجزء 23: تنبيه الهامش (Margin watch)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: القوائم والملخص والتاريخ والتصدير: accounting.view · تعديل الإعدادات: accounting.edit (+ If-Match بنسخة مستند الإعدادات).
+### البنود المراقبة: أسطر عروض الأسعار New وContacted، وبنود الطلبات غير الملغاة ولا المكتملة بمرحلة القياس (0). الحساب لحظي ومخزّن 10 دقائق (يبطّله أي تغيير بالمخزون أو الـ BOM أو العروض أو الطلبات أو الإعدادات).
+### استلام أمر الشراء بيحدّث تكلفة المادة لآخر سعر شراء إذا cost_from_receipt = true (الافتراضي)، وكل تغيير فعلي للتكلفة بيكتب سطر بـ inventory.cost_changes ويصدر حدث SSE topic = cost-changes.
+### الإشعار الفوري (kind = margin-dropped) والملخّص اليومي (margin-daily، الساعة daily_tasks_hour، المهمة margin-watch) بيوصلوا لأصحاب accounting.view عن طريق جرس 18، ورابطهم /admin/accounting?tab=margin.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) قائمة تنبيه الهامش: kind = quote|order، maxMargin 0..90، sort = margin (افتراضي، الأسوأ أول) | impact (الخسارة بالدينار) | date، page وpageSize. قيمة غلط ← 400 Validation
+# @name watch
+GET {{api}}/insights/margin-watch?sort=margin&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### 2) فلتر: الطلبات بس وهامشها حتى 15%
+GET {{api}}/insights/margin-watch?kind=order&maxMargin=15&sort=impact
+Authorization: Bearer {{token}}
+
+### 3) ملخّص لبطاقة لوحة التحكم: { below, quotes, orders, uncosted, lossKwd, minMargin, worst, lastCostChangeAt }
+GET {{api}}/insights/margin-watch/summary
+Authorization: Bearer {{token}}
+
+### 4) تصدير Excel (format=xlsx) أو CSV (format=csv): عنوان مدموج، رأس مجمّد، الهامش رقم بصيغة 0.00% ملوّن، صف SUBTOTAL للخسارة، حد 10,000 سطر
+GET {{api}}/insights/margin-watch/export?format=xlsx&kind=order
+Authorization: Bearer {{token}}
+
+### 5) آخر تغييرات أسعار كل المواد (from وto اختياريين، yyyy-MM-dd): الأحدث أول
+GET {{api}}/insights/cost-changes?from=2026-12-01&to=2026-12-31&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### 6) تاريخ سعر مادة (الأحدث أول). مادة مش موجودة ← 404 StockItem.NotFound
+# @name stock
+GET {{api}}/stock?pageSize=1
+Authorization: Bearer {{token}}
+
+@itemId = {{stock.response.body.$.items[0].id}}
+
+###
+GET {{api}}/stock/{{itemId}}/cost-history
+Authorization: Bearer {{token}}
+
+### 7) الإعدادات (فيها margin:{ minMarginPercent, lookbackDays, costFromReceipt })
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+@settingsEtag = {{settings.response.headers.ETag}}
+
+### 8) تعديل إعدادات الهامش (accounting.edit، If-Match). minMarginPercent 0..90 بمنزلتين، lookbackDays 1..365. غلط ← 400 Settings.MarginInvalid مع failedRules (min, lookback)؛ بدون If-Match ← 428
+PUT {{api}}/settings/margin
+Authorization: Bearer {{token}}
+If-Match: {{settingsEtag}}
+Content-Type: application/json
+
+{ "minMarginPercent": 30, "lookbackDays": 30, "costFromReceipt": true }
+
+### 9) تعديل تكلفة مادة بيكتب سطر cost_changes (الرد فيه costChanged: true) وبيفحص البنود المتأثرة: PUT /stock/{id} بجسم الصنف كامل مع If-Match
+### استلام أمر شراء مُرسَل: POST /purchase-orders/{id}/receive (الرد فيه costChanged: true إذا تغيّرت تكلفة مادة).

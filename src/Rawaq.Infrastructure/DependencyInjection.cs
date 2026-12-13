@@ -10,6 +10,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Abstractions.Analytics;
+using Rawaq.Application.Abstractions.Notifications;
 using Rawaq.Infrastructure.Analytics;
 using Rawaq.Infrastructure.Authentication;
 using Rawaq.Infrastructure.Caching;
@@ -20,7 +21,11 @@ using Rawaq.Infrastructure.Crm;
 using Rawaq.Infrastructure.Sales;
 using Rawaq.Infrastructure.Inventory;
 using Rawaq.Infrastructure.Operations;
+using Rawaq.Infrastructure.Ops;
+using Rawaq.Infrastructure.Messaging;
 using Rawaq.Application.Abstractions.Inventory;
+using Rawaq.Application.Abstractions.Ops;
+using Rawaq.Application.Features.Ops.Backups.Common;
 using Rawaq.Infrastructure.Identity;
 using Rawaq.Infrastructure.MasterData;
 using Rawaq.Infrastructure.Seeding;
@@ -64,12 +69,16 @@ public static class DependencyInjection
         AddSales(services);
         AddInventory(services);
         AddOperations(services);
+        AddOps(services, configuration);
+        AddMessaging(services, configuration);
+        AddAftersales(services, configuration);
         AddAnalytics(services, configuration);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
             .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
-            .AddCheck<OutboxLagHealthCheck>("outbox", tags: ["ready"]);
+            .AddCheck<OutboxLagHealthCheck>("outbox", tags: ["ready"])
+            .AddCheck<BackupHealthCheck>("backup", tags: ["ops"]);
 
         return services;
     }
@@ -172,6 +181,18 @@ public static class DependencyInjection
         services.AddSingleton<IAssistantModel, AnthropicAssistantModel>();
     }
 
+    /// <summary>Part 26: the backup thresholds, the health check, the hourly watch and the alert sink (a log line and an in-app notification).</summary>
+    private static void AddOps(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(BackupThresholds.Section);
+        services.AddSingleton(new BackupThresholds(
+            TimeSpan.FromHours(section.GetValue("BackupStaleHours", 26d)),
+            TimeSpan.FromDays(section.GetValue("RestoreTestStaleDays", 8d))));
+        services.AddSingleton<IBackupAlerts, NotifyingBackupAlerts>();
+        services.AddSingleton<BackupWatchService>();
+        services.AddHostedService(sp => sp.GetRequiredService<BackupWatchService>());
+    }
+
     /// <summary>Part 04: the ChangeMap (customers, contacts, activities), the activity log, the nightly retention job and the development seeder.</summary>
     private static void AddCrm(IServiceCollection services, IConfiguration configuration)
     {
@@ -183,12 +204,13 @@ public static class DependencyInjection
         services.AddScoped<CrmSeeder>();
     }
 
-    /// <summary>Parts 05 and 06: the ChangeMap (topics quotes and orders) and the development seeders.</summary>
+    /// <summary>Parts 05, 06 and 20: the ChangeMap (topics quotes, orders, projects, contractor-pricing) and the development seeders.</summary>
     private static void AddSales(IServiceCollection services)
     {
         services.AddSingleton<IChangeMap, SalesChangeMap>();
         services.AddScoped<SalesSeeder>();
         services.AddScoped<OrderSeeder>();
+        services.AddScoped<ProjectSeeder>();
     }
 
     /// <summary>Part 07: the ChangeMap (topics stock, stock-moves, vouchers, purchase-orders), the row locks and the development seeder.</summary>
@@ -204,6 +226,8 @@ public static class DependencyInjection
     {
         services.AddSingleton<IChangeMap, OperationsChangeMap>();
         services.AddScoped<OperationsSeeder>();
+        services.AddScoped<SurveySeeder>();
+        services.AddScoped<QuoteFollowUpSeeder>();
     }
 
     /// <summary>
@@ -229,6 +253,33 @@ public static class DependencyInjection
         services.AddSingleton<AnalyticsRollup>();
         services.AddHostedService<AnalyticsRollupJob>();
         services.AddHostedService<DevTrafficGenerator>();
+    }
+
+    /// <summary>Part 19: the ChangeMap (topics door-units, service-tickets) and the development seeder.</summary>
+    private static void AddAftersales(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<IChangeMap, Rawaq.Infrastructure.Aftersales.AftersalesChangeMap>();
+        services.AddScoped<AftersalesSeeder>();
+        services.AddScoped<ReviewSeeder>();
+        services.AddSingleton<Rawaq.Application.Abstractions.PublicSite.IPublicSiteLinks>(_ => new Rawaq.Infrastructure.PublicSite.PublicSiteLinks(configuration["PublicSite:BaseUrl"] ?? string.Empty));
+    }
+
+    /// <summary>Part 18: the ChangeMap (topics messages, message-templates).</summary>
+    private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<MessagingOptions>(configuration.GetSection(MessagingOptions.Section));
+        services.AddSingleton<IChangeMap, MessagingChangeMap>();
+        services.AddSingleton<IMessagingChannels, MessagingChannels>();
+        services.AddHttpClient(WhatsAppCloudChannel.ClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<IMessageChannel, WhatsAppCloudChannel>();
+        services.AddScoped<IMessageChannel, SmtpEmailChannel>();
+        services.AddSingleton<DailyTaskRunner>();
+        services.AddSingleton<IDailyTaskRunner>(sp => sp.GetRequiredService<DailyTaskRunner>());
+        services.AddHostedService(sp => sp.GetRequiredService<DailyTaskRunner>());
+        services.AddSingleton<OutboundMessageSender>();
+        services.AddHostedService(sp => sp.GetRequiredService<OutboundMessageSender>());
+        services.AddScoped<MessagingSeeder>();
+        services.AddScoped<MarginWatchSeeder>();
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

@@ -5,7 +5,7 @@ namespace Rawaq.Application.Features.Sales.Quotes.Common;
 internal static class QuoteMapping
 {
     /// <summary>Needs the lines and their accessories loaded.</summary>
-    public static QuoteResponse ToResponse(this Quote q, QuoteOrderRef? order = null) => new(
+    public static QuoteResponse ToResponse(this Quote q, DateOnly today, QuoteOrderRef? order = null, QuoteSurveyRef? survey = null, IReadOnlyList<QuoteMessageRef>? messages = null) => new(
         q.Id,
         q.No,
         q.CustomerName,
@@ -20,6 +20,7 @@ internal static class QuoteMapping
         q.DoorCount,
         q.OrderId,
         order,
+        survey,
         q.StatusChangedAt,
         q.CreatedAt,
         q.UpdatedAt,
@@ -38,6 +39,14 @@ internal static class QuoteMapping
             l.AccessoriesPerDoor,
             l.LineTotal,
             [.. l.Accessories.OrderBy(a => a.Code, StringComparer.Ordinal).Select(a => new QuoteAccessoryResponse(a.Code, a.Name, a.NameEn, a.Price))]))],
+        q.ValidUntil,
+        q.FollowUpAt,
+        q.LastContactAt,
+        q.IsExpired(today),
+        q.LostReason,
+        q.LostNote,
+        q.RemindersSent,
+        messages ?? [],
         q.Version);
 
     /// <summary>The numbers the public site gets back (needs the lines and their accessories).</summary>

@@ -81,7 +81,7 @@ public sealed class ApiSurfaceTests(ApiFactory factory)
             .ToList();
 
         Assert.Equal(
-            ["/api/v1/analytics/stream", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/events/stream", "/api/v1/probe/login", "/api/v1/probe/public", "/api/v1/public/analytics/hits", "/api/v1/public/eta-snapshot", "/api/v1/public/master-data", "/api/v1/public/products", "/api/v1/public/products/{idOrSlug}", "/api/v1/public/quotes"],
+            ["/api/v1/analytics/stream", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/events/stream", "/api/v1/probe/login", "/api/v1/probe/public", "/api/v1/public/analytics/hits", "/api/v1/public/doors/{token}", "/api/v1/public/doors/{token}/service-requests", "/api/v1/public/eta-snapshot", "/api/v1/public/master-data", "/api/v1/public/products", "/api/v1/public/products/{idOrSlug}", "/api/v1/public/quotes", "/api/v1/public/reviews", "/api/v1/public/reviews/{token}", "/api/v1/public/reviews/{token}"],
             anonymous);
     }
 

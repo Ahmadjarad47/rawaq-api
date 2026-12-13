@@ -14,4 +14,6 @@ internal static class OperationsTags
     public const string Teams = "التوصيل: الفرق";
 
     public const string Jobs = "التوصيل: المهام";
+
+    public const string Surveys = "القياس الميداني";
 }

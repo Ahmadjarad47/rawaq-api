@@ -32,6 +32,21 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
             t.HasCheckConstraint("ck_settings_big_order_delivery_days", "big_order_delivery_days BETWEEN delivery_days AND 30");
             t.HasCheckConstraint("ck_settings_min_lead_days", "min_lead_days BETWEEN 0 AND 120");
             t.HasCheckConstraint("ck_settings_default_supplier_lead_days", "default_supplier_lead_days BETWEEN 0 AND 365");
+            t.HasCheckConstraint("ck_settings_daily_tasks_hour", "daily_tasks_hour BETWEEN 0 AND 23");
+            t.HasCheckConstraint("ck_settings_customer_message_lang", "customer_message_lang IN ('ar','en')");
+            t.HasCheckConstraint("ck_settings_min_margin_percent", "min_margin_percent BETWEEN 0 AND 90");
+            t.HasCheckConstraint("ck_settings_margin_lookback_days", "margin_lookback_days BETWEEN 1 AND 365");
+            t.HasCheckConstraint("ck_settings_quote_valid_days", "quote_valid_days BETWEEN 1 AND 90");
+            t.HasCheckConstraint("ck_settings_quote_followup_days", "quote_followup_days BETWEEN 1 AND 30");
+            t.HasCheckConstraint("ck_settings_quote_expiring_days", "quote_expiring_days BETWEEN 0 AND 14");
+            t.HasCheckConstraint("ck_settings_quote_reminder_max", "quote_reminder_max BETWEEN 0 AND 5");
+            t.HasCheckConstraint("ck_settings_warranty_default_months", "warranty_default_months BETWEEN 0 AND 120");
+            t.HasCheckConstraint("ck_settings_maintenance_interval_months", "maintenance_interval_months BETWEEN 0 AND 60");
+            t.HasCheckConstraint("ck_settings_review_request_delay_days", "review_request_delay_days BETWEEN 0 AND 14");
+            t.HasCheckConstraint("ck_settings_review_link_valid_days", "review_link_valid_days BETWEEN 7 AND 180");
+            t.HasCheckConstraint("ck_settings_google_review_url", "google_review_url IS NULL OR (google_review_url LIKE 'https://%' AND char_length(google_review_url) <= 300)");
+            t.HasCheckConstraint("ck_settings_commission_delivery_per_job", "commission_delivery_per_job BETWEEN 0 AND 999.999");
+            t.HasCheckConstraint("ck_settings_commission_installation_per_job", "commission_installation_per_job BETWEEN 0 AND 999.999");
         });
 
         builder.HasKey(s => s.Id);
@@ -56,6 +71,25 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.MinLeadDays).HasDefaultValue(0);
         builder.Property(s => s.DefaultSupplierLeadDays).HasDefaultValue(5);
         builder.Property(s => s.WorkingDays).HasColumnType("smallint[]");
+        builder.Property(s => s.DailyTasksHour).HasDefaultValue((short)7);
+        builder.Property(s => s.DigestEnabled).HasDefaultValue(true);
+        builder.Property(s => s.DigestEmail).HasDefaultValue(false);
+        builder.Property(s => s.CustomerMessageLang).HasMaxLength(2).HasDefaultValue("ar");
+        builder.Property(s => s.MinMarginPercent).HasPrecision(5, 2).HasDefaultValue(25m);
+        builder.Property(s => s.MarginLookbackDays).HasDefaultValue((short)30);
+        builder.Property(s => s.CostFromReceipt).HasDefaultValue(true);
+        builder.Property(s => s.QuoteValidDays).HasDefaultValue((short)14);
+        builder.Property(s => s.QuoteFollowupDays).HasDefaultValue((short)2);
+        builder.Property(s => s.QuoteExpiringDays).HasDefaultValue((short)3);
+        builder.Property(s => s.QuoteReminderMax).HasDefaultValue((short)2);
+        builder.Property(s => s.WarrantyDefaultMonths).HasDefaultValue((short)12);
+        builder.Property(s => s.MaintenanceIntervalMonths).HasDefaultValue((short)12);
+        builder.Property(s => s.ReviewRequestsEnabled).HasDefaultValue(true);
+        builder.Property(s => s.ReviewRequestDelayDays).HasDefaultValue((short)1);
+        builder.Property(s => s.ReviewLinkValidDays).HasDefaultValue((short)60);
+        builder.Property(s => s.GoogleReviewUrl).HasMaxLength(ReviewSettings.MaxUrlLength);
+        builder.Property(s => s.CommissionDeliveryPerJob).HasPrecision(10, 3).HasDefaultValue(0m);
+        builder.Property(s => s.CommissionInstallationPerJob).HasPrecision(10, 3).HasDefaultValue(0m);
 
         // A small value that is always read whole, never queried inside: a json array of {w, h}.
         builder.Property(s => s.Presets)

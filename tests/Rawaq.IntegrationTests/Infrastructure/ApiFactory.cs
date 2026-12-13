@@ -85,6 +85,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.SeedOrdersAsync();
         await Services.SeedInventoryAsync();
         await Services.SeedOperationsAsync();
+        await Services.SeedMessagingAsync();
         await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages;");
     }
 
@@ -186,6 +187,40 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["lookups", "settings", "site-projects", "master-data", "eta", "products", "public-catalog", "cost-profiles", "profit", "boms", "stock", "reports", "customers", "contacts", "activities", "orders", "jobs", "inspections"]);
         await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
         Publisher.Fail = false;
+    }
+
+    /// <summary>
+    /// Empties the messaging tables (notifications and their reads, outbound messages, job runs), puts the messaging settings back to the defaults, seeds the missing templates again at their starting texts,
+    /// clears the caches, the outbox and the event stream, so a part 18 test starts from a known state (no development notifications or messages).
+    /// </summary>
+    public async Task ResetMessagingAsync()
+    {
+        await ExecuteAsync("TRUNCATE messaging.notifications, messaging.outbound_messages, messaging.daily_job_runs, messaging.message_templates CASCADE;");
+        await Services.SeedMessagingAsync();
+        await ExecuteAsync("TRUNCATE messaging.notifications, messaging.outbound_messages, messaging.daily_job_runs CASCADE;");
+        await ExecuteAsync("UPDATE masterdata.settings SET daily_tasks_hour = 7, digest_enabled = true, digest_email = false, customer_message_lang = 'ar'; TRUNCATE public.audit_log, outbox.messages;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["settings", "master-data", "message-templates"]);
+        await Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().KeyDeleteAsync("rawaq:events");
+        Publisher.Fail = false;
+    }
+
+
+    /// <summary>
+    /// Starts a part 22 test from nothing but the documented defaults: the messaging reset (templates at their starting texts, no messages or notifications), the two development quotes
+    /// (<c>Q-0001</c> new, <c>Q-0002</c> contacted with a follow-up that is due), the quote settings at 14/2/3/2 and the seven lost reasons active again, with their caches cleared.
+    /// </summary>
+    public async Task ResetQuoteFollowUpAsync()
+    {
+        // The conversions of these tests make orders and (for a new phone) customers: the orders reset removes the orders, then the customers made from a quote go too,
+        // so a later test that matches a customer by the same phone sees only its own.
+        await ExecuteAsync("TRUNCATE sales.quotes CASCADE;");
+        await ResetOrdersAsync();
+        await ExecuteAsync("DELETE FROM crm.customers WHERE notes LIKE 'من عرض %'");
+        await ResetMessagingAsync();
+        await ExecuteAsync("UPDATE masterdata.settings SET quote_valid_days = 14, quote_followup_days = 2, quote_expiring_days = 3, quote_reminder_max = 2; DELETE FROM masterdata.lookups WHERE kind = 'lost-reason';");
+        await Services.SeedMasterDataAsync();
+        await ExecuteAsync("TRUNCATE public.audit_log, outbox.messages; TRUNCATE crm.activities;");
+        await Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["quotes", "customers", "settings", "master-data", "lookups", "reports", "message-templates", "activities", "orders"]);
     }
 
     /// <summary>Empties the CRM tables, seeds them again (the development customers, contacts and activity lines), clears their cache entries, the audit, outbox and event stream.</summary>

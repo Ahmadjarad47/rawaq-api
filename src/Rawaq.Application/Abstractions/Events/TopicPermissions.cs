@@ -22,6 +22,8 @@ public static class TopicPermissions
         ["activities"] = "dashboard.view",
         ["quotes"] = "quotes.view",
         ["orders"] = "orders.view",
+        ["projects"] = "orders.view",
+        ["contractor-pricing"] = "orders.view",
         ["stock"] = "stock.view",
         ["stock-moves"] = "stock.view",
         ["vouchers"] = "vouchers.view",
@@ -30,6 +32,14 @@ public static class TopicPermissions
         ["inspections"] = "quality.view",
         ["teams"] = "delivery.view",
         ["jobs"] = "delivery.view",
+        ["surveys"] = "quotes.view",
+        ["notifications"] = null,
+        ["messages"] = "customers.view",
+        ["message-templates"] = null,
+        ["cost-changes"] = "accounting.view",
+        ["door-units"] = "aftersales.view",
+        ["service-tickets"] = "aftersales.view",
+        ["reviews"] = "aftersales.view",
     };
 
     public static bool IsKnown(string topic) => Table.ContainsKey(topic);

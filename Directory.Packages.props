@@ -2,6 +2,8 @@
   <!-- Central package management: every NuGet version lives here, projects reference packages without versions. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- A transitive package with a known vulnerability is raised to the fixed version listed below (NU1903 is an error here). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
   <ItemGroup Label="Mediator / CQRS">
@@ -37,6 +39,9 @@
     <!-- QuestPDF Community license: free while the company's annual revenue is under 1M USD (spec 13 decision 1). -->
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="ClosedXML" Version="0.105.0" />
+    <!-- Part 19: the QR code of the door sticker (MIT) and, in the tests only, the reader that proves it decodes (Apache 2.0). -->
+    <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
 
   <ItemGroup Label="AI">
@@ -48,6 +53,9 @@
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageVersion Include="Serilog.Sinks.Seq" Version="9.1.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
+    <!-- Part 26: error tracking, off unless Sentry:Dsn is set. -->
+    <PackageVersion Include="Sentry.AspNetCore" Version="7.1.0" />
+    <PackageVersion Include="Sentry.Serilog" Version="7.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

@@ -26,6 +26,15 @@ public static class ActivityTexts
     public static ActivityText InvoiceIssued(string orderNo, string invoiceNo) =>
         new($"إصدار فاتورة {invoiceNo} للطلب {orderNo}", $"Invoice {invoiceNo} issued for order {orderNo}");
 
+    public static ActivityText ProjectCreated(string no, string name) => new($"مشروع جديد {no}: {name}", $"New project {no}: {name}");
+
+    public static ActivityText ProjectHandedOver(string no, string name) => new($"تم تسليم المشروع {no}: {name}", $"Project {no} handed over: {name}");
+
+    public static ActivityText RetentionReleased(string no, decimal amount) =>
+        new($"فك محتجزات المشروع {no} بمبلغ {Money(amount, "د.ك")}", $"Retention of project {no} released: {Money(amount, "KWD")}");
+
+    public static ActivityText ProjectClosed(string no, string name) => new($"تم إغلاق المشروع {no}: {name}", $"Project {no} closed: {name}");
+
     public static ActivityText QuoteReceived(string no, string name) =>
         new($"عرض سعر جديد {no} من {name}", $"New quote request {no} from {name}");
 
@@ -60,6 +69,43 @@ public static class ActivityTexts
     public static ActivityText JobFailed(string orderNo, bool installation) => installation
         ? new($"تعذّر تركيب الطلب {orderNo}", $"Installation of {orderNo} failed")
         : new($"تعذّر توصيل الطلب {orderNo}", $"Delivery of {orderNo} failed");
+
+    /// <summary>A site survey was submitted to the office (spec 21 R8).</summary>
+    public static ActivityText SurveySubmitted(string no, int openings) =>
+        new($"تم تقديم القياس {no} ({openings} فتحة)", $"Survey {no} submitted ({openings} openings)");
+
+    /// <summary>A site survey was converted into one or more quotes (spec 21 R14).</summary>
+    public static ActivityText SurveyConverted(string no, int quotes) =>
+        new(quotes == 1 ? $"تم تحويل القياس {no} إلى عرض سعر" : $"تم تحويل القياس {no} إلى {quotes} عروض سعر", quotes == 1 ? $"Survey {no} converted into a quote" : $"Survey {no} converted into {quotes} quotes");
+
+    /// <summary>A site survey was cancelled (spec 21 R16).</summary>
+    public static ActivityText SurveyCancelled(string no) => new($"تم إلغاء القياس {no}", $"Survey {no} cancelled");
+
+    /// <summary>A quote made from a site survey (spec 21 R14).</summary>
+    public static ActivityText QuoteFromSurvey(string quoteNo, string surveyNo) =>
+        new($"عرض سعر جديد {quoteNo} من القياس {surveyNo}", $"New quote {quoteNo} from survey {surveyNo}");
+
+    /// <summary>A contact with the customer about a quote (spec 22 R2); the note is optional.</summary>
+    public static ActivityText QuoteContacted(string customer, string quoteNo, string? note) =>
+        string.IsNullOrWhiteSpace(note)
+            ? new($"تواصل مع {customer} بخصوص {quoteNo}", $"Contacted {customer} about {quoteNo}")
+            : new($"تواصل مع {customer} بخصوص {quoteNo} — {note.Trim()}", $"Contacted {customer} about {quoteNo} — {note.Trim()}");
+
+    /// <summary>A WhatsApp reminder was queued for the customer of a quote (spec 22 R9).</summary>
+    public static ActivityText QuoteReminderSent(string quoteNo) => new($"تذكير واتساب {quoteNo}", $"WhatsApp reminder {quoteNo}");
+    /// <summary>A service ticket was opened for a door or an order (spec 19, a customer request or the office).</summary>
+    public static ActivityText ServiceTicketCreated(string no, string orderNo) =>
+        new($"طلب صيانة جديد {no} للطلب {orderNo}", $"New service request {no} for order {orderNo}");
+
+    /// <summary>A service visit was scheduled (spec 19 R12).</summary>
+    public static ActivityText ServiceTicketScheduled(string no, DateOnly date) =>
+        new($"تمت جدولة زيارة الصيانة {no} في {date:yyyy-MM-dd}", $"Service visit {no} scheduled on {date:yyyy-MM-dd}");
+
+    /// <summary>A service ticket was completed (spec 19 R11).</summary>
+    public static ActivityText ServiceTicketDone(string no) => new($"تم إنجاز طلب الصيانة {no}", $"Service request {no} completed");
+
+    /// <summary>A service ticket was closed without a visit (spec 19 R13).</summary>
+    public static ActivityText ServiceTicketClosed(string no) => new($"تم إغلاق طلب الصيانة {no}", $"Service request {no} closed");
 
     /// <summary>Money as the front end shows it: three decimals, then the currency.</summary>
     public static string Money(decimal amount, string currency) =>

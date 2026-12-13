@@ -36,6 +36,9 @@ public static class LookupErrors
     /// <summary>R4.</summary>
     public static readonly Error ShapeInvalid = Error.Validation("Lookup.ShapeInvalid", "شكل العائلة يجب أن يكون من الأشكال الثمانية المعروفة.");
 
+    /// <summary>Part 19: the warranty months of a door family are 0 to 120.</summary>
+    public static readonly Error WarrantyInvalid = Error.Validation("Lookup.WarrantyInvalid", "مدة ضمان العائلة من 0 إلى 120 شهراً.");
+
     /// <summary>R4.</summary>
     public static readonly Error HexInvalid = Error.Validation("Lookup.HexInvalid", "اللون يجب أن يكون بصيغة #RRGGBB.");
 

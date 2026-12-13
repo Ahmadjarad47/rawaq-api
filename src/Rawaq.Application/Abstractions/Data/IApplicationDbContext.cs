@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using Rawaq.Domain.Aftersales;
 using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
+using Rawaq.Domain.Messaging;
 using Rawaq.Domain.Operations;
+using Rawaq.Domain.Ops;
 using Rawaq.Domain.Sales;
 using Rawaq.Domain.Identity;
 using Rawaq.Domain.MasterData;
@@ -39,6 +42,10 @@ public interface IApplicationDbContext
 
     DbSet<Order> Orders { get; }
 
+    DbSet<ContractProject> ContractProjects { get; }
+
+    DbSet<ContractorTerms> ContractorTerms { get; }
+
     DbSet<StockItem> StockItems { get; }
 
     DbSet<StockMove> StockMoves { get; }
@@ -55,10 +62,22 @@ public interface IApplicationDbContext
 
     DbSet<Job> Jobs { get; }
 
+    DbSet<Survey> Surveys { get; }
+
     /// <summary>Read only: the page hits of the web analytics (part 10) are written by binary COPY, never through the context.</summary>
     DbSet<PageHit> PageHits { get; }
 
     DbSet<Customer> Customers { get; }
+
+    DbSet<Notification> Notifications { get; }
+
+    DbSet<NotificationRead> NotificationReads { get; }
+
+    DbSet<MessageTemplate> MessageTemplates { get; }
+
+    DbSet<OutboundMessage> OutboundMessages { get; }
+
+    DbSet<DailyJobRun> DailyJobRuns { get; }
 
     DbSet<Conversation> Conversations { get; }
 
@@ -70,6 +89,20 @@ public interface IApplicationDbContext
 
     /// <summary>Read only: the audit log is written by the server (interceptor and <c>IAuditTrail</c>), never by handlers.</summary>
     DbSet<AuditLogEntry> AuditLog { get; }
+
+    /// <summary>Read only: the backup container writes the runs with psql (part 26).</summary>
+    DbSet<BackupRun> BackupRuns { get; }
+
+    /// <summary>The price history of the stock items (part 23): append only.</summary>
+    DbSet<CostChange> CostChanges { get; }
+
+    /// <summary>The lines the margin watch already told the staff about (part 23, R13).</summary>
+    DbSet<MarginAlertMark> MarginAlertMarks { get; }
+    DbSet<DoorUnit> DoorUnits { get; }
+
+    DbSet<ServiceTicket> ServiceTickets { get; }
+
+    DbSet<Review> Reviews { get; }
 
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;

@@ -20,6 +20,17 @@
 | 11 | مساعد الإدارة الذكي (Claude) | [11-assistant.md](11-assistant.md) | `assistant` | مبني — بانتظار التسليم (المفتاح لاحقاً) |
 | 12 | بيانات التخطيط لمحرك موعد التسليم | [12-planning.md](12-planning.md) | — (تعديلات على `masterdata` و`inventory` و`catalog`) | مُسلَّم |
 | 13 | المستندات المصمّمة (فاتورة وإيصال PDF، وExcel) | [13-documents.md](13-documents.md) | — (تعديلات على `sales` و`masterdata`) | مُسلَّم |
+| 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | مُسلَّم |
+| 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | مُسلَّم |
+| 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | مُسلَّم |
+| 21 | القياس الميداني (Site survey) | [21-site-survey.md](21-site-survey.md) | `operations` | مُسلَّم |
+| 22 | متابعة عروض الأسعار (الصلاحية، التذكير، سبب الخسارة) | [22-quote-followup.md](22-quote-followup.md) | `sales` (تعديلات) | مُسلَّم |
+| 23 | تنبيه الهامش (Margin watch) | [23-margin-watch.md](23-margin-watch.md) | `inventory` (`cost_changes`) + قراءة | مُسلَّم |
+| 24 | أداء الفرق والعمولة | [24-team-performance.md](24-team-performance.md) | `operations` (أعمدة `jobs`) + قراءة | مُسلَّم |
+| 25 | التقييم بعد التركيب وآراء العملاء بالموقع | [25-reviews.md](25-reviews.md) | `aftersales` | مُسلَّم |
+| 26 | النسخ الاحتياطي والمراقبة | [26-backups-monitoring.md](26-backups-monitoring.md) | `ops` | مُسلَّم |
+
+> الأجزاء 14–17 محجوزة للخارطة السابقة (البحث، الرفع والتوقيع، الفرق وتقويم التركيب وبطاقة الشغل QR، وPWA الفني) وما انكتبت مواصفاتها لسا. ملاحظة صلاحيات: الوحدة الجديدة الوحيدة بالأجزاء 18–26 هي `aftersales` (19 و25)، والباقي بيمشي على مفاتيح موجودة (ميزانية البتات).
 
 ترتيب البناء 00 → 10. استثناءين مقصودين: **تحويل العرض لطلب** (`POST /quotes/{id}/convert` وFK `quotes.order_id`) بينبنى بآخر 06؛
 و**FK `bom_lines.stock_item_id`** + `IStockItemReader` الحقيقي + بنود BOM التجريبية بينبنوا مع 07.
@@ -36,6 +47,14 @@
 | `ICustomerOrderStats` | 04 (العقد + أصفار)، 06 (التطبيق) | قائمة العملاء وإحصائياتهم | مزوّد إحصائيات (مش حارس): `IQueryable<CustomerOrderTotals(CustomerId, Orders, Total, Paid)>` |
 | `IStockItemReader` | 03 (العقد + `UnavailableStockItemReader`)، 07 (`StockItemReader` الحقيقي) | 03 (R13، تكلفة الـ BOM) | `IsAvailable`، `GetAsync(ids) → {id,name,unit,cost,active}[]` |
 | `IMasterDataReader` | 02 | 05، 08، 09 | قراءة مكاشة للإعدادات والـ lookups (tag `master-data`) |
+| `INotifier` | 18 | 19، 22، 23، 25 | `NotifyAsync(NotificationDraft)` بيضيف تنبيه داخلي (موجّه لصلاحية أو مستخدم) بمعاملة المستدعي بدون `SaveChanges`؛ نفس `DedupeKey` ← ما بيضيف شي |
+| `ICustomerMessenger` | 18 | 19، 22، 25 | `QueueAsync(CustomerMessageDraft)` بيرندر قالب ويضيف رسالة صادرة لعميل بمعاملة المستدعي؛ القناة الافتراضية يدوية (رابط `wa.me`) |
+| `IMessageTemplateSource` | 18 | 19، 22، 23، 25 | كل جزء بيسجّل قوالبه (`TemplateDefinition`)؛ عند الإقلاع بينضاف الناقص بس |
+| `IDailyTask` | 18 | 19، 22، 23، 25 | مهمة يومية idempotent بيشغّلها `DailyTaskRunner` مرة باليوم (`RunAsync(day, ct)`) |
+| `IDigestSection` | 18 | 22 (بيبدّل قسم «عروض جديدة») | قسم من ملخص الصبح (`BuildAsync(day, ct)` ← `DigestBlock?`) |
+| `IOrderStageObserver` | 06 (أدخله 19) | 19، 25 | `OnStageChangedAsync(Order, StageMove, ct)` بعد تغيّر المرحلة فعلاً، بنفس معاملة `IOrderStageService`، بدون `SaveChanges` |
+| `IServiceTicketStats` | 19 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamServiceStats(TeamId, InstalledUnits, Tickets, InWarrantyTickets)` |
+| `IReviewStats` | 25 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamReviewStats(TeamId, Count, Average)`: متوسط التقييم لكل فريق تركيب |
 
 **عدّادات الاستعمال المسجّلة:**
 | الهدف | المصدر (الجزء) |

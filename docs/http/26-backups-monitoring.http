@@ -1,0 +1,33 @@
+### الجزء 26: النسخ الاحتياطي والمراقبة — فحوص الصحة وحالة النسخ
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحية: setup.view (حالة النسخ). فحوص الصحة عامة وبدون تسجيل دخول.
+### النسخ والاسترجاع نفسهم من السيرفر بالسكربتات فقط (ما في زر ولا رابط): docker compose -f docker-compose.yml -f docker-compose.full.yml exec backup backup.sh
+### (داخل التطوير ما في حاوية backup: الجدول فاضي والحالة stale.)
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) الموقع شغّال؟ (UptimeRobot بيسأل عن هاد الرابط عبر الدومين): بس Postgres وRedis وoutbox. 503 إذا واحد منهم Unhealthy، 200 إذا Degraded
+GET {{host}}/health/ready
+
+### 2) الصحة الكاملة (داخلي، ما بينكشف عبر nginx): + فحص backup (Degraded إذا النسخة متأخرة أكتر من 26 ساعة أو آخر اختبار استرجاع فشل أو أقدم من 8 أيام)
+GET {{host}}/health
+
+### 3) العملية حيّة (Docker healthcheck)
+GET {{host}}/health/live
+
+### 4) حالة النسخ الاحتياطي: آخر نسخة وآخر رفع خارجي وآخر اختبار استرجاع والحالة (ok / stale / failing) وآخر 20 سطر
+GET {{api}}/ops/backups
+Authorization: Bearer {{token}}
+
+### 5) نفس الشي بآخر 5 أسطر بس (take من 1 إلى 100)
+GET {{api}}/ops/backups?take=5
+Authorization: Bearer {{token}}

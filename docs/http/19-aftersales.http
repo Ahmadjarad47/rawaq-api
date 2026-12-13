@@ -1,0 +1,149 @@
+### الجزء 19: ما بعد البيع (After-sales): وحدات الأبواب وستيكر QR، الضمان، صفحة الباب العامة، طلبات الصيانة، تذكير الصيانة، وورقة الستيكرات PDF
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: موديول جديد aftersales (البتات 102..107): view (قراءة الأبواب والطلبات والستيكرات) · create (طلب صيانة من الإدارة) · edit (تعديل/جدولة/تغيير حالة، تصحيح باب، تبديل الرمز) · delete (حذف طلب). إعدادات الضمان: setup.edit. الصفحة العامة: مجهول.
+### كل أمر تعديل بياخد If-Match (ETag السجل). بدون If-Match 428، بنسخة قديمة 412.
+### الوحدات بتنعمل لحالها لما الطلب يوصل للمرحلة 5 (مهمة تركيب منجزة أو تغيير المرحلة يدوياً). بيانات التطوير: وحدات للطلبات المركّبة، 6 طلبات صيانة بحالات مختلفة، باب ضمانه خالص وباب صيانته مستحقة اليوم.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) الأبواب المركّبة (aftersales.view): orderId، q (كود الباب أو اسم العميل أو هاتفه)، warranty = active|expired، teamId، page، pageSize حتى 200
+### الصف: id, code, orderId, orderNo, customerName, productName, productNameEn, installedOn, warrantyEndsOn, warrantyActive, nextMaintenanceOn, openTickets
+# @name doors
+GET {{api}}/door-units?warranty=active&pageSize=20
+Authorization: Bearer {{token}}
+
+@doorId = {{doors.response.body.$.items[0].id}}
+@orderId = {{doors.response.body.$.items[0].orderId}}
+
+### 2) باب واحد (ETag): التفاصيل + publicUrl (الرابط اللي بيحمله الـ QR) + آخر 10 طلبات صيانة
+# @name door
+GET {{api}}/door-units/{{doorId}}
+Authorization: Bearer {{token}}
+
+@doorEtag = {{door.response.headers.ETag}}
+@publicUrl = {{door.response.body.$.publicUrl}}
+
+### 3) تصحيح باب (aftersales.edit، If-Match): تاريخ التركيب (لا يتجاوز اليوم)، مدة الضمان 0..120، موعد الصيانة الجاية (null = بدون تذكير). نهاية الضمان بتنحسب من جديد.
+### 400 DoorUnit.Invalid مع failedRules: installedOn, warrantyMonths, nextMaintenanceOn
+PUT {{api}}/door-units/{{doorId}}
+Authorization: Bearer {{token}}
+If-Match: {{doorEtag}}
+Content-Type: application/json
+
+{ "installedOn": "2026-03-01", "warrantyMonths": 24, "nextMaintenanceOn": "2027-03-01" }
+
+### 4) تبديل رمز QR (aftersales.edit، If-Match): الرمز القديم بيوقف فوراً (لستيكر ضايع أو مُساء استعماله). 200 { publicUrl, version } + ETag. سطر تدقيق rotate-token بدون الرمز نفسه.
+# @name rotate
+POST {{api}}/door-units/{{doorId}}/rotate-token
+Authorization: Bearer {{token}}
+If-Match: {{doorEtag}}
+
+### 5) ورقة ستيكرات الطلب PDF (aftersales.view): layout = a4-24 (افتراضي: 24 ستيكر بالصفحة، 3×8 بقياس 63.5×33.9 مم) أو label-100x60 (صفحة لكل ستيكر)، unitIds لطباعة جزء، cutLines=true لخطوط قص رفيعة
+### stickers-ORD-YYYY-NNNNN.pdf، ثنائية اللغة. layout غلط 400 Document.InvalidLayout، طلب بلا أبواب 409 DoorUnit.NoneForOrder
+GET {{api}}/orders/{{orderId}}/door-units/stickers.pdf?layout=a4-24
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/orders/{{orderId}}/door-units/stickers.pdf?layout=label-100x60&unitIds={{doorId}}
+Authorization: Bearer {{token}}
+
+### 6) صفحة الباب العامة (مجهول، public-read، Cache-Control: no-store، X-Robots-Tag: noindex): بدون سعر ولا اسم زبون ولا هاتفه ولا رقم الطلب
+### { code, product:{nameAr,nameEn,family,slug}, color, width, height, installedOn, warranty:{months,endsOn,active,daysLeft}, nextMaintenanceOn, openTicket?:{no,status,visitDate,visitWindow}, canRequest, contact:{phone,whatsapp} }
+### رمز غلط أو باب غير فعّال: 404 DoorUnit.NotFound (نفس الرد)
+@token32 = 0123456789abcdef0123456789abcdef
+GET {{api}}/public/doors/{{token32}}
+
+### 7) طلب صيانة من الصفحة العامة (مجهول، public-write: 10 بالدقيقة للـ IP، 32KB): name 2..80، phone 7 أرقام فأكثر، description 10..1000، website فخ بوتات (إذا انملى 204 بدون حفظ)
+### 201 { ticketNo, existing:false } · 200 { ticketNo, existing:true } إذا للباب طلب قائم (بيضاف الوصف على الملاحظة الداخلية) · 400 ServiceTicket.Invalid مع failedRules · 409 DoorUnit.OrderCancelled · 404 DoorUnit.NotFound
+POST {{api}}/public/doors/{{token32}}/service-requests
+Content-Type: application/json
+
+{ "name": "منى الحربي", "phone": "+965 9900 1122", "description": "الباب يحتك بالأرضية ويصدر صوتاً عند الإغلاق.", "website": "" }
+
+### 8) قائمة طلبات الصيانة (aftersales.view): status = open|scheduled|done|closed|cancelled|all، teamId، from وto (تاريخ الزيارة)، inWarranty، q (رقم أو اسم أو هاتف أو كود باب)
+### الصف: id, no, status, orderId, orderNo, customerName, doorCode, contactName, contactPhone, visitDate, visitWindow, teamName, inWarranty, createdAt
+# @name tickets
+GET {{api}}/service-tickets?status=open&pageSize=20
+Authorization: Bearer {{token}}
+
+@ticketId = {{tickets.response.body.$.items[0].id}}
+
+### 8b) العدّادات: { open, scheduled, done, closed, cancelled, all }
+GET {{api}}/service-tickets/counts
+Authorization: Bearer {{token}}
+
+### 9) طلب صيانة واحد (ETag)
+# @name ticket
+GET {{api}}/service-tickets/{{ticketId}}
+Authorization: Bearer {{token}}
+
+@ticketEtag = {{ticket.response.headers.ETag}}
+
+### 10) طلب صيانة من الإدارة (aftersales.create): الاسم والهاتف الافتراضيان من العميل. 201 + Location + ETag
+### أخطاء: 409 ServiceTicket.OrderNotInstalled · 400 DoorUnit.NotInOrder · 409 ServiceTicket.AlreadyOpen (للباب طلب قائم) · 400 ServiceTicket.Invalid
+POST {{api}}/service-tickets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "orderId": "{{orderId}}", "doorUnitId": "{{doorId}}", "description": "القفل يعلق أحياناً عند الإغلاق." }
+
+### 11) تعديل (aftersales.edit، If-Match): الاتصال، الوصف، ضمن الضمان، مبلغ الزيارة المدفوعة (تسجيل فقط)، الملاحظة الداخلية. 409 ServiceTicket.ChargeInWarranty إذا مبلغ > 0 وضمن الضمان
+PUT {{api}}/service-tickets/{{ticketId}}
+Authorization: Bearer {{token}}
+If-Match: {{ticketEtag}}
+Content-Type: application/json
+
+{ "contactName": "منى الحربي", "contactPhone": "+965 9900 1122", "description": "القفل يعلق أحياناً عند الإغلاق.", "inWarranty": false, "chargeAmount": 15.000, "staffNote": "الزبون يفضّل المساء" }
+
+### 12) الفرق الفعّالة (delivery.view) لاختيار فريق الزيارة
+# @name teams
+GET {{api}}/teams
+Authorization: Bearer {{token}}
+
+@teamId = {{teams.response.body.$[0].id}}
+
+### 12b) جدولة (aftersales.edit، If-Match): visitDate (اليوم فصاعداً ويوم عمل)، visitWindow = am|pm، teamId (فعّال). 400 ServiceTicket.ScheduleInvalid · 409 Team.Inactive · 409 ServiceTicket.InvalidTransition
+POST {{api}}/service-tickets/{{ticketId}}/schedule
+Authorization: Bearer {{token}}
+If-Match: {{ticketEtag}}
+Content-Type: application/json
+
+{ "visitDate": "2026-12-20", "visitWindow": "am", "teamId": "{{teamId}}" }
+
+### 13) تغيير الحالة (aftersales.edit، If-Match): status = open (إلغاء الموعد) | done | closed | cancelled. done وclosed بدهم resolutionNote (3..500) وإلا 400 ServiceTicket.ResolutionRequired. المنتهي ما بيرجع (409 ServiceTicket.InvalidTransition).
+POST {{api}}/service-tickets/{{ticketId}}/status
+Authorization: Bearer {{token}}
+If-Match: {{ticketEtag}}
+Content-Type: application/json
+
+{ "status": "done", "resolutionNote": "تم ضبط المفصلات وتزييتها.", "chargeAmount": null }
+
+### 14) حذف (aftersales.delete، If-Match): المفتوح أو الملغى الذي لا زيارة له. 204 · 409 ServiceTicket.NotDeletable
+DELETE {{api}}/service-tickets/{{ticketId}}
+Authorization: Bearer {{token}}
+If-Match: {{ticketEtag}}
+
+### 15) إعدادات ما بعد البيع (setup.edit، If-Match بنسخة مستند الإعدادات): warrantyDefaultMonths 0..120 (افتراضي 12)، maintenanceIntervalMonths 0..60 (0 يوقف التذكير). 400 Settings.AftersalesInvalid
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+###
+PUT {{api}}/settings/aftersales
+Authorization: Bearer {{token}}
+If-Match: {{settings.response.headers.ETag}}
+Content-Type: application/json
+
+{ "warrantyDefaultMonths": 12, "maintenanceIntervalMonths": 12 }
+
+### 16) مدة ضمان عائلة الأبواب (setup.edit): بالـ lookups (kind = door-family) حقل warrantyMonths اختياري 0..120 (فاضي = الافتراضي). 400 Lookup.WarrantyInvalid
+### تذكير الصيانة: المهمة اليومية aftersales-maintenance (POST /daily-tasks/aftersales-maintenance/run للتشغيل اليدوي): رسالة وحدة لكل طلب عبر القالب aftersales-maintenance-reminder (من /message-templates)

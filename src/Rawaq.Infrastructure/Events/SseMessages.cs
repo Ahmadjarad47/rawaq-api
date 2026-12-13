@@ -16,6 +16,7 @@ public static class SseMessages
         return e.Type switch
         {
             OutboxTypes.Activity => ("activity", Serialize(new { eventId = e.EventId, topic = e.Topic, id = e.EntityId, action = e.Action, version, at = e.At, data })),
+            OutboxTypes.Notification => ("notification", Serialize(new { eventId = e.EventId, topic = e.Topic, id = e.EntityId, action = e.Action, version, at = e.At, data })),
             OutboxTypes.SessionRevoked => ("session-revoked", Serialize(new { sessionId = SessionId(e) })),
             _ => ("change", Serialize(new { eventId = e.EventId, topic = e.Topic, id = e.EntityId, action = e.Action, version, at = e.At })),
         };

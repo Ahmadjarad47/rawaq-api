@@ -19,6 +19,7 @@ public sealed class Order : AuditableEntity
     public const int MaxSize = 1000;
     public const decimal MaxUnitPrice = 99_999.999m;
     public const decimal MaxTotal = 999_999_999.999m;
+    public const int PhaseMaxLength = 60;
 
     private readonly List<OrderItem> _items = [];
     private readonly List<OrderPayment> _payments = [];
@@ -45,6 +46,12 @@ public sealed class Order : AuditableEntity
     public DateOnly DueDate { get; private set; }
 
     public string? Notes { get; private set; }
+
+    /// <summary>The contract project this order is a phase of (spec 20), or null.</summary>
+    public Guid? ProjectId { get; private set; }
+
+    /// <summary>The phase or floor of the project this order delivers; never set without a project.</summary>
+    public string? Phase { get; private set; }
 
     public decimal Total { get; private set; }
 
@@ -91,6 +98,16 @@ public sealed class Order : AuditableEntity
         if ((d.Notes?.Trim().Length ?? 0) > CrmRules.NotesMaxLength)
         {
             return OrderErrors.NotesInvalid;
+        }
+
+        if ((d.Phase?.Trim().Length ?? 0) > PhaseMaxLength)
+        {
+            return OrderErrors.PhaseInvalid;
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.Phase) && d.ProjectId is null)
+        {
+            return OrderErrors.PhaseWithoutProject;
         }
 
         var items = d.Items ?? [];
@@ -146,6 +163,8 @@ public sealed class Order : AuditableEntity
             OrderDate = orderDate,
             DueDate = draft.DueDate,
             Notes = CrmRules.Clean(draft.Notes),
+            ProjectId = draft.ProjectId,
+            Phase = draft.ProjectId is null ? null : CrmRules.Clean(draft.Phase),
             StageChangedAt = now,
         };
 
@@ -215,6 +234,8 @@ public sealed class Order : AuditableEntity
         Site = draft.Site.Trim();
         DueDate = draft.DueDate;
         Notes = CrmRules.Clean(draft.Notes);
+        ProjectId = draft.ProjectId;
+        Phase = draft.ProjectId is null ? null : CrmRules.Clean(draft.Phase);
         RecomputeItems();
         Touch(at, by);
         return Result.Success();

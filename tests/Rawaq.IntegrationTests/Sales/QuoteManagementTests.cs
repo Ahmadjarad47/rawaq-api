@@ -16,7 +16,7 @@ public sealed class QuoteManagementTests(ApiFactory factory) : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 
     private static Task<HttpResponseMessage> Patch(HttpClient client, JsonElement quote, string status, string? etag = null) =>
-        IdentityApi.SendAsync(client, HttpMethod.Patch, $"/api/v1/quotes/{SalesApi.IdOf(quote)}/status", etag ?? SalesApi.Etag(quote), new { status });
+        IdentityApi.SendAsync(client, HttpMethod.Patch, $"/api/v1/quotes/{SalesApi.IdOf(quote)}/status", etag ?? SalesApi.Etag(quote), new { status, lostReason = status == "lost" ? "price" : null });
 
     [Fact]
     public async Task S5_12_the_status_moves_along_the_allowed_transitions_only()

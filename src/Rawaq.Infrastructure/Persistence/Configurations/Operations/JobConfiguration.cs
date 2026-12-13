@@ -21,11 +21,16 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
             t.HasCheckConstraint("ck_jobs_address", $"char_length(address) BETWEEN 1 AND {Job.AddressMaxLength}");
             t.HasCheckConstraint("ck_jobs_notes", $"notes IS NULL OR char_length(notes) <= {Job.NotesMaxLength}");
             t.HasCheckConstraint("ck_jobs_done", "status <> 'done' OR completed_at IS NOT NULL");
+            t.HasCheckConstraint("ck_jobs_reschedule_count", "reschedule_count >= 0");
+            t.HasCheckConstraint("ck_jobs_fail_count", "fail_count >= 0");
         });
 
         builder.HasKey(j => j.Id);
         builder.Property(j => j.Kind).HasConversion<KebabCaseEnumConverter<TeamKind>>().HasMaxLength(12);
         builder.Property(j => j.JobDate).HasColumnType("date");
+        builder.Property(j => j.FirstJobDate).HasColumnType("date");
+        builder.Property(j => j.RescheduleCount).HasDefaultValue((short)0);
+        builder.Property(j => j.FailCount).HasDefaultValue((short)0);
         builder.Property(j => j.Window).HasColumnName("time_window").HasConversion<KebabCaseEnumConverter<JobWindow>>().HasMaxLength(2);
         builder.Property(j => j.Status).HasConversion<KebabCaseEnumConverter<JobStatus>>().HasMaxLength(10);
         builder.Property(j => j.Address).HasMaxLength(Job.AddressMaxLength);
@@ -48,5 +53,9 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
 
         // The open jobs (planned or on the way): the open counter and the day list of the teams.
         builder.HasIndex(j => j.JobDate, "ix_jobs_open").HasFilter("status IN ('planned','on-the-way')").HasDatabaseName("ix_jobs_open");
+
+        // Part 24: the done jobs of a team by completion time, and the planned jobs of a team by the first day they were put on (the team performance report).
+        builder.HasIndex(j => new { j.TeamId, j.CompletedAt }).HasFilter("status = 'done'").HasDatabaseName("ix_jobs_team_completed");
+        builder.HasIndex(j => new { j.TeamId, j.FirstJobDate }).HasDatabaseName("ix_jobs_team_first_date");
     }
 }

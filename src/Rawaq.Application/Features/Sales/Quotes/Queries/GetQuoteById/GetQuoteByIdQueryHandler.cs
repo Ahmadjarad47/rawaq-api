@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
+using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Sales.Quotes.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Sales;
 
 namespace Rawaq.Application.Features.Sales.Quotes.Queries.GetQuoteById;
 
-internal sealed class GetQuoteByIdQueryHandler(IApplicationDbContext db) : IQueryHandler<GetQuoteByIdQuery, QuoteResponse>
+internal sealed class GetQuoteByIdQueryHandler(IApplicationDbContext db, IClock clock) : IQueryHandler<GetQuoteByIdQuery, QuoteResponse>
 {
     public async ValueTask<Result<QuoteResponse>> Handle(GetQuoteByIdQuery query, CancellationToken cancellationToken)
     {
@@ -19,9 +20,6 @@ internal sealed class GetQuoteByIdQueryHandler(IApplicationDbContext db) : IQuer
             return QuoteErrors.NotFound;
         }
 
-        var order = quote.OrderId is { } orderId
-            ? await db.Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => new QuoteOrderRef(o.Id, o.No)).FirstOrDefaultAsync(cancellationToken)
-            : null;
-        return quote.ToResponse(order);
+        return await QuoteResponses.BuildAsync(db, quote, clock.Today, cancellationToken);
     }
 }

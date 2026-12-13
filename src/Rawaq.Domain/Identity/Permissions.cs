@@ -3,7 +3,7 @@ using System.Collections.Frozen;
 namespace Rawaq.Domain.Identity;
 
 /// <summary>
-/// The 102 permission keys: 17 modules x 6 actions, in the front end's order (<c>PERM_MODULES</c> x <c>PERM_ACTIONS</c>).
+/// The 108 permission keys: 18 modules x 6 actions, in the front end's order (<c>PERM_MODULES</c> x <c>PERM_ACTIONS</c>).
 /// A key is <c>module.action</c> (<c>orders.view</c>); its bit in a <see cref="PermissionMask"/> is <c>moduleIndex * 6 + actionIndex</c>.
 /// </summary>
 public static class Permissions
@@ -93,10 +93,17 @@ public static class Permissions
     public const string AssistantView = "assistant.view";
     public const string AssistantApprove = "assistant.approve";
 
+    // Part 19 (after-sales): the only module added by parts 18-26. Appended at the END of Modules so no existing bit moves (bits 102..107).
+    public const string AftersalesView = "aftersales.view";
+    public const string AftersalesCreate = "aftersales.create";
+    public const string AftersalesEdit = "aftersales.edit";
+    public const string AftersalesDelete = "aftersales.delete";
+
     public static readonly IReadOnlyList<string> Modules =
     [
         "dashboard", "quotes", "orders", "customers", "catalog", "contacts", "stock", "bom",
         "purchasing", "vouchers", "production", "quality", "delivery", "accounting", "assistant", "users", "setup",
+        "aftersales",
     ];
 
     public static readonly IReadOnlyList<string> Actions = ["view", "create", "edit", "delete", "approve", "export"];

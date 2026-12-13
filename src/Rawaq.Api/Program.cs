@@ -12,7 +12,10 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration));
+builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration).WriteToSentryWhenEnabled(context.Configuration));
+
+// Part 26: Sentry only when Sentry:Dsn is set.
+builder.WebHost.UseRawaqSentry(builder.Configuration);
 
 builder.Services
     .AddApplication()
@@ -81,8 +84,15 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await app.Services.SeedCrmAsync();
     await app.Services.SeedSalesAsync();
     await app.Services.SeedOrdersAsync();
+    await app.Services.SeedProjectsAsync();
     await app.Services.SeedInventoryAsync();
     await app.Services.SeedOperationsAsync();
+    await app.Services.SeedSurveysAsync();
+    await app.Services.SeedMessagingAsync();
+    await app.Services.SeedMarginWatchAsync();
+    await app.Services.SeedQuoteFollowUpAsync();
+    await app.Services.SeedAftersalesAsync();
+    await app.Services.SeedReviewsAsync();
 }
 
 if (behindProxy)

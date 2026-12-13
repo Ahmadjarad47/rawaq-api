@@ -1,10 +1,13 @@
+using Rawaq.Domain.Aftersales;
 using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
+using Rawaq.Domain.Messaging;
 using Rawaq.Domain.Operations;
+using Rawaq.Domain.Ops;
 using Rawaq.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
@@ -33,6 +36,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
+    public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
+
+    public DbSet<CostChange> CostChanges => Set<CostChange>();
+
+    public DbSet<MarginAlertMark> MarginAlertMarks => Set<MarginAlertMark>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Role> Roles => Set<Role>();
@@ -57,6 +66,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Order> Orders => Set<Order>();
 
+    public DbSet<ContractProject> ContractProjects => Set<ContractProject>();
+
+    public DbSet<ContractorTerms> ContractorTerms => Set<ContractorTerms>();
+
     public DbSet<StockItem> StockItems => Set<StockItem>();
 
     public DbSet<StockMove> StockMoves => Set<StockMove>();
@@ -73,9 +86,21 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Job> Jobs => Set<Job>();
 
+    public DbSet<Survey> Surveys => Set<Survey>();
+
     public DbSet<PageHit> PageHits => Set<PageHit>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
+
+    public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
+
+    public DbSet<OutboundMessage> OutboundMessages => Set<OutboundMessage>();
+
+    public DbSet<DailyJobRun> DailyJobRuns => Set<DailyJobRun>();
 
     public DbSet<Conversation> Conversations => Set<Conversation>();
 
@@ -86,6 +111,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Activity> Activities => Set<Activity>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<DoorUnit> DoorUnits => Set<DoorUnit>();
+
+    public DbSet<ServiceTicket> ServiceTickets => Set<ServiceTicket>();
+
+    public DbSet<Review> Reviews => Set<Review>();
 
     public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 

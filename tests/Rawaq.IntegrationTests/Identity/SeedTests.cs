@@ -16,13 +16,13 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Theory]
-    [InlineData("owner", 102)]
-    [InlineData("manager", 97)]
+    [InlineData("owner", 108)]
+    [InlineData("manager", 103)]
     [InlineData("sales", 19)]
     [InlineData("factory", 22)]
     [InlineData("accountant", 21)]
     [InlineData("installer", 7)]
-    [InlineData("viewer", 15)]
+    [InlineData("viewer", 16)]
     public async Task The_seven_roles_have_exactly_the_permissions_of_the_front_end_seed(string code, int count)
     {
         Assert.Equal(count, await factory.CountAsync(
@@ -86,7 +86,7 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
 
         await factory.Services.SeedIdentityAsync();
 
-        Assert.Equal(102, await factory.CountAsync("SELECT count(*) FROM identity.role_permissions p JOIN identity.roles r ON r.id = p.role_id WHERE r.code = 'owner'"));
+        Assert.Equal(108, await factory.CountAsync("SELECT count(*) FROM identity.role_permissions p JOIN identity.roles r ON r.id = p.role_id WHERE r.code = 'owner'"));
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM identity.users"));
         var login = await IdentityApi.LoginAsync(factory.CreateBareClient(), "boss@rawaq.example", "B0ss!Passw0rd");
         Assert.True(login.Response.IsSuccessStatusCode);
-        Assert.Equal(102, login.Body.GetProperty("user").GetProperty("permissions").GetArrayLength());
+        Assert.Equal(108, login.Body.GetProperty("user").GetProperty("permissions").GetArrayLength());
         Assert.False(login.Body.GetProperty("user").GetProperty("mustChangePassword").GetBoolean());
     }
 }

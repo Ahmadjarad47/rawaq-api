@@ -21,6 +21,9 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app .
+
+# Part 26: the warning-and-above log file (logs/rawaq-.log, relative to /app) must be writable by the non-root user; the apilogs volume mounts here.
+RUN mkdir -p /app/logs && chown $APP_UID /app/logs
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Rawaq.Api.dll"]

@@ -100,6 +100,7 @@ internal sealed class ConvertQuoteCommandHandler(
             return order.Error;
         }
 
+        var wasExpired = quote.IsExpired(today);
         if (quote.Convert(order.Value.Id, now) is { IsFailure: true } refused)
         {
             return refused.Error;
@@ -108,6 +109,6 @@ internal sealed class ConvertQuoteCommandHandler(
         db.Orders.Add(order.Value);
         activity.Write(ActivityKind.Order, ActivityTexts.OrderFromQuote(order.Value.No, quote.No), new ActivitySubject("orders", order.Value.Id, order.Value.No));
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new ConvertQuoteResponse(quote.Id, quote.No, order.Value.Id, order.Value.No, customer.Id, created, quote.Version);
+        return new ConvertQuoteResponse(quote.Id, quote.No, order.Value.Id, order.Value.No, customer.Id, created, wasExpired, quote.Version);
     }
 }

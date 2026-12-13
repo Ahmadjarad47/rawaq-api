@@ -4,3 +4,7 @@
 Caddyfile*  text eol=lf
 *.yml       text eol=lf
 .env.example text eol=lf
+
+# Part 26: the backup container is built on Linux from these files.
+ops/backup/Dockerfile text eol=lf
+ops/backup/crontab text eol=lf

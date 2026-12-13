@@ -264,6 +264,8 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+# Part 26 sources live in folders named Backups (Features/Ops/Backups, Endpoints/Ops/Backups): keep them tracked.
+!src/**/Ops/Backups/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/
@@ -480,3 +482,11 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Part 26: ops/backup is the backup container source, not VS backup output.
+!ops/backup/
+!src/Rawaq.Application/Features/Ops/Backups/
+!src/Rawaq.Api/Endpoints/Ops/Backups/
+
+# Part 26: the Backups feature folders (src/**/Ops/Backups) are source, not VS backup output (they were missed by Backup*/ above).
+!src/**/Backups/

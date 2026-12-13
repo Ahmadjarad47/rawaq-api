@@ -15,13 +15,16 @@ using Rawaq.Application.Features.Crm.Customers.Common;
 using Rawaq.Application.Features.Sales.Orders.Common;
 using Rawaq.Application.Features.Inventory.PurchaseOrders.Common;
 using Rawaq.Application.Features.Inventory.StockItems.Common;
+using Rawaq.Application.Features.Insights.MarginWatch.Common;
 using Rawaq.Application.Features.Inventory.StockMoves.Common;
 using Rawaq.Application.Features.Inventory.Vouchers.Common;
 using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Operations;
 using Rawaq.Application.Features.Operations.Inspections.Common;
 using Rawaq.Application.Features.Operations.Jobs.Common;
+using Rawaq.Application.Features.Operations.Surveys.Common;
 using Rawaq.Application.Features.Operations.Teams.Common;
+using Rawaq.Application.Features.Sales.Quotes.Common;
 using Rawaq.Domain.Sales;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
@@ -32,6 +35,9 @@ using Rawaq.Application.Features.Identity.Users.Common;
 
 using Rawaq.Application.Features.Assistant.Questions.Common;
 using Rawaq.Application.Features.Assistant.Tools.Common;
+using Rawaq.Application.Abstractions.Notifications;
+using Rawaq.Application.Features.Messaging.Common;
+using Rawaq.Application.Features.Messaging.Digest.Common;
 
 namespace Rawaq.Application;
 
@@ -80,6 +86,7 @@ public static class DependencyInjection
         // Orders (part 06): the numbers, the stage service for parts 07 and 08, the customer statistics (replacing the zeros of part 04), and the usage counters
         // that protect customers, products and door colours that orders use.
         services.AddScoped<IOrderNumbers, OrderNumbers>();
+        services.AddScoped<QuoteLinePricer>();
 
         // Documents (part 13): every export builds one table and this turns it into the CSV or the Excel file.
         services.AddScoped<Rawaq.Application.Common.Export.ExportFileBuilder>();
@@ -89,6 +96,11 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<Customer>, OrdersPerCustomerCounter>();
         services.AddScoped<IUsageCounter<Product>, OrderItemsPerProductCounter>();
         services.AddLookupUsageCounter<OrderColorUsageCounter>();
+
+        // Contract projects (part 20): a project with orders is not deleted, a customer with projects is not deleted.
+        services.AddScoped<IUsageCounter<Domain.Sales.ContractProject>, Features.Sales.Projects.Common.ProjectOrdersCounter>();
+        services.AddScoped<IUsageCounter<Customer>, Features.Sales.Projects.Common.ProjectsPerCustomerCounter>();
+        services.AddScoped<Features.Sales.Contractors.Common.ContractorPriceResolver>();
 
         // Inventory (part 07): the real stock reader replaces the placeholder of part 03, the ledger, the voucher issuer and the reorder suggester, and the usage counters that protect stock items,
         // stock categories and orders that vouchers use.
@@ -109,11 +121,66 @@ public static class DependencyInjection
         services.AddScoped<IUsageCounter<Team>, JobsPerTeamCounter>();
         services.AddLookupUsageCounter<CheckItemResultsUsageCounter>();
 
+        // Site surveys (part 21): the surveys of a customer or a team and the openings that suggest a product keep them from being deleted.
+        services.AddScoped<IUsageCounter<Customer>, SurveysPerCustomerCounter>();
+        services.AddScoped<IUsageCounter<Team>, SurveysPerTeamCounter>();
+        services.AddScoped<IUsageCounter<Product>, SurveyOpeningsPerProductCounter>();
+
         // Assistant (part 11): the read-only tools (stateless, found by scan), the catalog that filters them by permission, and the answer loop.
         foreach (var tool in typeof(AssemblyReference).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false } && t.IsAssignableTo(typeof(IAssistantTool))))
         {
             services.AddSingleton(typeof(IAssistantTool), tool);
         }
+
+        // Messaging (part 18): the notifier, the customer messenger, the cached templates, the access rule of messages, the built-in templates, the digest and its sections, and the daily tasks.
+        services.AddScoped<INotifier, Notifier>();
+        services.AddScoped<ICustomerMessenger, CustomerMessenger>();
+        services.AddScoped<TemplateStore>();
+        services.AddScoped<MessageAccess>();
+        services.AddScoped<MessageTransitions>();
+        services.AddScoped<NotificationVisibility>();
+        services.AddSingleton<IMessageTemplateSource, BuiltInTemplates>();
+        services.AddScoped<DigestBuilder>();
+        services.AddScoped<IDigestSection, OverdueDigestSection>();
+        services.AddScoped<IDigestSection, CollectedYesterdayDigestSection>();
+        services.AddScoped<IDigestSection, LowStockDigestSection>();
+        services.AddScoped<IDigestSection, TodayJobsDigestSection>();
+        services.AddScoped<IDigestSection, Features.Sales.Quotes.FollowUp.QuoteFollowUpDigestSection>();
+        services.AddScoped<IDailyTask, DigestTask>();
+        services.AddScoped<IDailyTask, NotificationsCleanupTask>();
+
+        // Margin watch (part 23): the lines under the margin limit, the cost-change history and the staff alerts (immediate after a cost change, and the daily scan).
+        services.AddScoped<MarginWatchLoader>();
+        services.AddScoped<Features.Insights.TeamPerformance.Common.TeamPerformanceLoader>();
+        services.AddScoped<MarginAlerts>();
+        services.AddScoped<CostChangeRecorder>();
+        services.AddScoped<IDailyTask, MarginWatchTask>();
+        // Quote follow-up (part 22): the daily task, the reminder template, and the lost-reason lookup usage (a lost quote keeps its reason from being deleted).
+        services.AddScoped<IDailyTask, Features.Sales.Quotes.FollowUp.QuoteFollowUpTask>();
+        services.AddSingleton<IMessageTemplateSource, Features.Sales.Quotes.Common.QuoteTemplates>();
+        services.AddLookupUsageCounter<QuoteLostReasonUsageCounter>();
+        // After-sales (part 19): the door units issued when an order is installed (a stage observer), the ticket opener, the stats for part 24, the maintenance reminder and its template, and the usage counters
+        // that keep an order, a product or a team with door units or tickets from being deleted.
+        services.AddScoped<IOrderStageObserver, Features.Aftersales.DoorUnits.Common.DoorUnitIssuer>();
+        services.AddScoped<Features.Aftersales.ServiceTickets.Common.ServiceTicketOpener>();
+        services.AddScoped<Abstractions.Aftersales.IServiceTicketStats, Features.Aftersales.Stats.ServiceTicketStats>();
+        // Part 24 reads the reviews of part 25 through IReviewStats; until part 25 registers its reader (AddScoped, which wins), no team has reviews.
+        services.TryAddScoped<Abstractions.Aftersales.IReviewStats, Features.Aftersales.Stats.NoReviewStats>();
+        services.AddSingleton<IMessageTemplateSource, Features.Aftersales.Maintenance.AftersalesTemplates>();
+        services.AddScoped<IDailyTask, Features.Aftersales.Maintenance.MaintenanceReminderTask>();
+        services.AddScoped<IUsageCounter<Order>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Order>, Features.Aftersales.ServiceTickets.Common.ServiceTicketsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Team>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerTeamCounter>();
+        services.AddScoped<IUsageCounter<Team>, Features.Aftersales.ServiceTickets.Common.ServiceTicketsPerTeamCounter>();
+        services.AddScoped<IUsageCounter<Product>, Features.Aftersales.DoorUnits.Common.DoorUnitsPerProductCounter>();
+        // Reviews (part 25): the pending review prepared when an order is installed, the request message and its daily task, the real IReviewStats (AddScoped after the TryAdd above, so it wins) and the usage counters.
+        services.AddScoped<IOrderStageObserver, Features.Aftersales.Reviews.Common.ReviewStageObserver>();
+        services.AddScoped<Features.Aftersales.Reviews.Common.ReviewRequestor>();
+        services.AddScoped<Abstractions.Aftersales.IReviewStats, Features.Aftersales.Stats.ReviewStats>();
+        services.AddSingleton<IMessageTemplateSource, Features.Aftersales.Reviews.Common.ReviewTemplates>();
+        services.AddScoped<IDailyTask, Features.Aftersales.Reviews.Common.ReviewRequestTask>();
+        services.AddScoped<IUsageCounter<Order>, Features.Aftersales.Reviews.Common.ReviewsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Team>, Features.Aftersales.Reviews.Common.ReviewsPerTeamCounter>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();

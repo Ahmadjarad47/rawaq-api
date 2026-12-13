@@ -27,8 +27,38 @@ public static class SettingsErrors
         Error.Validation("Settings.PlanningInvalid", "بيانات التخطيط غير صحيحة: الكفاءة 50 إلى 100، إعادة التصنيع 0 إلى 50، الانتظار 0 إلى 240 ساعة، التجهيز 0 إلى 1440 دقيقة، التوصيل 0 إلى 30 يوماً (وللطلبات الكبيرة ليس أقل منه)، الحد الأدنى 0 إلى 120، مدة التوريد 0 إلى 365.")
             .WithExtension("failedRules", failedRules);
 
+    /// <summary>R21 (part 18). Rules: <c>dailyTasksHour</c> (0 to 23), <c>customerMessageLang</c> (ar or en).</summary>
+    public static Error MessagingInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.MessagingInvalid", "إعدادات التنبيهات غير صحيحة: ساعة المهام من 0 إلى 23، ولغة رسائل العملاء ar أو en.")
+            .WithExtension("failedRules", failedRules);
+
+    /// <summary>R15 (part 23). Rules: <c>min</c> (0 to 90, two decimals at most), <c>lookback</c> (1 to 365 days).</summary>
+    public static Error MarginInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.MarginInvalid", "إعدادات الهامش غير صحيحة: الحد الأدنى من 0 إلى 90 (منزلتان عشريتان)، وأيام النظر للخلف من 1 إلى 365.")
+            .WithExtension("failedRules", failedRules);
+
+    /// <summary>R4 (part 19). Rules: <c>warrantyDefaultMonths</c> (0 to 120), <c>maintenanceIntervalMonths</c> (0 to 60, 0 is off).</summary>
+    public static Error AftersalesInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.AftersalesInvalid", "إعدادات ما بعد البيع غير صحيحة: مدة الضمان الافتراضية من 0 إلى 120 شهراً، وفترة الصيانة من 0 إلى 60 شهراً (0 يوقف التذكير).")
+            .WithExtension("failedRules", failedRules);
+
     /// <summary>R10 (part 13). Rules: <c>name</c> (Arabic and English, 2 to 120), <c>address</c> (300), <c>crNo</c> (40), <c>note</c> (500).</summary>
     public static Error CompanyInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.CompanyInvalid", "بيانات الشركة غير صحيحة: الاسم بالعربية والإنجليزية من 2 إلى 120 حرفاً، والعنوان حتى 300، والسجل التجاري حتى 40، والملاحظة حتى 500.")
+            .WithExtension("failedRules", failedRules);
+
+    /// <summary>R16 (part 22). Rules: <c>quoteValidDays</c> (1 to 90), <c>quoteFollowupDays</c> (1 to 30), <c>quoteExpiringDays</c> (0 to 14), <c>quoteReminderMax</c> (0 to 5).</summary>
+    public static Error QuotesInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.QuotesInvalid", "إعدادات العروض غير صحيحة: الصلاحية من 1 إلى 90 يوماً، والمتابعة من 1 إلى 30، والتنبيه قبل الانتهاء من 0 إلى 14، والتذكيرات من 0 إلى 5.")
+            .WithExtension("failedRules", failedRules);
+
+    /// <summary>R15 (part 25). Rules: <c>delayDays</c> (0 to 14), <c>linkValidDays</c> (7 to 180), <c>googleReviewUrl</c> (https, up to 300).</summary>
+    public static Error ReviewsInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.ReviewsInvalid", "إعدادات التقييمات غير صحيحة: التأخير من 0 إلى 14 يوماً، وصلاحية الرابط من 7 إلى 180 يوماً، ورابط Google يبدأ بـ https:// وحتى 300 حرف.")
+            .WithExtension("failedRules", failedRules);
+
+    /// <summary>R13 (part 24). Rules: <c>delivery</c> and <c>installation</c> (each 0 to 999.999, three decimals).</summary>
+    public static Error CommissionInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.CommissionInvalid", "أسعار العمولة غير صحيحة: كل سعر من 0 إلى 999.999 (ثلاث منازل عشرية)، و0 يعني بدون عمولة.")
             .WithExtension("failedRules", failedRules);
 }

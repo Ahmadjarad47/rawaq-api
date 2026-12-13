@@ -13,5 +13,5 @@ internal sealed class GetOrderByIdEndpoint : IEndpoint
             .RequireAuthorization(Permissions.OrdersView)
             .WithTags(SalesTags.Orders)
             .WithSummary("طلب واحد مع البنود والدفعات (orders.view، ETag)")
-            .WithDescription("حقول القائمة + notes, customerPhone, items[{id,lineNo,productId,productName,productNameEn,color,width,height,qty,unitPrice,lineTotal}], payments[{id,amount,paidOn,method,note,createdAt}], quote {id,no} أو null, completedAt, cancelledAt.");
+            .WithDescription("حقول القائمة + notes, customerPhone, items[{id,lineNo,productId,productName,productNameEn,color,width,height,qty,unitPrice,lineTotal}], payments[{id,amount,paidOn,method,note,createdAt}], quote {id,no} أو null, project {id,no,name} أو null، phase, completedAt, cancelledAt.");
 }

@@ -2,18 +2,19 @@ using Rawaq.Domain.Identity;
 
 namespace Rawaq.Domain.UnitTests.Identity;
 
-/// <summary>The 102 permission keys and their UInt128 bitmask (spec 01 section 3).</summary>
+/// <summary>The 108 permission keys and their UInt128 bitmask (spec 01 section 3).</summary>
 public sealed class PermissionsTests
 {
     [Fact]
-    public void There_are_17_modules_times_6_actions_that_is_102_unique_keys_in_front_end_order()
+    public void There_are_18_modules_times_6_actions_that_is_108_unique_keys_in_front_end_order()
     {
-        Assert.Equal(17, Permissions.Modules.Count);
+        Assert.Equal(18, Permissions.Modules.Count);
         Assert.Equal(6, Permissions.Actions.Count);
-        Assert.Equal(102, Permissions.All.Count);
-        Assert.Equal(102, Permissions.All.Distinct().Count());
+        Assert.Equal(108, Permissions.All.Count);
+        Assert.Equal(108, Permissions.All.Distinct().Count());
         Assert.Equal("dashboard.view", Permissions.All[0]);
-        Assert.Equal("setup.export", Permissions.All[^1]);
+        Assert.Equal("aftersales.export", Permissions.All[^1]);
+        Assert.Equal("setup.export", Permissions.All[101]);
     }
 
     [Fact]
@@ -24,12 +25,14 @@ public sealed class PermissionsTests
         Assert.Equal(6, Permissions.BitOf("quotes.view"));
         Assert.Equal(15 * 6 + 4, Permissions.BitOf("users.approve"));
         Assert.Equal(101, Permissions.BitOf("setup.export"));
+        Assert.Equal(102, Permissions.BitOf("aftersales.view"));
+        Assert.Equal(107, Permissions.BitOf("aftersales.export"));
     }
 
     [Fact]
-    public void The_full_mask_has_exactly_102_bits_and_round_trips_through_the_keys()
+    public void The_full_mask_has_exactly_108_bits_and_round_trips_through_the_keys()
     {
-        Assert.Equal(102, (int)UInt128.PopCount(PermissionMask.Full));
+        Assert.Equal(108, (int)UInt128.PopCount(PermissionMask.Full));
         Assert.Equal(Permissions.All, PermissionMask.Keys(PermissionMask.Full));
         Assert.Equal(PermissionMask.Full, PermissionMask.From(Permissions.All));
     }

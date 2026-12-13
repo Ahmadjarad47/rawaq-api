@@ -1,0 +1,88 @@
+### الجزء 25: التقييم بعد التركيب وآراء العملاء بالموقع (Reviews): طلب التقييم، الصفحة العامة، المراجعة، آراء الموقع، الملخص، وإعدادات التقييمات
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: نفس موديول aftersales (ما في بتات جديدة): view (القائمة والتفاصيل والملخص) · create (طلب تقييم يدوي) · edit (نشر / إخفاء). إعدادات التقييمات: setup.edit. الصفحة العامة وقائمة الموقع: مجهول.
+### التقييم بينجهّز (pending) لما الطلب يوصل للمرحلة 5، وبعد التأخير (الافتراضي يوم) المهمة اليومية reviews-requests بتحط رسالة reviews-request بالطابور وبيصير requested.
+### رابط Google بيرجع لكل زبون بعد الإرسال بغض النظر عن النجوم (بدون review gating). تقييم نجمتين أو أقل بيعمل تنبيه reviews-low لأصحاب aftersales.view.
+### كل أمر تعديل بياخد If-Match (ETag السجل). بدون If-Match 428، بنسخة قديمة 412. بيانات التطوير: 8 تقييمات بحالات مختلفة (3 منشورة).
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) قائمة التقييمات (aftersales.view): status = pending|requested|submitted|approved|hidden|all، rating 1..5، teamId، from وto (يوم الإرسال)، q (رقم الطلب أو العميل أو الاسم أو التعليق)، page، pageSize حتى 200
+### الصف: id, orderId, orderNo, customerName, teamName, status, rating, comment, consentPublish, requestedAt, submittedAt, noPhone
+# @name list
+GET {{api}}/reviews?status=submitted&pageSize=20
+Authorization: Bearer {{token}}
+
+@reviewId = {{list.response.body.$.items[0].id}}
+
+### 2) تقييم واحد (ETag): التفاصيل + publicUrl (الرابط الخاص اللي وصل الزبون). بدون هاتف الزبون.
+# @name review
+GET {{api}}/reviews/{{reviewId}}
+Authorization: Bearer {{token}}
+
+@reviewEtag = {{review.response.headers.ETag}}
+@publicUrl = {{review.response.body.$.publicUrl}}
+
+### 3) نشر أو إخفاء (aftersales.edit، If-Match): action = approve | hide، note داخلية اختيارية (300)
+### approve لتقييم submitted أو hidden ومعه موافقة الزبون (وإلا 409 Review.NoConsent)؛ hide لـ submitted أو approved؛ غير ذلك 409 Review.InvalidTransition. الإدارة ما بتعدّل نص الزبون ولا نجومه.
+POST {{api}}/reviews/{{reviewId}}/moderation
+Authorization: Bearer {{token}}
+If-Match: {{reviewEtag}}
+Content-Type: application/json
+
+{ "action": "approve", "note": "تمت المراجعة" }
+
+### 4) ملخص التقييمات (aftersales.view): from وto اختياريان (يوم الإرسال بتوقيت الكويت). المخفية محسوبة. ما في متوسط عام بالموقع.
+### { count, average, distribution:[n1..n5], responseRate (0..1)، byTeam:[{teamId, name, count, average}] }
+GET {{api}}/reviews/summary
+Authorization: Bearer {{token}}
+
+### 5) طلب تقييم يدوي لطلب مركّب (aftersales.create): بيعمل صف للطلب القديم، ورسالة جديدة بمفتاح review:{orderId}:{n}، والرابط بيتجدّد. 3 رسائل كحد أقصى.
+### 409: Review.OrderNotInstalled · Review.TooManyRequests · Review.AlreadySubmitted · Review.NoRecipient (بلا هاتف صالح)
+@orderId = {{list.response.body.$.items[0].orderId}}
+POST {{api}}/orders/{{orderId}}/review-request
+Authorization: Bearer {{token}}
+
+### 6) إعدادات التقييمات (setup.edit، If-Match بنسخة مستند الإعدادات): enabled، delayDays 0..14، linkValidDays 7..180، googleReviewUrl اختياري (https:// وحتى 300)
+### 400 Settings.ReviewsInvalid مع failedRules: delayDays, linkValidDays, googleReviewUrl. الرد SettingsResponse وفيه reviews.
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+@settingsEtag = {{settings.response.headers.ETag}}
+
+###
+PUT {{api}}/settings/reviews
+Authorization: Bearer {{token}}
+If-Match: {{settingsEtag}}
+Content-Type: application/json
+
+{ "enabled": true, "delayDays": 1, "linkValidDays": 60, "googleReviewUrl": "https://g.page/r/rawaq/review" }
+
+### ===== الروابط العامة (مجهول، من غير توكن) =====
+### الرمز: 32 حرف hex، بياخده الزبون من الرابط {PublicSite:BaseUrl}/review/{token}
+@token32 = {{publicUrl}}
+
+### 7) صفحة التقييم العامة (public-read، no-store، noindex): { state: open|submitted|expired, companyName, companyNameEn, doorCount, installedOn, rating?, googleReviewUrl? }
+### رمز غير موجود أو رابط لسا ما انبعت (pending): 404 Review.NotFound. لا اسم عميل ولا هاتف ولا سعر ولا رقم طلب.
+GET {{api}}/public/reviews/00000000000000000000000000000000
+
+### 8) إرسال التقييم (public-write 10 بالدقيقة للـ IP، 32KB، فخ website): rating 1..5، comment ≤ 1000، displayName ≤ 60 (افتراضي: الاسم الأول للعميل)، consentPublish
+### 200 { googleReviewUrl } لكل تقييم بغض النظر عن النجوم (null إذا الرابط فاضي بالإعدادات)، و204 للفخ. 400 Review.Invalid مع failedRules، 404، 409 Review.AlreadySubmitted، 410 Review.Expired.
+POST {{api}}/public/reviews/00000000000000000000000000000000
+Content-Type: application/json
+
+{ "rating": 5, "comment": "تركيب ممتاز وفريق محترم.", "displayName": "أحمد", "consentPublish": true, "website": "" }
+
+### 9) آراء العملاء المنشورة للموقع (public-read): limit 1..24 (الافتراضي 6)، minRating اختياري. الأحدث أولاً.
+### كل صف: displayName, rating, comment, city, family, submittedOn. بدون هاتف ولا رقم طلب ولا اسم كامل. ETag و304، ومكاش 10 دقايق يُبطله أي تغيير بالتقييمات.
+GET {{api}}/public/reviews?limit=6&minRating=4

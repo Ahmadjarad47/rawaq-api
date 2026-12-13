@@ -20,6 +20,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             t.HasCheckConstraint("ck_orders_due_date", "due_date >= order_date");
             t.HasCheckConstraint("ck_orders_invoice", "(invoice_no IS NULL) = (invoiced_at IS NULL)");
             t.HasCheckConstraint("ck_orders_totals", "total >= 0 AND paid >= 0 AND paid <= total AND door_count >= 0");
+            t.HasCheckConstraint("ck_orders_phase", "phase IS NULL OR project_id IS NOT NULL");
+            t.HasCheckConstraint("ck_orders_phase_length", $"char_length(phase) <= {Order.PhaseMaxLength}");
 
             // R2/R9/R11: pending is stage 0, completed is stage 5, stage 5 is only completed or cancelled.
             t.HasCheckConstraint(
@@ -36,6 +38,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.OrderDate).HasColumnType("date");
         builder.Property(o => o.DueDate).HasColumnType("date");
         builder.Property(o => o.InvoiceNo).HasMaxLength(24);
+        builder.Property(o => o.Phase).HasMaxLength(Order.PhaseMaxLength);
         builder.Property(o => o.Total).HasPrecision(12, 3);
         builder.Property(o => o.Paid).HasPrecision(12, 3);
 
@@ -46,6 +49,10 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .ExcludeFromAudit();
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
+
+        // Spec 20: the contract project this order is a phase of; a project with orders is never deleted.
+        builder.HasOne<ContractProject>().WithMany().HasForeignKey(o => o.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(o => o.ProjectId).HasFilter("project_id IS NOT NULL");
         builder.HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(o => o.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(o => o.Payments).WithOne().HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.Cascade);

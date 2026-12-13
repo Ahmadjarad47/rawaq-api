@@ -35,6 +35,11 @@ internal sealed class CreateOrderCommandHandler(
             return items.Error;
         }
 
+        if (await db.EnsureProjectAsync(draft.ProjectId, draft.CustomerId, null, clock.UtcNow, cancellationToken) is { IsFailure: true } project)
+        {
+            return project.Error;
+        }
+
         var today = clock.Today;
         var created = Order.Create(await numbers.NextAsync(today, cancellationToken), draft, today, clock.UtcNow);
         if (created.IsFailure)

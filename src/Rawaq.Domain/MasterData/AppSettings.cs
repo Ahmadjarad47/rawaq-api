@@ -73,6 +73,61 @@ public sealed partial class AppSettings : AuditableEntity
 
     public string? DocumentNoteEn { get; private set; }
 
+    public short DailyTasksHour { get; private set; } = 7;
+
+    public bool DigestEnabled { get; private set; } = true;
+
+    public bool DigestEmail { get; private set; }
+
+    public string CustomerMessageLang { get; private set; } = "ar";
+
+    public decimal MinMarginPercent { get; private set; } = 25m;
+
+    public short MarginLookbackDays { get; private set; } = 30;
+
+    public bool CostFromReceipt { get; private set; } = true;
+
+    public MarginSettings Margin => new(MinMarginPercent, MarginLookbackDays, CostFromReceipt);
+    public short QuoteValidDays { get; private set; } = 14;
+
+    public short QuoteFollowupDays { get; private set; } = 2;
+
+    public short QuoteExpiringDays { get; private set; } = 3;
+
+    public short QuoteReminderMax { get; private set; } = 2;
+
+    public MessagingSettings Messaging => new(DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang);
+
+    public QuoteSettings Quotes => new(QuoteValidDays, QuoteFollowupDays, QuoteExpiringDays, QuoteReminderMax);
+    /// <summary>Part 19: the warranty months of a door whose family has none (0 to 120).</summary>
+    public short WarrantyDefaultMonths { get; private set; } = 12;
+
+    /// <summary>Part 19: the months between maintenance reminders (0 to 60, 0 is off).</summary>
+    public short MaintenanceIntervalMonths { get; private set; } = 12;
+
+    public AftersalesSettings Aftersales => new(WarrantyDefaultMonths, MaintenanceIntervalMonths);
+
+    /// <summary>Part 25: whether review requests are sent after an installation.</summary>
+    public bool ReviewRequestsEnabled { get; private set; } = true;
+
+    /// <summary>Part 25: the days between the installation and the request message (0 to 14).</summary>
+    public short ReviewRequestDelayDays { get; private set; } = 1;
+
+    /// <summary>Part 25: the days a review link works (7 to 180).</summary>
+    public short ReviewLinkValidDays { get; private set; } = 60;
+
+    /// <summary>Part 25: the Google review page shown to every customer after the submit; <c>https://</c> only, null when not set.</summary>
+    public string? GoogleReviewUrl { get; private set; }
+
+    public ReviewSettings Reviews => new(ReviewRequestsEnabled, ReviewRequestDelayDays, ReviewLinkValidDays, GoogleReviewUrl);
+    /// <summary>Part 24: the commission per done delivery job (KWD, three decimals; 0 is off).</summary>
+    public decimal CommissionDeliveryPerJob { get; private set; }
+
+    /// <summary>Part 24: the commission per done installation job (KWD, three decimals; 0 is off).</summary>
+    public decimal CommissionInstallationPerJob { get; private set; }
+
+    public CommissionSettings Commission => new(CommissionDeliveryPerJob, CommissionInstallationPerJob);
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
@@ -258,6 +313,192 @@ public sealed partial class AppSettings : AuditableEntity
         }
 
         return failed;
+    }
+
+    /// <summary>R21 (part 18): <c>dailyTasksHour</c> 0..23, <c>customerMessageLang</c> ar or en.</summary>
+    public static IReadOnlyList<string> FailedMessagingRules(MessagingSettings m)
+    {
+        var failed = new List<string>();
+        if (m.DailyTasksHour is < 0 or > 23)
+        {
+            failed.Add("dailyTasksHour");
+        }
+
+        if (m.CustomerMessageLang is not ("ar" or "en"))
+        {
+            failed.Add("customerMessageLang");
+        }
+
+        return failed;
+    }
+
+    /// <summary>R15 (part 23): <c>min</c> 0..90 with at most two decimals, <c>lookback</c> 1..365.</summary>
+    public static IReadOnlyList<string> FailedMarginRules(MarginSettings m)
+    {
+        var failed = new List<string>();
+        if (m.MinMarginPercent is < 0 or > 90 || decimal.Round(m.MinMarginPercent, 2) != m.MinMarginPercent)
+        {
+            failed.Add("min");
+        }
+
+        if (m.LookbackDays is < 1 or > 365)
+        {
+            failed.Add("lookback");
+        }
+
+        return failed;
+    }
+
+    /// <summary>R16 (part 22): <c>quoteValidDays</c> 1..90, <c>quoteFollowupDays</c> 1..30, <c>quoteExpiringDays</c> 0..14, <c>quoteReminderMax</c> 0..5.</summary>
+    public static IReadOnlyList<string> FailedQuoteRules(QuoteSettings q)
+    {
+        var failed = new List<string>();
+        if (q.ValidDays is < 1 or > 90)
+        {
+            failed.Add("quoteValidDays");
+        }
+
+        if (q.FollowupDays is < 1 or > 30)
+        {
+            failed.Add("quoteFollowupDays");
+        }
+
+        if (q.ExpiringDays is < 0 or > 14)
+        {
+            failed.Add("quoteExpiringDays");
+        }
+
+        if (q.ReminderMax is < 0 or > 5)
+        {
+            failed.Add("quoteReminderMax");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateMargin(MarginSettings margin)
+    {
+        if (FailedMarginRules(margin) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.MarginInvalid(failed);
+        }
+
+        (MinMarginPercent, MarginLookbackDays, CostFromReceipt) = (margin.MinMarginPercent, (short)margin.LookbackDays, margin.CostFromReceipt);
+        return Result.Success();
+    }
+
+    public Result UpdateQuotes(QuoteSettings quotes)
+    {
+        if (FailedQuoteRules(quotes) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.QuotesInvalid(failed);
+        }
+
+        (QuoteValidDays, QuoteFollowupDays, QuoteExpiringDays, QuoteReminderMax) = ((short)quotes.ValidDays, (short)quotes.FollowupDays, (short)quotes.ExpiringDays, (short)quotes.ReminderMax);
+        return Result.Success();
+    }
+
+    public Result UpdateMessaging(MessagingSettings messaging)
+    {
+        if (FailedMessagingRules(messaging) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.MessagingInvalid(failed);
+        }
+
+        (DailyTasksHour, DigestEnabled, DigestEmail, CustomerMessageLang) = ((short)messaging.DailyTasksHour, messaging.DigestEnabled, messaging.DigestEmail, messaging.CustomerMessageLang);
+        return Result.Success();
+    }
+
+    /// <summary>R4 (part 19): <c>warrantyDefaultMonths</c> 0..120, <c>maintenanceIntervalMonths</c> 0..60.</summary>
+    public static IReadOnlyList<string> FailedAftersalesRules(AftersalesSettings a)
+    {
+        var failed = new List<string>();
+        if (a.WarrantyDefaultMonths is < 0 or > AftersalesSettings.MaxWarrantyMonths)
+        {
+            failed.Add("warrantyDefaultMonths");
+        }
+
+        if (a.MaintenanceIntervalMonths is < 0 or > AftersalesSettings.MaxMaintenanceIntervalMonths)
+        {
+            failed.Add("maintenanceIntervalMonths");
+        }
+
+        return failed;
+    }
+
+    /// <summary>R13 (part 24): <c>delivery</c> and <c>installation</c> each 0..999.999 with at most three decimals.</summary>
+    public static IReadOnlyList<string> FailedCommissionRules(CommissionSettings c)
+    {
+        var failed = new List<string>();
+        if (!ValidRate(c.DeliveryPerJob))
+        {
+            failed.Add("delivery");
+        }
+
+        if (!ValidRate(c.InstallationPerJob))
+        {
+            failed.Add("installation");
+        }
+
+        return failed;
+
+        static bool ValidRate(decimal v) => v is >= 0 and <= CommissionSettings.MaxPerJob && decimal.Round(v, 3) == v;
+    }
+
+    public Result UpdateCommission(CommissionSettings commission)
+    {
+        if (FailedCommissionRules(commission) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.CommissionInvalid(failed);
+        }
+
+        (CommissionDeliveryPerJob, CommissionInstallationPerJob) = (commission.DeliveryPerJob, commission.InstallationPerJob);
+        return Result.Success();
+    }
+
+    public Result UpdateAftersales(AftersalesSettings aftersales)
+    {
+        if (FailedAftersalesRules(aftersales) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.AftersalesInvalid(failed);
+        }
+
+        (WarrantyDefaultMonths, MaintenanceIntervalMonths) = ((short)aftersales.WarrantyDefaultMonths, (short)aftersales.MaintenanceIntervalMonths);
+        return Result.Success();
+    }
+
+    /// <summary>R15 (part 25): <c>delayDays</c> 0..14, <c>linkValidDays</c> 7..180, <c>googleReviewUrl</c> an <c>https://</c> address up to 300 characters (or empty).</summary>
+    public static IReadOnlyList<string> FailedReviewRules(ReviewSettings r)
+    {
+        var failed = new List<string>();
+        if (r.DelayDays is < 0 or > ReviewSettings.MaxDelayDays)
+        {
+            failed.Add("delayDays");
+        }
+
+        if (r.LinkValidDays is < ReviewSettings.MinLinkValidDays or > ReviewSettings.MaxLinkValidDays)
+        {
+            failed.Add("linkValidDays");
+        }
+
+        if (Clean(r.GoogleReviewUrl) is { } url
+            && (url.Length > ReviewSettings.MaxUrlLength || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host)))
+        {
+            failed.Add("googleReviewUrl");
+        }
+
+        return failed;
+    }
+
+    public Result UpdateReviews(ReviewSettings reviews)
+    {
+        if (FailedReviewRules(reviews) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.ReviewsInvalid(failed);
+        }
+
+        (ReviewRequestsEnabled, ReviewRequestDelayDays, ReviewLinkValidDays, GoogleReviewUrl) = (reviews.Enabled, (short)reviews.DelayDays, (short)reviews.LinkValidDays, Clean(reviews.GoogleReviewUrl));
+        return Result.Success();
     }
 
     public Result UpdateCompany(CompanyInfo company)
