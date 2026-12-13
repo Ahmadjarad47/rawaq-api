@@ -21,6 +21,15 @@ public static class TeamErrors
     /// <summary>A team with jobs cannot change kind: its jobs are of the kind it had.</summary>
     public static readonly Error KindLocked = Error.Conflict("Team.KindLocked", "لا يمكن تغيير نوع فريق له مهام.");
 
+    /// <summary>Part 16 R1.</summary>
+    public static readonly Error CapacityInvalid = Error.Validation("Team.CapacityInvalid", "طاقة الفريق اليومية من 1 إلى 20 مهمة.");
+
+    /// <summary>Part 16 R4.</summary>
+    public static readonly Error UserDuplicate = Error.Validation("Team.UserDuplicate", "المستخدم مربوط بعضو آخر في نفس الفريق.");
+
+    /// <summary>Part 16 R3.</summary>
+    public static readonly Error UserNotFound = Error.Failure("Team.UserNotFound", "المستخدم المربوط بالعضو غير موجود.");
+
     /// <summary>R13. <c>usage</c> lists where the team is used.</summary>
     public static Error InUse(IReadOnlyList<UsageEntry> usage) =>
         Error.Conflict("Team.InUse", "الفريق له مهام ولا يمكن حذفه. عطّله بدلاً من ذلك.").WithExtension("usage", usage);

@@ -118,6 +118,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Review> Reviews => Set<Review>();
 
+    public DbSet<Holiday> Holidays => Set<Holiday>();
+
     public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 
     public void RunAfterCommit(Func<Task> work) => _afterCommit.Add(work);

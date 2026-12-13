@@ -30,6 +30,18 @@ internal sealed class QuestPdfDocumentRenderer : IDocumentRenderer
         return new StickerSheetPdfDocument(document, document.CutLines).GeneratePdf();
     }
 
+    public byte[] RenderJobCard(JobCardDocument document)
+    {
+        PdfFonts.EnsureReady();
+        return new JobCardPdfDocument(document).GeneratePdf();
+    }
+
+    public byte[] RenderDaySheet(DaySheetDocument document)
+    {
+        PdfFonts.EnsureReady();
+        return new DaySheetPdfDocument(document).GeneratePdf();
+    }
+
     public byte[] RenderStatement(StatementDocument document)
     {
         PdfFonts.EnsureReady();

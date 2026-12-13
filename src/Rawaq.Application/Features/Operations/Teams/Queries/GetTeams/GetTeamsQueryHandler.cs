@@ -25,6 +25,6 @@ internal sealed class GetTeamsQueryHandler(IApplicationDbContext db) : IQueryHan
 
         // A handful of teams with at most 20 members each: one join is the cheapest read.
         var rows = await teams.Include(t => t.Members).OrderBy(t => t.Kind).ThenBy(t => t.Name).ThenBy(t => t.Id).ToListAsync(cancellationToken);
-        return Result.Success<IReadOnlyList<TeamResponse>>([.. rows.Select(TeamResponse.From)]);
+        return Result.Success(await TeamReader.ToResponsesAsync(db, rows, cancellationToken));
     }
 }

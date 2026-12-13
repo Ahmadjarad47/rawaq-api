@@ -23,7 +23,8 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
     [InlineData("accountant", 21)]
     [InlineData("installer", 7)]
     [InlineData("viewer", 16)]
-    public async Task The_seven_roles_have_exactly_the_permissions_of_the_front_end_seed(string code, int count)
+    [InlineData("technician", 4)]
+    public async Task The_seeded_roles_have_exactly_their_permissions(string code, int count)
     {
         Assert.Equal(count, await factory.CountAsync(
             $"SELECT count(*) FROM identity.role_permissions p JOIN identity.roles r ON r.id = p.role_id WHERE r.code = '{code}'"));

@@ -14,4 +14,7 @@ public interface IPublicSiteLinks
 
     /// <summary>The public review page: <c>{BaseUrl}/review/{token}</c> (part 25).</summary>
     string Review(string token);
+
+    /// <summary>A job in the technician app: <c>{BaseUrl}/tech/jobs/{jobId}</c> (part 16 job card QR; part 17 serves the route, behind sign-in).</summary>
+    string TechJob(Guid jobId);
 }

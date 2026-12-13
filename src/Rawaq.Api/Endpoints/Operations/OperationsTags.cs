@@ -16,4 +16,8 @@ internal static class OperationsTags
     public const string Jobs = "التوصيل: المهام";
 
     public const string Surveys = "القياس الميداني";
+
+    public const string Calendar = "التوصيل: التقويم والعطل";
+
+    public const string JobCards = "التوصيل: بطاقة الشغل وورقة اليوم";
 }

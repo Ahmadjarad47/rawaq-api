@@ -181,6 +181,9 @@ public static class DependencyInjection
         services.AddScoped<IDailyTask, Features.Aftersales.Reviews.Common.ReviewRequestTask>();
         services.AddScoped<IUsageCounter<Order>, Features.Aftersales.Reviews.Common.ReviewsPerOrderCounter>();
         services.AddScoped<IUsageCounter<Team>, Features.Aftersales.Reviews.Common.ReviewsPerTeamCounter>();
+        // Teams and calendar (part 16): the teams of a technician, for the technician app (part 17).
+        services.AddScoped<Abstractions.Operations.ITechnicianTeams, Features.Operations.Teams.Common.TechnicianTeams>();
+        services.AddScoped<Features.Operations.Jobs.Common.JobCardLoader>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();

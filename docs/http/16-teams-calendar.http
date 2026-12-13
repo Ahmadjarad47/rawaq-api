@@ -1,0 +1,97 @@
+### الجزء 16: شاشة الفرق، تقويم التوصيل والتركيب، وبطاقة الشغل QR
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: القراءة والتقويم والعطل والـ PDF: delivery.view · فريق جديد: delivery.create · تعديل فريق، المستخدمين القابلين للربط، العطل، نقل مهمة: delivery.edit · حذف فريق: delivery.delete.
+### زيارات الصيانة بالتقويم وورقة اليوم لأصحاب aftersales.view بس (visitsVisible)، ونقلها برابط الجدولة تبع 19 (aftersales.edit). ما في مفاتيح صلاحيات جديدة؛ دور جديد technician.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) الفرق: كل صف فيه capacity (المهام باليوم) وmemberDetails:[{position, name, userId, userName, userNameEn}] جنب members (الأسماء)
+# @name teams
+GET {{api}}/teams
+Authorization: Bearer {{token}}
+
+@teamId = {{teams.response.body.$[0].id}}
+
+### 2) المستخدمين القابلين للربط بعضو (delivery.edit، بدون users.view): غير المحذوفين وغير الموقوفين مع فرقهم، q للبحث
+# @name users
+GET {{api}}/teams/linkable-users?q=bader
+Authorization: Bearer {{token}}
+
+@userId = {{users.response.body.$[0].id}}
+
+### 3) فريق جديد بطاقة 3 وعضو مربوط بحساب (اسمه الفاضي بياخد اسم المستخدم) وعضو اسم بس. capacity 0 أو 21 ← 400 Team.CapacityInvalid، نفس المستخدم مرتين ← 400 Team.UserDuplicate، مستخدم مش موجود ← 422 Team.UserNotFound
+# @name created
+POST {{api}}/teams
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "فريق التركيب ج", "nameEn": "Installation team C", "kind": "installation", "capacity": 3, "members": [{ "name": "", "userId": "{{userId}}" }, "سالم"], "active": true }
+
+@newTeamId = {{created.response.body.$.id}}
+@newTeamEtag = {{created.response.headers.ETag}}
+
+### 4) تعديل الفريق (If-Match): الأعضاء كلهم بيتبدّلوا؛ capacity بلا قيمة بتضل متل ما هي
+PUT {{api}}/teams/{{newTeamId}}
+Authorization: Bearer {{token}}
+If-Match: {{newTeamEtag}}
+Content-Type: application/json
+
+{ "name": "فريق التركيب ج", "nameEn": "Installation team C", "kind": "installation", "capacity": 5, "members": [{ "name": "بدر", "userId": "{{userId}}" }, { "name": "سالم" }], "active": true }
+
+### 5) التقويم: from وto معاً (حتى 42 يوم، بدونهم الأسبوع الحالي أحد..سبت)، teamId، kind=delivery|installation|service، status=planned|on-the-way|done|failed
+### الرد: days (weekend، workDay، holiday)، teams (الخطوط)، entries (job|visit مع version للنقل)، load (count/capacity/over). فترة غلط ← 400 Calendar.RangeInvalid
+# @name calendar
+GET {{api}}/calendar?from=2026-12-13&to=2026-12-19
+Authorization: Bearer {{token}}
+
+@jobId = {{calendar.response.body.$.entries[0].id}}
+@jobVersion = {{calendar.response.body.$.entries[0].version}}
+
+### 6) التقويم الشهري (6 أسابيع) لفريق، والمخطّطة بس
+GET {{api}}/calendar?from=2026-11-29&to=2027-01-09&teamId={{teamId}}&status=planned
+Authorization: Bearer {{token}}
+
+### 7) النقل بالسحب = تعديل المهمة تبع 08 (If-Match بـ version العنصر): يوم تاني بيزيد rescheduleCount؛ جمعة/سبت ← 422 Job.Weekend؛ فريق نوع تاني ← 400 Job.KindMismatch؛ نسخة قديمة ← 412
+PUT {{api}}/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+If-Match: "{{jobVersion}}"
+Content-Type: application/json
+
+{ "teamId": "{{teamId}}", "date": "2026-12-16", "window": "am", "address": "فيلا القرين — قطعة 4" }
+
+### 8) العطل الرسمية (السنة الحالية افتراضياً، حتى 400 يوم): تحذير بالتقويم، ما بتمنع المهام
+GET {{api}}/holidays?from=2027-01-01&to=2027-12-31
+Authorization: Bearer {{token}}
+
+### 9) عطلة جديدة (delivery.edit): يوم مكرّر ← 409 Holiday.Duplicate، اسم فاضي ← 400 Holiday.NameInvalid
+# @name holiday
+POST {{api}}/holidays
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "date": "2027-02-25", "name": "العيد الوطني", "nameEn": "National Day" }
+
+@holidayId = {{holiday.response.body.$.id}}
+@holidayEtag = {{holiday.response.headers.ETag}}
+
+### 10) حذف عطلة (If-Match) ← 204
+DELETE {{api}}/holidays/{{holidayId}}
+Authorization: Bearer {{token}}
+If-Match: {{holidayEtag}}
+
+### 11) بطاقة الشغل QR لمهمة PDF (inline): lang=ar|en. الـ QR بيحمل {PublicSite:BaseUrl}/tech/jobs/{id} بس. lang غلط ← 400 Document.InvalidLang، مهمة مش موجودة ← 404
+GET {{api}}/jobs/{{jobId}}/card.pdf?lang=ar
+Authorization: Bearer {{token}}
+
+### 12) ورقة اليوم لفريق PDF: ملخص المسار ثم بطاقة لكل مهمة (ما عدا الفاشلة)؛ date افتراضياً اليوم. فريق مش موجود ← 404
+GET {{api}}/teams/{{teamId}}/day-sheet.pdf?date=2026-12-16&lang=ar
+Authorization: Bearer {{token}}
