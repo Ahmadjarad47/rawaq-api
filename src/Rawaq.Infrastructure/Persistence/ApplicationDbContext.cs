@@ -1,4 +1,5 @@
 using Rawaq.Domain.Aftersales;
+using Rawaq.Domain.Files;
 using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
@@ -117,6 +118,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ServiceTicket> ServiceTickets => Set<ServiceTicket>();
 
     public DbSet<Review> Reviews => Set<Review>();
+
+    public DbSet<Attachment> Attachments => Set<Attachment>();
 
     public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 

@@ -1457,6 +1457,167 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Files.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("original_name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("OwnerType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("owner_type");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<DateTimeOffset?>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<string>("SignerName")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("signer_name");
+
+                    b.Property<string>("SignerRole")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("signer_role");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<string>("ThumbnailKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("thumbnail_key");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attachments");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_attachments_deleted")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_attachments_storage_key");
+
+                    b.HasIndex("OwnerType", "OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_attachments_owner")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("attachments", "files", t =>
+                        {
+                            t.HasCheckConstraint("ck_attachments_content_type", "content_type IN ('image/jpeg','image/png','application/pdf')");
+
+                            t.HasCheckConstraint("ck_attachments_kind", "kind IN ('photo','document','signature')");
+
+                            t.HasCheckConstraint("ck_attachments_original_name", "char_length(original_name) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_attachments_owner_type", "owner_type IN ('order','job','service-ticket','door-unit','survey','survey-opening','review','customer','quote','contract-project')");
+
+                            t.HasCheckConstraint("ck_attachments_public_photo", "source = 'staff' OR kind = 'photo'");
+
+                            t.HasCheckConstraint("ck_attachments_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_attachments_signature", "(kind = 'signature') = (signer_name IS NOT NULL AND signer_role IS NOT NULL AND signed_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_attachments_signature_png", "kind <> 'signature' OR content_type = 'image/png'");
+
+                            t.HasCheckConstraint("ck_attachments_signer_name", "signer_name IS NULL OR char_length(signer_name) BETWEEN 2 AND 80");
+
+                            t.HasCheckConstraint("ck_attachments_signer_role", "signer_role IS NULL OR signer_role IN ('customer','technician','storekeeper')");
+
+                            t.HasCheckConstraint("ck_attachments_size", "size > 0");
+
+                            t.HasCheckConstraint("ck_attachments_source", "source IN ('staff','public')");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2719,6 +2880,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("presets");
 
+                    b.Property<short>("PublicPhotoLimit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)5)
+                        .HasColumnName("public_photo_limit");
+
                     b.Property<short>("QuoteExpiringDays")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
@@ -2742,6 +2909,18 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasDefaultValue((short)14)
                         .HasColumnName("quote_valid_days");
+
+                    b.Property<bool>("RequireDeliverySignature")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_delivery_signature");
+
+                    b.Property<bool>("RequireInstallationSignature")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_installation_signature");
 
                     b.Property<short>("ReviewLinkValidDays")
                         .ValueGeneratedOnAdd()
@@ -2850,6 +3029,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_settings_min_margin_percent", "min_margin_percent BETWEEN 0 AND 90");
 
                             t.HasCheckConstraint("ck_settings_presets", "jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= 20");
+
+                            t.HasCheckConstraint("ck_settings_public_photo_limit", "public_photo_limit BETWEEN 0 AND 10");
 
                             t.HasCheckConstraint("ck_settings_quote_expiring_days", "quote_expiring_days BETWEEN 0 AND 14");
 
