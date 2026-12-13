@@ -39,14 +39,15 @@ internal static class PdfFonts
         }
     }
 
-    /// <summary>The company logo (an embedded resource until uploads arrive in part 15).</summary>
-    public static byte[] Logo()
+    private static readonly Lazy<string> LogoSvg = new(() =>
     {
         var assembly = typeof(PdfFonts).Assembly;
-        var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith("logo.jpg", StringComparison.OrdinalIgnoreCase));
+        var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith("logo.svg", StringComparison.OrdinalIgnoreCase));
         using var stream = assembly.GetManifestResourceStream(name)!;
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        return memory.ToArray();
-    }
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    });
+
+    /// <summary>The kufic brand mark as SVG (148 x 340, charcoal; the same vector as rawaq-web's app-logo), drawn as vectors in the PDF.</summary>
+    public static string Logo() => LogoSvg.Value;
 }
