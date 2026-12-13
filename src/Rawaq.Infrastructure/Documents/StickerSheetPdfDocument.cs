@@ -137,7 +137,7 @@ public sealed class StickerSheetPdfDocument(StickerSheetDocument sheet, bool cut
                     text.Spacing(Mm(0.5f), Unit.Millimetre);
                     text.Item().Row(brand =>
                     {
-                        brand.AutoItem().Height(Mm(6.4f), Unit.Millimetre).Width(Mm(6.4f), Unit.Millimetre).Image(PdfFonts.Logo()).FitArea();
+                        brand.AutoItem().Height(Mm(6.4f), Unit.Millimetre).Width(Mm(6.4f), Unit.Millimetre).Svg(PdfFonts.Logo()).FitArea();
                         brand.ConstantItem(Mm(1.4f), Unit.Millimetre);
                         brand.RelativeItem().AlignMiddle().Column(name =>
                         {

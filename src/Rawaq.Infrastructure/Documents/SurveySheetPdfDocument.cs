@@ -79,7 +79,7 @@ public sealed class SurveySheetPdfDocument(SurveySheetDocument sheet) : IDocumen
         {
             row.RelativeItem().Row(brand =>
             {
-                brand.ConstantItem(58).Height(50).Image(PdfFonts.Logo()).FitArea();
+                brand.ConstantItem(22).Height(50).Svg(PdfFonts.Logo()).FitArea();
                 brand.RelativeItem().PaddingHorizontal(12).AlignMiddle().Column(info =>
                 {
                     info.Item().Text(_t.CompanyName(sheet.Company)).FontFamily(DocumentTheme.HeadingFont).FontSize(14.5f).Bold();
