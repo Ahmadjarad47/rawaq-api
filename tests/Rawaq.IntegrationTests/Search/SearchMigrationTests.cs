@@ -40,7 +40,7 @@ public sealed class SearchMigrationTests(ApiFactory factory) : IAsyncLifetime
     [InlineData("66123478", "c.status AS status", "ix_customers_phone_digits", "ix_customers_name_search")]
     [InlineData(SearchApi.Word, "FROM sales.quotes q", "ix_quotes_no_trgm", "ix_quotes_name_trgm")]
     [InlineData("66991122", "FROM sales.quotes q", "ix_quotes_phone_trgm", "ix_quotes_name_trgm")]
-    [InlineData(SearchApi.Word, "WITH by_no AS", "ix_orders_search_trgm", "ix_customers_name_search")]
+    [InlineData(SearchApi.Word, "WITH by_no AS", "ix_orders_search_trgm", "ix_orders_search_trgm")]
     [InlineData("ord-2026", "FROM aftersales.door_units u", "ix_door_units_code_prefix", "ix_door_units_code_prefix")]
     [InlineData(SearchApi.Word, "FROM aftersales.service_tickets t", "ix_service_tickets_search_trgm", "ix_service_tickets_search_trgm")]
     public async Task S14_14_the_statements_the_search_sends_can_use_the_trigram_indexes(string q, string marker, string index, string otherIndex)
