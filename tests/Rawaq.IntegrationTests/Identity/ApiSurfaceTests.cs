@@ -80,8 +80,11 @@ public sealed class ApiSurfaceTests(ApiFactory factory)
             .Order(StringComparer.Ordinal)
             .ToList();
 
+        // Each part appends its routes at the end of the list; the comparison is on the sorted lists.
         Assert.Equal(
-            ["/api/v1/analytics/stream", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/events/stream", "/api/v1/probe/login", "/api/v1/probe/public", "/api/v1/public/analytics/hits", "/api/v1/public/doors/{token}", "/api/v1/public/doors/{token}/service-requests", "/api/v1/public/eta-snapshot", "/api/v1/public/master-data", "/api/v1/public/products", "/api/v1/public/products/{idOrSlug}", "/api/v1/public/quotes", "/api/v1/public/reviews", "/api/v1/public/reviews/{token}", "/api/v1/public/reviews/{token}", "/api/v1/public/track/lookup", "/api/v1/public/track/{token}"],
+            ((string[])["/api/v1/analytics/stream", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/events/stream", "/api/v1/probe/login", "/api/v1/probe/public", "/api/v1/public/analytics/hits", "/api/v1/public/doors/{token}", "/api/v1/public/doors/{token}/service-requests", "/api/v1/public/eta-snapshot", "/api/v1/public/master-data", "/api/v1/public/products", "/api/v1/public/products/{idOrSlug}", "/api/v1/public/quotes", "/api/v1/public/reviews", "/api/v1/public/reviews/{token}", "/api/v1/public/reviews/{token}", "/api/v1/public/track/lookup", "/api/v1/public/track/{token}",
+                // part 15: the customer photos on a door request and a review, and their limits
+                "/api/v1/public/doors/{token}/photos", "/api/v1/public/files/limits", "/api/v1/public/reviews/{token}/photos"]).Order(StringComparer.Ordinal),
             anonymous);
     }
 

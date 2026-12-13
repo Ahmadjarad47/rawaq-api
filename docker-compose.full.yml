@@ -43,7 +43,8 @@ services:
       Ops__BackupStaleHours: ${OPS_BACKUP_STALE_HOURS:-26}
       Ops__RestoreTestStaleDays: ${OPS_RESTORE_TEST_STALE_DAYS:-8}
     # The warning-and-above log (rotated daily, 14 files, 50 MB each) is the fallback when Seq is down.
-    volumes: [apilogs:/app/logs]
+    # Part 15: the attachments volume (back it up with the database: the rows point at these files).
+    volumes: [apilogs:/app/logs, apifiles:/app/data/files]
     # The browser only talks to the web container, so the API port is not published (the proxy trust above is only safe that way).
     ports: !reset []
     logging: *logging
@@ -86,3 +87,4 @@ services:
 volumes:
   backups:
   apilogs:
+  apifiles:

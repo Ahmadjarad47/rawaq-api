@@ -21,6 +21,7 @@
 | 12 | بيانات التخطيط لمحرك موعد التسليم | [12-planning.md](12-planning.md) | — (تعديلات على `masterdata` و`inventory` و`catalog`) | مُسلَّم |
 | 13 | المستندات المصمّمة (فاتورة وإيصال PDF، وExcel) | [13-documents.md](13-documents.md) | — (تعديلات على `sales` و`masterdata`) | مُسلَّم |
 | 14 | البحث الشامل ولوحة الأوامر (Ctrl+K) | [14-search.md](14-search.md) | — (فهارس trigram وتطبيع البحث) | مُسلَّم |
+| 15 | رفع الملفات والصور والتوقيعات | [15-files.md](15-files.md) | `files` (+ إعدادات `masterdata`) | مُسلَّم |
 | 16 | شاشة الفرق، تقويم التوصيل والتركيب، وبطاقة الشغل QR | [16-teams-calendar.md](16-teams-calendar.md) | `operations` (`holidays` + أعمدة `teams`/`team_members`) | مُسلَّم |
 | 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | مُسلَّم |
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | مُسلَّم |
@@ -64,16 +65,20 @@
 | `ITechnicianTeams` | 16 | 17 | `TeamIdsAsync(userId, ct)` ← معرّفات الفرق **الفعّالة** اللي المستخدم عضو فيها (`team_members.user_id`). مهام الفني = `jobs.team_id` منها، وزياراته = `service_tickets` (`scheduled`/`done`) `team_id` منها |
 | `IPublicSiteLinks.TechJob(jobId)` | 16 (على عقد 19) | 16، 17 | `{PublicSite:BaseUrl}/tech/jobs/{jobId}`: رابط QR بطاقة الشغل؛ 17 بيخدم المسار بعد الدخول |
 | `ISearchSource` | 14 | 14 (وأي جزء بيضيف مجموعة للبحث الشامل) | مجموعة وحدة من `GET /search`: `Type` (اسم المجموعة)، `Permission` (مفتاح العرض)، `Order`، `FindAsync(SearchTerms, take, ct)` ← `SearchHit[]` مرتّبة (مطابق، يبدأ، يحتوي)؛ تسجيلات متعددة `Scoped` |
+| `IAttachments` | 15 | 17 (وأي جزء بيرفق ملف) | `ListAsync(owner)`، `CountAsync(owner, kind?)`، `HasSignatureAsync(owner, role)`، `AttachAsync(AttachmentUpload)` ← `AttachmentInfo`. `AttachmentOwner(Type, Id)`؛ **بدون فحص صلاحية** (المستدعي بيفحص صلاحية الصاحب)؛ `AttachAsync` بيفحص النوع والحجم والعدد وبيعالج الصورة وبيكتب الملف وبيعمل `SaveChanges` لحاله |
+| `IFileStore` | 15 | 15 (وأي ملف تاني) | `SaveAsync(key, bytes, type)`، `OpenReadAsync(key)`، `DeleteAsync(key)`؛ قرص محلي افتراضياً (`Files:Local:Root`)، S3 بـ `Files:Provider = s3`؛ المفاتيح من السيرفر بس |
+| `IJobCompletionCheck` | 15 (العقد بـ 08) | 08 (`ChangeJobStatus`) | `CheckAsync(Job, ct)` ← `Result`: كل المسجّلين بينسألوا قبل ما المهمة تصير `done` بنفس المعاملة؛ 15 بيسجّل شرط توقيع العميل (`Job.SignatureRequired` 409) |
 
 **عدّادات الاستعمال المسجّلة:**
 | الهدف | المصدر (الجزء) |
 |---|---|
 | `IUsageCounter<LookupRef>` (`LookupRef = (kind, code)`) | `check-items` و`site-projects` (02)، `products` (03: نوع، عائلة، ألوان)، `customers` (04)، `orders` (06: لون البند)، `stock-items` (07)، `inspections` (08: بند فحص) |
 | `IUsageCounter<Product>` | `orders` (06، `order_items.product_id`) |
-| `IUsageCounter<Customer>` | `orders` (06) |
-| `IUsageCounter<Order>` | `vouchers` (07)، `inspections`، `jobs` (08) |
+| `IUsageCounter<Customer>` | `orders` (06)، `attachments` (15) |
+| `IUsageCounter<Order>` | `vouchers` (07)، `inspections`، `jobs` (08)، `attachments` (15) |
 | `IUsageCounter<StockItem>` | `stock-moves`، `voucher-lines`، `po-lines`، `bom-lines` (07؛ الأخير على فهرس 03 `bom_lines(stock_item_id)`) |
 | `IUsageCounter<Team>` | `jobs` (08) |
+| `IUsageCounter<ContractProject>` | `orders` (20)، `attachments` (15) |
 
 ### 2.2 الكاش: `ChangeMap` / `CacheTags`
 - **كل جزء بيملك `ChangeMap` تبعه** (`IChangeMap`، تسجيلات متعددة). كل سجل إله tag `<topic>:<id>`؛ تعديل الابن بيلمس الأب.
@@ -103,7 +108,7 @@
 - إعادة التشغيل: ترويسة `Last-Event-ID` أو معامل `lastEventId`. معرّف مقصوص/مشوّه أو فوات > 1000 حدث → `reset`.
 - **topic → صلاحية البث:** `users`/`roles`/`sessions` → `users.view`؛ `lookups`/`settings`/`site-projects`/`products` → أي مسجّل؛ `cost-profiles` → `accounting.view`؛
   `boms` → `bom.view`؛ `customers` → `customers.view`؛ `contacts` → `contacts.view`؛ `activities` → `dashboard.view`؛ `quotes` → `quotes.view`؛ `orders` → `orders.view`؛
-  `stock`/`stock-moves` → `stock.view`؛ `vouchers` → `vouchers.view`؛ `purchase-orders` → `purchasing.view`؛ `stations` → `production.view`؛ `inspections` → `quality.view`؛ `teams`/`jobs`/`holidays` (16) → `delivery.view`.
+  `stock`/`stock-moves` → `stock.view`؛ `vouchers` → `vouchers.view`؛ `purchase-orders` → `purchasing.view`؛ `stations` → `production.view`؛ `inspections` → `quality.view`؛ `teams`/`jobs`/`holidays` (16) → `delivery.view`؛ `files` (15) → أي مسجّل، و`id` الحدث = **صاحب** المرفقات (طلب، مهمة…) مش المرفق.
 - بث تحليلات الموقع (`GET /api/v1/analytics/stream`، الجزء 10) **مستقل** عن الـ outbox وبعقده الخاص (`snapshot`، `hit`، `pulse`).
 
 ### 2.4 تذاكر SSE

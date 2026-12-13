@@ -591,6 +591,32 @@ public sealed partial class AppSettings : AuditableEntity
         return Result.Success();
     }
 
+    /// <summary>Part 15: a done delivery job needs the customer's signature.</summary>
+    public bool RequireDeliverySignature { get; private set; }
+
+    /// <summary>Part 15: a done installation job needs the customer's signature.</summary>
+    public bool RequireInstallationSignature { get; private set; }
+
+    /// <summary>Part 15: the photos a customer may add from a public page (0 to 10, 0 is off).</summary>
+    public short PublicPhotoLimit { get; private set; } = 5;
+
+    public FileSettings Files => new(RequireDeliverySignature, RequireInstallationSignature, PublicPhotoLimit);
+
+    /// <summary>Part 15: <c>publicPhotoLimit</c> 0..10.</summary>
+    public static IReadOnlyList<string> FailedFileRules(FileSettings f) =>
+        f.PublicPhotoLimit is < 0 or > FileSettings.MaxPublicPhotoLimit ? ["publicPhotoLimit"] : [];
+
+    public Result UpdateFiles(FileSettings files)
+    {
+        if (FailedFileRules(files) is { Count: > 0 } failed)
+        {
+            return SettingsErrors.FilesInvalid(failed);
+        }
+
+        (RequireDeliverySignature, RequireInstallationSignature, PublicPhotoLimit) = (files.RequireDeliverySignature, files.RequireInstallationSignature, (short)files.PublicPhotoLimit);
+        return Result.Success();
+    }
+
     [GeneratedRegex(@"^\d{8,15}$")]
     private static partial Regex WhatsappPattern();
 }

@@ -16,5 +16,6 @@ public sealed record SettingsResponse(
     AftersalesSettings Aftersales,
     ReviewSettings Reviews,
     CommissionSettings? Commission,
+    FileSettings Files,
     uint Version,
     TrackingSettings Tracking);

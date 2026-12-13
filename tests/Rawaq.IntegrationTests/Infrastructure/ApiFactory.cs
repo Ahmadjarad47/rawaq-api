@@ -361,6 +361,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Analytics:SnapshotCacheMilliseconds", "0");
         builder.UseSetting("Events:ProcessorEnabled", "false");
         builder.UseSetting("Serilog:WriteTo:1:Args:serverUrl", "http://localhost:1");
+        builder.UseSetting("Files:Local:Root", Path.Combine(Path.GetTempPath(), "rawaq-tests-files"));
 
         builder.ConfigureTestServices(services =>
         {

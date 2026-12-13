@@ -1,0 +1,141 @@
+### الجزء 15: رفع الملفات والصور والتوقيعات (Files): الرفع، القائمة، المحتوى والمصغّرة، التوقيع، الحذف، الإعدادات، وصور الزبون من الصفحات العامة
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: ما في موديول جديد. صلاحية المرفق = صلاحية صاحبه: order/contract-project → orders.*، job → delivery.*، service-ticket/door-unit/review → aftersales.*،
+### survey/survey-opening/quote → quotes.*، customer → customers.*. القراءة view، الرفع والتوقيع والحذف edit، حذف التوقيع delete. إعدادات المرفقات: setup.edit.
+### النوع من أول بايتات الملف (مش من الاسم): photo = JPEG/PNG/WebP حتى 15MB، document = PDF أو صورة حتى 20MB، signature = PNG حتى 1MB. الصور تنعاد ترميزاً بلا EXIF، بحد 2560px، ومع مصغّرة 320px.
+### الحذف ناعم بـ If-Match؛ المهمة اليومية files-cleanup بتمسح الملف نهائياً بعد 30 يوماً وبتنظّف مرفقات السجلات المحذوفة.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 0) أي طلب (نستعمل أول طلب بالقائمة كصاحب للمرفقات)
+# @name orders
+GET {{api}}/orders?pageSize=1
+Authorization: Bearer {{token}}
+
+@orderId = {{orders.response.body.$.items[0].id}}
+
+### 1) رفع مستند على الطلب (multipart/form-data، orders.edit؛ للصورة kind = photo وملف JPEG/PNG/WebP): ownerType، ownerId، kind = photo|document، caption?، file
+### 201 + Location + ETag. 400 Attachment.TypeNotAllowed/TooLarge/Empty/Unreadable، 403 Attachment.Forbidden، 404 Attachment.OwnerNotFound، 409 Attachment.LimitReached
+# @name upload
+POST {{api}}/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=RawaqBoundary
+
+--RawaqBoundary
+Content-Disposition: form-data; name="ownerType"
+
+order
+--RawaqBoundary
+Content-Disposition: form-data; name="ownerId"
+
+{{orderId}}
+--RawaqBoundary
+Content-Disposition: form-data; name="kind"
+
+document
+--RawaqBoundary
+Content-Disposition: form-data; name="caption"
+
+فاتورة الطلب
+--RawaqBoundary
+Content-Disposition: form-data; name="file"; filename="invoice.pdf"
+Content-Type: application/pdf
+
+< ../modules/samples/invoice-ar.pdf
+--RawaqBoundary--
+
+@fileId = {{upload.response.body.$.id}}
+
+### 2) مرفقات سجل (صلاحية القراءة لصاحبه): الأقدم أولاً؛ kind اختياري. للقياس (survey) بتنضاف صور فتحاته
+GET {{api}}/files?ownerType=order&ownerId={{orderId}}
+Authorization: Bearer {{token}}
+
+### 3) مرفق واحد مع ETag (للحذف)
+# @name one
+GET {{api}}/files/{{fileId}}
+Authorization: Bearer {{token}}
+
+### 4) المحتوى: ETag قوي من sha256 و304 مع If-None-Match، private, max-age=3600؛ download=true للتنزيل
+GET {{api}}/files/{{fileId}}/content
+Authorization: Bearer {{token}}
+
+### 5) المصغّرة (JPEG حتى 320px؛ للـ PDF هاد بيرجع 404 Attachment.NoThumbnail)
+GET {{api}}/files/{{fileId}}/thumbnail
+Authorization: Bearer {{token}}
+
+### 6) توقيع العميل على مهمة (delivery.edit): ownerType = job|service-ticket|order|survey، signerRole = customer|technician|storekeeper، image = data URL لـ PNG
+### 400 Attachment.SignatureEmpty للوحة الفاضية. الوقت من السيرفر. (الصورة هون مثال قصير: استبدلها بـ canvas.toDataURL())
+# @name jobs
+GET {{api}}/jobs?from=2026-01-01&to=2027-12-31
+Authorization: Bearer {{token}}
+
+###
+POST {{api}}/files/signatures
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ownerType": "job", "ownerId": "{{jobs.response.body.$[0].id}}", "signerName": "منى الحربي", "signerRole": "customer", "image": "data:image/png;base64,iVBORw0KGgo..." }
+
+### 7) حذف مرفق (حذف ناعم، If-Match): edit لصاحبه، وdelete للتوقيع
+DELETE {{api}}/files/{{fileId}}
+Authorization: Bearer {{token}}
+If-Match: "{{one.response.body.$.version}}"
+
+### 8) إعدادات المرفقات (setup.edit + If-Match بنسخة الإعدادات): توقيع العميل على إنجاز التوصيل/التركيب، وعدد صور الزبون 0..10
+# @name settings
+GET {{api}}/settings
+Authorization: Bearer {{token}}
+
+###
+PUT {{api}}/settings/files
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: "{{settings.response.body.$.version}}"
+
+{ "requireDeliverySignature": false, "requireInstallationSignature": true, "publicPhotoLimit": 5 }
+
+### 9) حدود صور الزبون (مجهول، كاش عام دقيقة): { photoLimit, maxPhotoBytes, accept }
+GET {{api}}/public/files/limits
+
+### (لأمثلة 10 و11: حط صورة باسم door-photo.jpg جنب هالملف، وبدّل الرمز برمز باب/تقييم حقيقي من قاعدة التطوير)
+### 10) صورة من الزبون مع طلب الصيانة (مجهول، public-write، حتى 10MB): بتروح على الطلب القائم للباب. 201 { count, limit }، 204 إذا website مليان
+### 409 Attachment.NoOpenRequest (ما في طلب قائم: ابعت الطلب أولاً)، Attachment.LimitReached، Attachment.PublicUploadsOff
+@doorToken = 00000000000000000000000000000000
+POST {{api}}/public/doors/{{doorToken}}/photos
+Content-Type: multipart/form-data; boundary=RawaqBoundary
+
+--RawaqBoundary
+Content-Disposition: form-data; name="file"; filename="problem.jpg"
+Content-Type: image/jpeg
+
+< ./door-photo.jpg
+--RawaqBoundary
+Content-Disposition: form-data; name="website"
+
+
+--RawaqBoundary--
+
+### 11) صورة من الزبون مع تقييمه (مجهول، public-write): خلال 24 ساعة من إرسال التقييم وقبل مراجعته؛ غير هيك 409 Attachment.ReviewClosed
+@reviewToken = 00000000000000000000000000000000
+POST {{api}}/public/reviews/{{reviewToken}}/photos
+Content-Type: multipart/form-data; boundary=RawaqBoundary
+
+--RawaqBoundary
+Content-Disposition: form-data; name="file"; filename="after.jpg"
+Content-Type: image/jpeg
+
+< ./door-photo.jpg
+--RawaqBoundary--
+
+### 12) تشغيل المهمة اليومية يدوياً (messaging): تنظيف المرفقات
+POST {{api}}/daily-tasks/files-cleanup/run
+Authorization: Bearer {{token}}

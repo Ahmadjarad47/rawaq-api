@@ -1,0 +1,69 @@
+using System.Text.RegularExpressions;
+using Rawaq.Application.Abstractions.Files;
+
+namespace Rawaq.Infrastructure.Files;
+
+/// <summary>
+/// The default <see cref="IFileStore"/>: a folder on the local disk (a docker volume in compose). A write goes to a temporary file first and is then moved in place, so a reader never sees half a file.
+/// A key is checked (lower-case letters, digits, <c>/ . _ -</c>, no <c>..</c>) and must stay under the root.
+/// </summary>
+public sealed partial class LocalFileStore : IFileStore
+{
+    private readonly string _root;
+
+    public LocalFileStore(string root)
+    {
+        _root = Path.GetFullPath(root);
+        Directory.CreateDirectory(_root);
+    }
+
+    public async Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
+    {
+        var path = PathOf(key);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+        {
+            await stream.WriteAsync(content, cancellationToken);
+        }
+
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken)
+    {
+        var path = PathOf(key);
+        return Task.FromResult<Stream?>(File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true) : null);
+    }
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        var path = PathOf(key);
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The full path of a key under the root; an unsafe key throws (keys are made by the server, so this is a bug, not a user error).</summary>
+    public string PathOf(string key)
+    {
+        if (string.IsNullOrEmpty(key) || !SafeKey().IsMatch(key) || key.Contains("..", StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"Unsafe storage key '{key}'.", nameof(key));
+        }
+
+        var path = Path.GetFullPath(Path.Combine(_root, key.Replace('/', Path.DirectorySeparatorChar)));
+        if (!path.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"Storage key '{key}' leaves the root.", nameof(key));
+        }
+
+        return path;
+    }
+
+    [GeneratedRegex("^[a-z0-9][a-z0-9/._-]*$")]
+    private static partial Regex SafeKey();
+}

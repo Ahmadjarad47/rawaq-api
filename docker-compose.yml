@@ -53,6 +53,8 @@ services:
       OpenApi__Enabled: "true"
       # Part 11: the assistant is off until a key is given (export ANTHROPIC_API_KEY before docker compose up). Never commit a key.
       Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
+    # Part 15: the attachments (photos, documents, signatures) survive a rebuild.
+    volumes: [apifiles:/app/data/files]
     ports: ["5055:8080"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -69,5 +71,6 @@ services:
 
 volumes:
   pgdata:
+  apifiles:
   redisdata:
   seqdata:

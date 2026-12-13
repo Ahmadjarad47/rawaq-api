@@ -61,4 +61,9 @@ public static class SettingsErrors
     public static Error CommissionInvalid(IReadOnlyList<string> failedRules) =>
         Error.Validation("Settings.CommissionInvalid", "أسعار العمولة غير صحيحة: كل سعر من 0 إلى 999.999 (ثلاث منازل عشرية)، و0 يعني بدون عمولة.")
             .WithExtension("failedRules", failedRules);
+
+    /// <summary>Part 15. Rules: <c>publicPhotoLimit</c> (0 to 10).</summary>
+    public static Error FilesInvalid(IReadOnlyList<string> failedRules) =>
+        Error.Validation("Settings.FilesInvalid", "إعدادات المرفقات غير صحيحة: عدد الصور من الصفحة العامة من 0 إلى 10.")
+            .WithExtension("failedRules", failedRules);
 }

@@ -41,6 +41,8 @@ public static class TopicPermissions
         ["service-tickets"] = "aftersales.view",
         ["reviews"] = "aftersales.view",
         ["holidays"] = "delivery.view",
+        // Part 15: the id of a files event is the OWNER of the attachments (an order, a job...), nothing else; any signed-in user.
+        ["files"] = null,
     };
 
     public static bool IsKnown(string topic) => Table.ContainsKey(topic);

@@ -47,4 +47,7 @@ public static class JobErrors
 
     /// <summary>R20.</summary>
     public static readonly Error NotDeletable = Error.Conflict("Job.NotDeletable", "تُحذف المهمة المخططة أو الفاشلة فقط.");
+
+    /// <summary>R14 (part 15): the settings ask for the customer's signature before a job of this kind is done.</summary>
+    public static readonly Error SignatureRequired = Error.Conflict("Job.SignatureRequired", "لا يمكن إنجاز المهمة قبل توقيع العميل على الاستلام.");
 }

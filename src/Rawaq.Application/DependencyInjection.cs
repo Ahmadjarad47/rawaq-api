@@ -191,6 +191,17 @@ public static class DependencyInjection
         services.AddScoped<Abstractions.Operations.ITechnicianTeams, Features.Operations.Teams.Common.TechnicianTeams>();
         services.AddScoped<Features.Operations.Jobs.Common.JobCardLoader>();
 
+        // Files (part 15): the attachments contract (IAttachments) and the owner access, the public photo uploader, the customer signature check on a done job (IJobCompletionCheck of part 08),
+        // the daily clean-up and the usage counters that keep an order, a customer or a contract project with live attachments from being deleted.
+        services.AddScoped<Abstractions.Files.IAttachments, Features.Files.Common.AttachmentService>();
+        services.AddScoped<Features.Files.Common.OwnerAccess>();
+        services.AddScoped<Features.Files.Public.Common.PublicPhotoUploader>();
+        services.AddScoped<Abstractions.Operations.IJobCompletionCheck, Features.Files.Common.SignatureCompletionCheck>();
+        services.AddScoped<IDailyTask, Features.Files.Common.FilesCleanupTask>();
+        services.AddScoped<IUsageCounter<Order>, Features.Files.Common.AttachmentsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Customer>, Features.Files.Common.AttachmentsPerCustomerCounter>();
+        services.AddScoped<IUsageCounter<Domain.Sales.ContractProject>, Features.Files.Common.AttachmentsPerProjectCounter>();
+
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();
 
