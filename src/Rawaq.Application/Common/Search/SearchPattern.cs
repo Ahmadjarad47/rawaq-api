@@ -20,8 +20,14 @@ public static class SearchPattern
     public static bool IsUsable(string? q) => q is not null && q.Trim().Length >= MinLength;
 
     /// <summary><c>%text%</c> with <c>\</c>, <c>%</c> and <c>_</c> escaped.</summary>
-    public static string Contains(string text) =>
-        "%" + text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+    public static string Contains(string text) => "%" + Escape(text) + "%";
+
+    /// <summary><c>text%</c> with <c>\</c>, <c>%</c> and <c>_</c> escaped (spec 14: the prefix rank).</summary>
+    public static string StartsWith(string text) => Escape(text) + "%";
+
+    /// <summary>The text with the LIKE wildcards and the escape character escaped.</summary>
+    public static string Escape(string text) =>
+        text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     /// <summary>The <c>%digits%</c> pattern when the query has enough digits to be a phone search; otherwise null.</summary>
     public static string? PhoneContains(string q)

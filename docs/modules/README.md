@@ -20,7 +20,11 @@
 | 11 | مساعد الإدارة الذكي (Claude) | [11-assistant.md](11-assistant.md) | `assistant` | مبني — بانتظار التسليم (المفتاح لاحقاً) |
 | 12 | بيانات التخطيط لمحرك موعد التسليم | [12-planning.md](12-planning.md) | — (تعديلات على `masterdata` و`inventory` و`catalog`) | مُسلَّم |
 | 13 | المستندات المصمّمة (فاتورة وإيصال PDF، وExcel) | [13-documents.md](13-documents.md) | — (تعديلات على `sales` و`masterdata`) | مُسلَّم |
+<<<<<<< HEAD
 | 16 | شاشة الفرق، تقويم التوصيل والتركيب، وبطاقة الشغل QR | [16-teams-calendar.md](16-teams-calendar.md) | `operations` (`holidays` + أعمدة `teams`/`team_members`) | مُسلَّم |
+=======
+| 14 | البحث الشامل ولوحة الأوامر (Ctrl+K) | [14-search.md](14-search.md) | — (فهارس trigram وتطبيع البحث) | مُسلَّم |
+>>>>>>> part/14
 | 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | مُسلَّم |
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | مُسلَّم |
 | 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | مُسلَّم |
@@ -57,11 +61,15 @@
 | `IOrderStageObserver` | 06 (أدخله 19) | 19، 25، 27 | `OnStageChangedAsync(Order, StageMove, ct)` بعد تغيّر المرحلة فعلاً، بنفس معاملة `IOrderStageService`، بدون `SaveChanges` |
 | `IServiceTicketStats` | 19 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamServiceStats(TeamId, InstalledUnits, Tickets, InWarrantyTickets)` |
 | `IReviewStats` | 25 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamReviewStats(TeamId, Count, Average)`: متوسط التقييم لكل فريق تركيب |
+<<<<<<< HEAD
 | `IOrderCreatedObserver` | 27 | 27 (رسالة رابط التتبّع) | `OnOrderCreatedAsync(Order, ct)` بيناديه إنشاء الطلب وتحويل العرض (05) بعد `db.Orders.Add`، بنفس المعاملة وبدون `SaveChanges`؛ العميل ممكن يكون جديد بنفس المعاملة (اقرأ `Local` أول) |
 | `IJobScheduleObserver` | 27 | 27 (رسالة موعد التوصيل/التركيب) | `OnJobScheduledAsync(Job, ct)` بيناديه إنشاء وتعديل المهمة (08) قبل الحفظ، بنفس المعاملة وبدون `SaveChanges`؛ بينادى مع كل تعديل فلازم يكون idempotent (dedupe) |
 | `IPublicSiteLinks.Track` | 27 | 27 | `{BaseUrl}/track/{token}` (إضافة على عقد 19) |
 | `ITechnicianTeams` | 16 | 17 | `TeamIdsAsync(userId, ct)` ← معرّفات الفرق **الفعّالة** اللي المستخدم عضو فيها (`team_members.user_id`). مهام الفني = `jobs.team_id` منها، وزياراته = `service_tickets` (`scheduled`/`done`) `team_id` منها |
 | `IPublicSiteLinks.TechJob(jobId)` | 16 (على عقد 19) | 16، 17 | `{PublicSite:BaseUrl}/tech/jobs/{jobId}`: رابط QR بطاقة الشغل؛ 17 بيخدم المسار بعد الدخول |
+=======
+| `ISearchSource` | 14 | 14 (وأي جزء بيضيف مجموعة للبحث الشامل) | مجموعة وحدة من `GET /search`: `Type` (اسم المجموعة)، `Permission` (مفتاح العرض)، `Order`، `FindAsync(SearchTerms, take, ct)` ← `SearchHit[]` مرتّبة (مطابق، يبدأ، يحتوي)؛ تسجيلات متعددة `Scoped` |
+>>>>>>> part/14
 
 **عدّادات الاستعمال المسجّلة:**
 | الهدف | المصدر (الجزء) |

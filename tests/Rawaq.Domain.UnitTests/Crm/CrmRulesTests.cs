@@ -70,7 +70,16 @@ public sealed class CrmRulesTests
     [Fact]
     public void R9_the_normalisation_is_the_same_translation_the_database_column_uses()
     {
-        Assert.Equal("translate(lower(name), 'أإآٱىة', 'اااايه')", ArabicSearch.SqlTranslate("name"));
+        Assert.Equal("translate(lower(name), 'أإآٱىة" + ArabicSearch.Removed + "', 'اااايه')", ArabicSearch.SqlTranslate("name"));
         Assert.Equal(ArabicSearch.From.Length, ArabicSearch.To.Length);
     }
+
+    [Theory]
+    [InlineData("أَحْمَد", "احمد")]
+    [InlineData("محمّد", "محمد")]
+    [InlineData("احـــمد", "احمد")]
+    [InlineData("رَحْمٰن", "رحمن")]
+    [InlineData("مُصْطَفَى", "مصطفي")]
+    public void Spec14_R5_the_tashkeel_the_dagger_alef_and_the_tatweel_are_removed(string text, string expected) =>
+        Assert.Equal(expected, ArabicSearch.Normalize(text));
 }
