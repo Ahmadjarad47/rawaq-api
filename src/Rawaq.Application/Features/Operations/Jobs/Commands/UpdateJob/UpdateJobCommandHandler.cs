@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Operations;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Features.Operations.Jobs.Common;
 using Rawaq.Domain.Common;
@@ -7,7 +8,7 @@ using Rawaq.Domain.Operations;
 
 namespace Rawaq.Application.Features.Operations.Jobs.Commands.UpdateJob;
 
-internal sealed class UpdateJobCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork) : ICommandHandler<UpdateJobCommand, JobResponse>
+internal sealed class UpdateJobCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IEnumerable<IJobScheduleObserver> observers) : ICommandHandler<UpdateJobCommand, JobResponse>
 {
     public async ValueTask<Result<JobResponse>> Handle(UpdateJobCommand command, CancellationToken cancellationToken)
     {
@@ -43,6 +44,12 @@ internal sealed class UpdateJobCommandHandler(IApplicationDbContext db, IUnitOfW
         if (job.Update(draft) is { IsFailure: true } failed)
         {
             return failed.Error;
+        }
+
+        // Part 27: a moved visit can mean a new customer message; the observers add their rows to this save.
+        foreach (var observer in observers)
+        {
+            await observer.OnJobScheduledAsync(job, cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

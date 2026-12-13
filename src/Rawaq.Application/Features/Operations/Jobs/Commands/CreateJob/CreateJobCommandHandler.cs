@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Operations;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Features.Operations.Jobs.Common;
 using Rawaq.Application.Features.Sales.Orders.Common;
@@ -9,7 +10,8 @@ using Rawaq.Domain.Sales;
 
 namespace Rawaq.Application.Features.Operations.Jobs.Commands.CreateJob;
 
-internal sealed class CreateJobCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks) : ICommandHandler<CreateJobCommand, JobResponse>
+internal sealed class CreateJobCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, IEnumerable<IJobScheduleObserver> observers)
+    : ICommandHandler<CreateJobCommand, JobResponse>
 {
     public async ValueTask<Result<JobResponse>> Handle(CreateJobCommand command, CancellationToken cancellationToken)
     {
@@ -60,6 +62,13 @@ internal sealed class CreateJobCommandHandler(IApplicationDbContext db, IUnitOfW
         }
 
         db.Jobs.Add(created.Value);
+
+        // Part 27: the parts that react to a booked visit (the customer message of the tracking page) add their rows to this save.
+        foreach (var observer in observers)
+        {
+            await observer.OnJobScheduledAsync(created.Value, cancellationToken);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await JobReader.LoadAsync(db, created.Value.Id, cancellationToken) ?? throw new InvalidOperationException("The job that was just saved is missing.");
     }

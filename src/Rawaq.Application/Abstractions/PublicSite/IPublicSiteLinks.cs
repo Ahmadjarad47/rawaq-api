@@ -14,4 +14,7 @@ public interface IPublicSiteLinks
 
     /// <summary>The public review page: <c>{BaseUrl}/review/{token}</c> (part 25).</summary>
     string Review(string token);
+
+    /// <summary>The public order tracking page: <c>{BaseUrl}/track/{token}</c> (part 27).</summary>
+    string Track(string token);
 }

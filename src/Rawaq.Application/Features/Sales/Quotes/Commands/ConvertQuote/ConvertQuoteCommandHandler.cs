@@ -20,7 +20,8 @@ internal sealed class ConvertQuoteCommandHandler(
     ICustomerPhoneMatcher phones,
     IOrderNumbers numbers,
     IActivityLog activity,
-    IClock clock) : ICommandHandler<ConvertQuoteCommand, ConvertQuoteResponse>
+    IClock clock,
+    IEnumerable<IOrderCreatedObserver> observers) : ICommandHandler<ConvertQuoteCommand, ConvertQuoteResponse>
 {
     private const string NewCustomerType = "individual";
     private const int DefaultLeadDays = 14;
@@ -108,6 +109,13 @@ internal sealed class ConvertQuoteCommandHandler(
 
         db.Orders.Add(order.Value);
         activity.Write(ActivityKind.Order, ActivityTexts.OrderFromQuote(order.Value.No, quote.No), new ActivitySubject("orders", order.Value.Id, order.Value.No));
+
+        // Part 27: the parts that react to a new order (the tracking link message) add their rows to this save.
+        foreach (var observer in observers)
+        {
+            await observer.OnOrderCreatedAsync(order.Value, cancellationToken);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new ConvertQuoteResponse(quote.Id, quote.No, order.Value.Id, order.Value.No, customer.Id, created, wasExpired, quote.Version);
     }

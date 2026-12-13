@@ -24,4 +24,7 @@ public static class TrackingErrors
 
     /// <summary>R18: the template of the link message is switched off.</summary>
     public static readonly Error TemplateInactive = Error.Conflict("Tracking.TemplateInactive", "قالب رسالة رابط التتبّع موقوف من شاشة القوالب.");
+
+    /// <summary>R18: the edited template makes the message longer than a message may be (spec 18 R8), 422.</summary>
+    public static readonly Error MessageTooLong = Error.Failure("Tracking.MessageTooLong", "نص رسالة رابط التتبّع أطول من المسموح بعد تعديل القالب.");
 }
