@@ -128,6 +128,23 @@ public sealed partial class AppSettings : AuditableEntity
 
     public CommissionSettings Commission => new(CommissionDeliveryPerJob, CommissionInstallationPerJob);
 
+    /// <summary>Part 27: the tracking link message when an order is created.</summary>
+    public bool TrackingMsgCreated { get; private set; } = true;
+
+    /// <summary>Part 27: the "your order is ready" message (stage 3).</summary>
+    public bool TrackingMsgReady { get; private set; } = true;
+
+    /// <summary>Part 27: the message when a delivery or an installation is booked or moved.</summary>
+    public bool TrackingMsgScheduled { get; private set; } = true;
+
+    /// <summary>Part 27: the "installed" message with the warranty links (stage 5).</summary>
+    public bool TrackingMsgInstalled { get; private set; } = true;
+
+    /// <summary>Part 27: whether the public tracking page shows the payment state and the remaining amount.</summary>
+    public bool TrackingShowBalance { get; private set; } = true;
+
+    public TrackingSettings Tracking => new(TrackingMsgCreated, TrackingMsgReady, TrackingMsgScheduled, TrackingMsgInstalled, TrackingShowBalance);
+
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
     public ContactInfo Contact => new(ContactPhone, ContactWhatsapp, ContactEmail);
@@ -563,6 +580,14 @@ public sealed partial class AppSettings : AuditableEntity
 
         WorkingDays = [.. production.WorkingDays.Order().Select(d => (short)d)];
         HoursPerDay = production.HoursPerDay;
+        return Result.Success();
+    }
+
+    /// <summary>Part 27: the tracking switches; every combination is valid.</summary>
+    public Result UpdateTracking(TrackingSettings tracking)
+    {
+        (TrackingMsgCreated, TrackingMsgReady, TrackingMsgScheduled, TrackingMsgInstalled, TrackingShowBalance) =
+            (tracking.MsgCreated, tracking.MsgReady, tracking.MsgScheduled, tracking.MsgInstalled, tracking.ShowBalance);
         return Result.Success();
     }
 

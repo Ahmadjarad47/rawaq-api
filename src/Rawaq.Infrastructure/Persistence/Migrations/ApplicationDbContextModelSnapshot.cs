@@ -2774,6 +2774,36 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("setup_minutes_per_order");
 
+                    b.Property<bool>("TrackingMsgCreated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_created");
+
+                    b.Property<bool>("TrackingMsgInstalled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_installed");
+
+                    b.Property<bool>("TrackingMsgReady")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_ready");
+
+                    b.Property<bool>("TrackingMsgScheduled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_scheduled");
+
+                    b.Property<bool>("TrackingShowBalance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_show_balance");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -4754,6 +4784,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("total");
 
+                    b.Property<string>("TrackingToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("tracking_token")
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -4790,6 +4826,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_orders_project_id")
                         .HasFilter("project_id IS NOT NULL");
 
+                    b.HasIndex("TrackingToken")
+                        .IsUnique()
+                        .HasDatabaseName("ux_orders_tracking_token")
+                        .HasFilter("tracking_token IS NOT NULL");
+
                     b.HasIndex("CustomerId", "OrderDate")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_orders_customer_id_order_date");
@@ -4824,6 +4865,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_orders_status_stage", "(status <> 'pending' OR stage = 0) AND (status <> 'completed' OR stage = 5) AND (stage <> 5 OR status IN ('completed','cancelled'))");
 
                             t.HasCheckConstraint("ck_orders_totals", "total >= 0 AND paid >= 0 AND paid <= total AND door_count >= 0");
+
+                            t.HasCheckConstraint("ck_orders_tracking_token", "tracking_token IS NULL OR tracking_token ~ '^[0-9a-f]{32}$'");
                         });
                 });
 
@@ -4970,6 +5013,41 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_order_payments_amount", "amount > 0");
 
                             t.HasCheckConstraint("ck_order_payments_method", "method IN ('cash','knet','transfer','cheque')");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderStageEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<short>("FromStage")
+                        .HasColumnType("smallint")
+                        .HasColumnName("from_stage");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<short>("ToStage")
+                        .HasColumnType("smallint")
+                        .HasColumnName("to_stage");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_stage_events");
+
+                    b.HasIndex("OrderId", "At")
+                        .HasDatabaseName("ix_order_stage_events_order_at");
+
+                    b.ToTable("order_stage_events", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_order_stage_events_stages", "from_stage BETWEEN 0 AND 5 AND to_stage BETWEEN 0 AND 5 AND from_stage <> to_stage");
                         });
                 });
 
@@ -5937,6 +6015,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_payments_orders_order_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderStageEvent", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_stage_events_orders_order_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Sales.Quote", b =>

@@ -90,6 +90,11 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.GoogleReviewUrl).HasMaxLength(ReviewSettings.MaxUrlLength);
         builder.Property(s => s.CommissionDeliveryPerJob).HasPrecision(10, 3).HasDefaultValue(0m);
         builder.Property(s => s.CommissionInstallationPerJob).HasPrecision(10, 3).HasDefaultValue(0m);
+        builder.Property(s => s.TrackingMsgCreated).HasDefaultValue(true);
+        builder.Property(s => s.TrackingMsgReady).HasDefaultValue(true);
+        builder.Property(s => s.TrackingMsgScheduled).HasDefaultValue(true);
+        builder.Property(s => s.TrackingMsgInstalled).HasDefaultValue(true);
+        builder.Property(s => s.TrackingShowBalance).HasDefaultValue(true);
 
         // A small value that is always read whole, never queried inside: a json array of {w, h}.
         builder.Property(s => s.Presets)
