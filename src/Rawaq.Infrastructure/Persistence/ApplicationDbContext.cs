@@ -122,6 +122,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
+    public DbSet<FieldNote> FieldNotes => Set<FieldNote>();
+
+    public DbSet<TechRequest> TechRequests => Set<TechRequest>();
+
     public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 
     public void RunAfterCommit(Func<Task> work) => _afterCommit.Add(work);
