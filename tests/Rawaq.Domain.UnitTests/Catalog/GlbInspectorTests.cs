@@ -297,6 +297,63 @@ public sealed class GlbInspectorTests
         Assert.Equal(0, Inspect(json).Value.Triangles);
     }
 
+    /// <summary>Review fix: every primitive points at the last accessor; the time must stay linear in the file size.</summary>
+    [Fact]
+    public void Many_primitives_on_the_last_accessor_finish_quickly()
+    {
+        const int n = 50_000;
+        var json = new StringBuilder("{\"asset\":{\"version\":\"2.0\"},\"accessors\":[");
+        json.AppendJoin(',', Enumerable.Repeat("{\"count\":2}", n));
+        json.Append("],\"meshes\":[{\"primitives\":[");
+        json.AppendJoin(',', Enumerable.Repeat($"{{\"indices\":{n - 1}}}", n));
+        json.Append("]}]}");
+        var glb = GlbBuilder.BuildRaw(Encoding.UTF8.GetBytes(json.ToString()));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = Inspect(glb);
+        watch.Stop();
+
+        Assert.Equal(0, result.Value.Triangles);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+    }
+
+    /// <summary>Review fix: refusing duplicate names must not cost O(n²) on an object with very many properties.</summary>
+    [Fact]
+    public void Object_with_many_properties_finishes_quickly()
+    {
+        var json = new StringBuilder("{\"asset\":{\"version\":\"2.0\"},\"extras\":{");
+        json.AppendJoin(',', Enumerable.Range(0, 200_000).Select(i => $"\"p{i}\":0"));
+        json.Append("}}");
+        var glb = GlbBuilder.BuildRaw(Encoding.UTF8.GetBytes(json.ToString()));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = Inspect(glb);
+        watch.Stop();
+
+        Assert.True(result.IsSuccess);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+    }
+
+    /// <summary>Review fix: every image points at the last buffer view; the time must stay linear in the file size.</summary>
+    [Fact]
+    public void Many_images_on_the_last_buffer_view_finish_quickly()
+    {
+        const int n = 50_000;
+        var json = new StringBuilder("{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}],\"bufferViews\":[");
+        json.AppendJoin(',', Enumerable.Repeat("{\"buffer\":0,\"byteLength\":4}", n));
+        json.Append("],\"images\":[");
+        json.AppendJoin(',', Enumerable.Repeat($"{{\"bufferView\":{n - 1},\"mimeType\":\"image/png\"}}", n));
+        json.Append("]}");
+        var glb = GlbBuilder.BuildRaw(Encoding.UTF8.GetBytes(json.ToString()), new byte[4]);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = Inspect(glb);
+        watch.Stop();
+
+        Assert.Equal(n, result.Value.Images.Count);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+    }
+
     [Fact]
     public void Accessor_index_out_of_range_is_bad_json()
     {

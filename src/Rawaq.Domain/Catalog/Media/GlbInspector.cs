@@ -272,7 +272,7 @@ public static class GlbInspector
             return BadJson;
         }
 
-        var accessorCount = accessors.GetArrayLength();
+        var counts = ReadAccessorCounts(accessors);
         long total = 0;
         foreach (var mesh in meshes.EnumerateArray())
         {
@@ -285,27 +285,21 @@ public static class GlbInspector
             {
                 if (primitive.ValueKind != JsonValueKind.Object
                     || !TryInteger(primitive, "mode", out var mode)
-                    || !TryIndex(primitive, "indices", accessorCount, out var accessor))
+                    || !TryIndex(primitive, "indices", counts.Length, out var accessor))
                 {
                     return BadJson;
                 }
 
                 if (accessor is null && primitive.TryGetProperty("attributes", out var attributes)
-                    && (attributes.ValueKind != JsonValueKind.Object || !TryIndex(attributes, "POSITION", accessorCount, out accessor)))
+                    && (attributes.ValueKind != JsonValueKind.Object || !TryIndex(attributes, "POSITION", counts.Length, out accessor)))
                 {
                     return BadJson;
                 }
 
-                long count = 0;
-                if (accessor is int index)
+                var count = accessor is int index ? counts[index] : 0;
+                if (count < 0)
                 {
-                    var item = accessors[index];
-                    if (item.ValueKind != JsonValueKind.Object || !TryInteger(item, "count", out var declared) || declared is null)
-                    {
-                        return BadJson;
-                    }
-
-                    count = declared.Value;
+                    return BadJson;
                 }
 
                 var added = (mode ?? TrianglesMode) switch
@@ -338,6 +332,7 @@ public static class GlbInspector
             return BadJson;
         }
 
+        var ranges = ReadViewRanges(views, buffers.GetArrayLength(), binStart, binLength);
         foreach (var image in images.EnumerateArray())
         {
             if (!image.TryGetProperty("mimeType", out var mime) || mime.ValueKind != JsonValueKind.String
@@ -346,21 +341,56 @@ public static class GlbInspector
                 return TextureType;
             }
 
-            if (!TryIndex(image, "bufferView", views.GetArrayLength(), out var viewIndex) || viewIndex is not int v
-                || views[v] is not { ValueKind: JsonValueKind.Object } view
-                || !TryIndex(view, "buffer", buffers.GetArrayLength(), out var buffer) || buffer != 0
-                || !TryInteger(view, "byteOffset", out var offset)
-                || !TryInteger(view, "byteLength", out var length) || length is null
-                || binStart < 0
-                || (offset ?? 0) > binLength || length.Value > binLength - (offset ?? 0))
+            if (!TryIndex(image, "bufferView", ranges.Length, out var viewIndex) || viewIndex is not int v || ranges[v] is not { } range)
             {
                 return BadJson;
             }
 
-            found.Add(new GlbImage(mime.GetString()!, binStart + (int)(offset ?? 0), (int)length.Value));
+            found.Add(new GlbImage(mime.GetString()!, range.Offset, range.Length));
         }
 
         return null;
+    }
+
+    // JsonElement's array indexer walks the array from its start, so a hostile file pointing thousands of primitives or images
+    // at the last entry would cost O(n²). The two readers below walk each array once; the callers then index plain arrays.
+
+    /// <summary>Each accessor's declared <c>count</c>, or -1 when the accessor is malformed (an error only once it is used).</summary>
+    private static long[] ReadAccessorCounts(JsonElement accessors)
+    {
+        var counts = new long[accessors.GetArrayLength()];
+        var i = 0;
+        foreach (var accessor in accessors.EnumerateArray())
+        {
+            counts[i++] = accessor.ValueKind == JsonValueKind.Object && TryInteger(accessor, "count", out var count) && count is { } value
+                ? value
+                : -1;
+        }
+
+        return counts;
+    }
+
+    /// <summary>
+    /// Each buffer view as a range of the whole GLB, or null when it is malformed, not on buffer 0 or not inside the BIN chunk
+    /// (an error only once an image uses it).
+    /// </summary>
+    private static (int Offset, int Length)?[] ReadViewRanges(JsonElement views, int bufferCount, int binStart, int binLength)
+    {
+        var ranges = new (int Offset, int Length)?[views.GetArrayLength()];
+        var i = 0;
+        foreach (var view in views.EnumerateArray())
+        {
+            ranges[i++] = view.ValueKind == JsonValueKind.Object
+                && TryIndex(view, "buffer", bufferCount, out var buffer) && buffer == 0
+                && TryInteger(view, "byteOffset", out var offset)
+                && TryInteger(view, "byteLength", out var length) && length is { } size
+                && binStart >= 0
+                && (offset ?? 0) <= binLength && size <= binLength - (offset ?? 0)
+                ? (binStart + (int)(offset ?? 0), (int)size)
+                : null;
+        }
+
+        return ranges;
     }
 
     private static uint ReadUInt32(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[at..]);
