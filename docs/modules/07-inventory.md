@@ -141,7 +141,7 @@
 | R14 | انتقالات أمر الشراء المسموحة فقط: `draft→sent`، `draft→cancelled`، `sent→received`، `sent→cancelled` | `PurchaseOrder.InvalidTransition` (409) |
 | R15 | الإرسال يتطلب مورداً غير فارغ و≥1 سطر | `PurchaseOrder.SupplierRequired` / `PurchaseOrder.NoLines` (422) |
 | R16 | التعديل للمسودة فقط؛ الحذف للمسودة أو الملغى فقط | `PurchaseOrder.NotEditable` / `PurchaseOrder.NotDeletable` (409) |
-| R17 | **الاستلام** (sent→received): يقفل الأصناف (R6)، حركة `in` لكل سطر (`ref = no`، مصدر `po-receive`)، `received_at`. لا يغيّر تكلفة الصنف | — |
+| R17 | **الاستلام** (sent→received): يقفل الأصناف (R6)، حركة `in` لكل سطر (`ref = no`، مصدر `po-receive`)، `received_at`. **تكلفة الصنف (من الجزء 23، R10 هناك):** إذا إعداد `cost_from_receipt` مفعّل (الافتراضي `true`، `PUT /settings/margin`)، كل سطر `unit_cost` تبعه أكبر من 0 ومختلف عن `cost` الصنف بيصير هو `cost` الصنف (آخر سعر شراء، مش متوسط مرجّح)، حتى لو الصنف معطّل، وبينكتب سطر `inventory.cost_changes` (القديم والجديد، مصدر `po-receive`، id ورقم الأمر، المستخدم) بنفس المعاملة؛ سطر سعره 0 أو بنفس التكلفة ما بيلمسها. بعد الحفظ، تنبيه هامش الربح (23 R11) لكل صنف تغيّرت تكلفته، والرد فيه `costChanged: true`. مع الإعداد مطفي: التكلفة ما بتتغيّر ولا في سطر تاريخ | — |
 | R18 | اقتراح إعادة الطلب لكل صنف فعّال `qty <= min_qty`: `need = max(2·min − qty, 0)`؛ مع `includeBom=true` يُدمج عجز BOM للطلبات الفعّالة (`Σ qty × qtyPerDoor × (1+waste%)` − الرصيد) بأخذ **الأكبر** لكل صنف (`mergeShortages`)؛ ثم يُطرح "قيد الطلب" (أسطر الأوامر `draft`+`sent`)، ويُقرَّب لأعلى (`ceil`)، ويُتجاهل ≤0، ويُجمَّع حسب `btrim(supplier)` (بدون مورد ⇒ `''`)، `unit_cost = cost` الحالي | — |
 | R19 | تطبيق الاقتراحات يعيد الحساب على الخادم (لا يثق بالعميل) وينشئ مسودة لكل مورد بأرقام متتالية، `expected_date = اليوم + 7` | `PurchaseOrder.NothingToSuggest` (422) |
 | R20 | كل الأوامر التي تلمس أكثر من aggregate (`PostStockMove`، `CreateStockItem` مع رصيد، `IssueVoucher`، `CancelVoucher`، `ReceivePurchaseOrder`، `ApplyReorderSuggestions`، `CreateVoucher` مع `issueNow`) تنفّذ `ITransactionalCommand` | — |
@@ -177,7 +177,7 @@
 | `POST /api/v1/purchase-orders` | `purchasing.create` | `{ supplier, date, expectedDate, notes?, lines:[{itemId, qty, unitCost}] }` | 201 | يبدأ `draft` |
 | `PUT /api/v1/purchase-orders/{id}` | `purchasing.edit` | نفسه | 200 | `If-Match`، R16 |
 | `POST /api/v1/purchase-orders/{id}/send` | `purchasing.approve` | — | 200 | `If-Match`، R14–R15 |
-| `POST /api/v1/purchase-orders/{id}/receive` | `purchasing.edit` | — | 200 | `If-Match`، R17 |
+| `POST /api/v1/purchase-orders/{id}/receive` | `purchasing.edit` | — | 200 (`PoResponse` + `costChanged` من 23) | `If-Match`، R17 |
 | `POST /api/v1/purchase-orders/{id}/cancel` | `purchasing.edit` | — | 200 | `If-Match`، R14 |
 | `DELETE /api/v1/purchase-orders/{id}` | `purchasing.delete` | — | 204 | `If-Match`، R16 |
 | `GET /api/v1/purchase-orders/suggestions` | `purchasing.view` | `?includeBom=false` | `[{ supplier, lines:[{itemId, itemName, unit, qty, unitCost, reason: low\|bom}], total }]` | R18، مرتبة بالمورد |
@@ -211,6 +211,7 @@
 - **S7.15** `POST /vouchers` مع `issueNow=true` وعجز ⇒ 422 ولا سند محفوظ ولا رقم مستهلك ظاهر.
 - **S7.16** أرقام ISS و PO متتالية بلا تكرار تحت 20 طلب متزامن.
 - **S7.17** أمر شراء: `draft→received` مباشرة ⇒ 409؛ إرسال بمورد فارغ ⇒ 422؛ `sent→received` ⇒ حركات `in` وارتفاع الأرصدة.
+- **S7.17b** (من الجزء 23) استلام أمر سعر سطره غير تكلفة الصنف مع `costFromReceipt=true` ⇒ `cost` الصنف صار سعر السطر وسطر `cost_changes` بمصدر `po-receive` ورقم الأمر و`costChanged:true`؛ مع `false` ⇒ التكلفة ما تغيّرت ولا في سطر (R17). الاختباران بأسماء الجزء 23: `S23_3_…` و`S23_4_…` (`tests/Rawaq.IntegrationTests/MarginWatch/CostChangeTests.cs`).
 - **S7.18** حذف أمر `sent` ⇒ 409؛ حذف `cancelled` ⇒ 204.
 - **S7.19** الاقتراحات على البذرة: k9 حاجته `max(300−55,0)=245` ناقص 250 قيد الطلب (PO-0002) ⇒ لا يظهر؛ k4 `300−0=300` ناقص 300 (PO-0003) ⇒ لا يظهر؛ k6 `240−95=145` ناقص 145 (PO-0003) ⇒ لا يظهر؛ k2 `1000−420=580` ⇒ **الاقتراح الوحيد**، تحت "الخليج للبلاستيك".
 - **S7.20** تطبيق الاقتراحات ⇒ مسودة لكل مورد؛ تطبيق ثانٍ فوراً ⇒ 422 `NothingToSuggest` (الكميات صارت قيد الطلب).
@@ -227,7 +228,7 @@
 - تمييز `on_date` (تاريخ العمل) عن `at` (وقت الترحيل)؛ الدفتر والـ keyset يرتّبان على `at`.
 - `issueNow` في إنشاء السند لدعم "حفظ وصرف" ذرّياً.
 - صلاحيات: الصرف `vouchers.edit` (دور المصنع يصرف اليوم)، إلغاء المصروف `vouchers.approve`؛ إرسال أمر الشراء `purchasing.approve`، الاستلام `purchasing.edit`.
-- الاستلام كامل فقط ولا يغيّر تكلفة الصنف.
+- الاستلام كامل فقط. (كان: «ولا يغيّر تكلفة الصنف» — من الجزء 23 بيغيّرها لسعر السطر إذا `cost_from_receipt` مفعّل، شوف R17 و§10.)
 - الصنف المعطَّل لا يقبل حركات يدوية ولا أسطر سندات جديدة، لكن السندات المصروفة قبله تبقى قابلة للإلغاء.
 - `material_key` بـ CHECK على المفاتيح الـ11 الحالية لمحرك ETA (إضافة مفتاح = migration).
 - الروابط تحت `/api/v1/stock` (الموضوع `stock`) بدل `stock-items`.
@@ -249,3 +250,4 @@
 - **`StockMove`** كيان بدون تدقيق `data` (الدفتر هو السجل) لكن كل حركة حدث `stock-moves` و tag `stock-moves:{itemId}`. تعديل الصنف بالـ qty (حركة) بيطلّع حدث `stock` بنسخة جديدة للـ ETag.
 - **الـ migration:** `Inventory` بيضيف الـ FK `fk_bom_lines_stock_items_stock_item_id` (RESTRICT)؛ على قاعدة فيها بنود BOM بمواد غير موجودة (ما كان ممكن تُقبل إلا والـ reader غير متاح) لازم تُنظَّف قبل الترحيل.
 - **الواجهة (SPA):** `min` ← `minQty`؛ `PoLine.itemId`/`Voucher.lines[].itemId` معرّفات uuid؛ رقم السند/الأمر الآن `no` والمعرّف `id` (uuid)؛ `orderId` بالسند uuid الطلب والرقم `orderNo`؛ `PO.date` ← `date`.
+- **تكلفة الصنف عند الاستلام (تحديث التوثيق، 2026-12-14):** R17 كانت بتقول إن الاستلام «لا يغيّر تكلفة الصنف»، وهالشي تغيّر بالجزء 23 (`ReceivePurchaseOrderCommandHandler` + `CostChangeRecorder` + `MarginAlerts`): مع `cost_from_receipt` (افتراضي مفعّل) سعر السطر الأكبر من 0 والمختلف بيصير تكلفة الصنف، بسطر `cost_changes` مصدره `po-receive`، وتنبيه هامش بعد الحفظ، و`costChanged` بالرد. صحّحنا R17 وقرار «الاستلام كامل فقط» وزدنا S7.17b (مغطّى باختبارات S23.3 وS23.4). توثيق فقط، ما في تغيير كود.
