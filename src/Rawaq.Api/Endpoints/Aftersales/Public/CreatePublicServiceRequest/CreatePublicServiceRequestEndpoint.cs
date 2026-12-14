@@ -26,5 +26,5 @@ internal sealed class CreatePublicServiceRequestEndpoint : IEndpoint
             .RequireRateLimiting(RateLimitPolicies.PublicWrite)
             .WithTags(AftersalesTags.PublicDoors)
             .WithSummary("طلب صيانة من صفحة الباب العامة (مجهول، public-write، 32KB): name وphone وdescription وwebsite (فخ بوتات)")
-            .WithDescription("201 { ticketNo, existing:false }، أو 200 { ticketNo, existing:true } إذا للباب طلب قائم (يُضاف الوصف الجديد إليه)، و204 للفخ. 400 ServiceTicket.Invalid مع failedRules، 409 DoorUnit.OrderCancelled، 404 DoorUnit.NotFound.");
+            .WithDescription("201 { ticketNo, existing:false }، أو 200 { ticketNo, existing:true } إذا للباب طلب قائم (يُضاف الوصف الجديد إليه)، و204 للفخ. 400 ServiceTicket.Invalid مع failedRules، 409 DoorUnit.OrderCancelled، 409 DoorUnit.Inactive (باب موقوف)، 404 DoorUnit.NotFound.");
 }

@@ -12,4 +12,5 @@ internal sealed record DoorUnitListRow(
     DateOnly InstalledOn,
     DateOnly WarrantyEndsOn,
     DateOnly? NextMaintenanceOn,
-    int OpenTickets);
+    int OpenTickets,
+    bool Active);

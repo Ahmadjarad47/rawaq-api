@@ -33,6 +33,6 @@ internal static class DoorUnitReader
         return new DoorUnitResponse(
             u2.Id, u2.Code, u2.OrderId, row.OrderNo, row.CustomerId, row.CustomerName, row.CustomerPhone, u2.LineNo, u2.UnitNo, u2.ProductId, u2.ProductNameAr, u2.ProductNameEn,
             u2.Family, u2.Color, u2.Width, u2.Height, u2.InstalledOn, u2.InstalledByTeamId, teamName, u2.WarrantyMonths, u2.WarrantyEndsOn, u2.WarrantyActive(today),
-            u2.WarrantyDaysLeft(today), u2.NextMaintenanceOn, u2.MaintenanceCycles, u2.Active, links.Door(u2.PublicToken), tickets, u2.Version);
+            u2.WarrantyDaysLeft(today), u2.NextMaintenanceOn, u2.MaintenanceCycles, u2.Active, u2.InactiveReason, u2.InactiveSince, links.Door(u2.PublicToken), tickets, u2.Version);
     }
 }

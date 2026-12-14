@@ -65,6 +65,15 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("height");
 
+                    b.Property<string>("InactiveReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("inactive_reason");
+
+                    b.Property<DateTimeOffset?>("InactiveSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inactive_since");
+
                     b.Property<Guid?>("InstalledByTeamId")
                         .HasColumnType("uuid")
                         .HasColumnName("installed_by_team_id");
@@ -174,6 +183,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("door_units", "aftersales", t =>
                         {
+                            t.HasCheckConstraint("ck_door_units_inactive", "(active AND inactive_reason IS NULL AND inactive_since IS NULL) OR (NOT active AND inactive_reason IS NOT NULL AND inactive_since IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_door_units_line_unit", "line_no >= 1 AND unit_no >= 1");
 
                             t.HasCheckConstraint("ck_door_units_maintenance_cycles", "maintenance_cycles >= 0");

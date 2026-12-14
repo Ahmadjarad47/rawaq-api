@@ -32,7 +32,7 @@ internal sealed class TeamPerformanceLoader(IApplicationDbContext db, IRawSql sq
 
     public async Task<TeamPerformanceResponse> LoadAsync(DateOnly from, DateOnly to, TeamKind? kind, bool commissionVisible, DateOnly today, CancellationToken cancellationToken)
     {
-        var done = (await sql.QueryAsync<TeamDoneRow>(DoneStatement, [KuwaitDays.StartOf(from), KuwaitDays.EndOf(to)], cancellationToken)).ToDictionary(r => r.TeamId);
+        var done = await DoneByTeamAsync(from, to, cancellationToken);
         var planned = (await sql.QueryAsync<TeamPlannedRow>(PlannedStatement, [from, to], cancellationToken)).ToDictionary(r => r.TeamId);
 
         var teams = db.Teams.AsNoTracking();
@@ -98,6 +98,13 @@ internal sealed class TeamPerformanceLoader(IApplicationDbContext db, IRawSql sq
             Total([.. rows.Where(r => r.Kind == TeamKind.Installation)], workDays, commissionVisible));
         return new TeamPerformanceResponse(from, to, workDays, commissionVisible, rows, totals);
     }
+
+    /// <summary>
+    /// R3, R4: the done jobs and the on-time ones of every team that finished a job in <paramref name="from"/>..<paramref name="to"/> (Kuwait days), one grouped statement. The report uses it, and so does the
+    /// calendar of part 16 for the on-time share on its team lanes (the same numbers as the report for the same period).
+    /// </summary>
+    public async Task<Dictionary<Guid, TeamDoneRow>> DoneByTeamAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        (await sql.QueryAsync<TeamDoneRow>(DoneStatement, [KuwaitDays.StartOf(from), KuwaitDays.EndOf(to)], cancellationToken)).ToDictionary(r => r.TeamId);
 
     private static TeamPerformanceTotal Total(IReadOnlyList<TeamPerformanceRow> rows, int workDays, bool commissionVisible)
     {

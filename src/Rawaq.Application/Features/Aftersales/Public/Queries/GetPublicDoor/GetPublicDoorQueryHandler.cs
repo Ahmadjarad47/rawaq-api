@@ -20,7 +20,7 @@ internal sealed class GetPublicDoorQueryHandler(IApplicationDbContext db, IClock
 
         var token = query.Token;
         var row = await (from u in db.DoorUnits.AsNoTracking()
-                         where u.PublicToken == token && u.Active
+                         where u.PublicToken == token
                          join o in db.Orders.AsNoTracking() on u.OrderId equals o.Id
                          select new
                          {
@@ -37,6 +37,7 @@ internal sealed class GetPublicDoorQueryHandler(IApplicationDbContext db, IClock
                              u.WarrantyMonths,
                              u.WarrantyEndsOn,
                              u.NextMaintenanceOn,
+                             u.Active,
                              Cancelled = o.Status == OrderStatus.Cancelled,
                          }).FirstOrDefaultAsync(cancellationToken);
         if (row is null)
@@ -60,9 +61,10 @@ internal sealed class GetPublicDoorQueryHandler(IApplicationDbContext db, IClock
             row.Height,
             row.InstalledOn,
             new PublicDoorWarranty(row.WarrantyMonths, row.WarrantyEndsOn, today <= row.WarrantyEndsOn, Math.Max(0, row.WarrantyEndsOn.DayNumber - today.DayNumber)),
-            row.NextMaintenanceOn,
+            row.Active ? row.NextMaintenanceOn : null,
             ticket,
-            !row.Cancelled,
-            contact);
+            row.Active && !row.Cancelled,
+            contact,
+            row.Active);
     }
 }
