@@ -1,0 +1,117 @@
+### الجزء 17: تطبيق الفني (PWA)
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: مين أنا، الأجندة، المهمة، القياسات (قراءة): delivery.view · حالة المهمة، الملاحظة، إنشاء/تعديل/تقديم قياس: delivery.edit ·
+### الزيارة: delivery.view + aftersales.view · إنجاز الزيارة وملاحظتها: delivery.view + aftersales.edit. ما في مفاتيح جديدة؛ دور technician (16) بيغطّي الكل.
+### النطاق دايماً فرق المتصل (team_members.user_id): مهمة/زيارة/قياس برّا النطاق ← 404.
+### كل كتابة بتقبل Idempotency-Key (uuid): نفس المفتاح ← 200 + Idempotent-Replay: true وما بيصير شي مرة تانية.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "bader@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) مين أنا: الفرق الفعّالة المربوط فيها، can، وإعدادات التوقيع (15)
+GET {{api}}/tech/me
+Authorization: Bearer {{token}}
+
+### 2) أجندتي: today / upcoming / recent (من اليوم−7 لليوم+14)، مهام وزيارات
+# @name agenda
+GET {{api}}/tech/agenda
+Authorization: Bearer {{token}}
+
+@jobId = {{agenda.response.body.$.upcoming[0].id}}
+
+### 3) المهمة: العميل وواتساب والخريطة، الأبواب، الصور، التوقيع، allowedStatuses، الملاحظات + ETag
+# @name job
+GET {{api}}/tech/jobs/{{jobId}}
+Authorization: Bearer {{token}}
+
+@jobEtag = {{job.response.headers.ETag}}
+
+### 4) حالة المهمة (If-Match + Idempotency-Key). أعد نفس الطلب ← 200 مع Idempotent-Replay: true
+POST {{api}}/tech/jobs/{{jobId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{jobEtag}}
+Idempotency-Key: 0193c0de-0000-7000-8000-000000000017
+
+{ "status": "on-the-way" }
+
+### 5) ملاحظة ميدانية على المهمة (201؛ نفس المفتاح ← 200 نفس الملاحظة)
+POST {{api}}/tech/jobs/{{jobId}}/notes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: 0193c0de-0000-7000-8000-000000000018
+
+{ "text": "الزبون طلب نركّب باب المطبخ آخر شي" }
+
+### 6) توقيع الزبون على المهمة: رابط 15 متل ما هو (delivery.edit)
+POST {{api}}/files/signatures
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ownerType": "job", "ownerId": "{{jobId}}", "signerName": "منى الحربي", "signerRole": "customer", "image": "data:image/png;base64,iVBORw0KGgo..." }
+
+### 7) زيارة صيانة لفريقي (aftersales.view؛ بدر دوره installer فما بيشوف زيارات: جرّب بحساب دوره technician) — حط id زيارة من الأجندة (type = visit)
+@visitId = 00000000-0000-0000-0000-000000000000
+# @name visit
+GET {{api}}/tech/visits/{{visitId}}
+Authorization: Bearer {{token}}
+
+### 8) إنجاز الزيارة (aftersales.edit، If-Match): ملاحظة الحل 3..500
+POST {{api}}/tech/visits/{{visitId}}/done
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{visit.response.headers.ETag}}
+Idempotency-Key: 0193c0de-0000-7000-8000-000000000019
+
+{ "resolutionNote": "تم ضبط المفصلات وتزييت القفل", "chargeAmount": null }
+
+### 9) ملاحظة على الزيارة
+POST {{api}}/tech/visits/{{visitId}}/notes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "text": "الزبون راضي" }
+
+### 10) قياساتي: قياسات فرقي أو اللي عملتها (بدون الملغاة)
+GET {{api}}/tech/surveys
+Authorization: Bearer {{token}}
+
+### 11) قياس جديد بدون نت بعدين: idempotent بـ clientId؛ بدون teamId ← أول فريق إلي، والفني ← اسمي. فريق مش إلي ← 422 Tech.TeamNotYours
+# @name survey
+POST {{api}}/tech/surveys
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "clientId": "0193c0de-0000-7000-8000-0000000000a1", "contactName": "أحمد العنزي", "phone": "+965 9955 1234", "address": "قطعة 3، شارع 7، منزل 12", "city": "حولي",
+  "visitDate": "2026-12-20",
+  "openings": [ { "clientId": "0193c0de-0000-7000-8000-0000000000b1", "label": "غرفة نوم 1", "width": 90, "height": 210, "wallDepth": 20, "direction": "left-in", "qty": 1 } ] }
+
+@surveyId = {{survey.response.body.$.id}}
+
+### 12) القياس (ETag)
+GET {{api}}/tech/surveys/{{surveyId}}
+Authorization: Bearer {{token}}
+
+### 13) تعديل المسودة (If-Match + Idempotency-Key)
+PUT {{api}}/tech/surveys/{{surveyId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{survey.response.headers.ETag}}
+Idempotency-Key: 0193c0de-0000-7000-8000-0000000000c1
+
+{ "contactName": "أحمد العنزي", "phone": "+965 9955 1234", "address": "قطعة 3، شارع 7، منزل 12", "city": "حولي", "visitDate": "2026-12-20",
+  "openings": [ { "clientId": "0193c0de-0000-7000-8000-0000000000b1", "label": "غرفة نوم 1", "width": 90, "height": 210, "wallDepth": 20, "direction": "left-in", "qty": 2 } ] }
+
+### 14) تقديم القياس للمكتب (If-Match = ETag رد التعديل)
+POST {{api}}/tech/surveys/{{surveyId}}/submit
+Authorization: Bearer {{token}}
+If-Match: "0"
+Idempotency-Key: 0193c0de-0000-7000-8000-0000000000c2

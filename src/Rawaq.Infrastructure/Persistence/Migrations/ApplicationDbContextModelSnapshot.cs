@@ -3870,6 +3870,70 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Operations.FieldNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("author_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.Property<Guid?>("TicketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_field_notes");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_field_notes_author");
+
+                    b.HasIndex("JobId", "CreatedAt")
+                        .HasDatabaseName("ix_field_notes_job")
+                        .HasFilter("job_id IS NOT NULL");
+
+                    b.HasIndex("TicketId", "CreatedAt")
+                        .HasDatabaseName("ix_field_notes_ticket")
+                        .HasFilter("ticket_id IS NOT NULL");
+
+                    b.ToTable("field_notes", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_field_notes_author_name", "char_length(author_name) BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("ck_field_notes_owner", "num_nonnulls(job_id, ticket_id) = 1");
+
+                            t.HasCheckConstraint("ck_field_notes_text", "char_length(text) BETWEEN 1 AND 500");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Operations.Holiday", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4646,6 +4710,46 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.ToTable("team_members", "operations", t =>
                         {
                             t.HasCheckConstraint("ck_team_members_name", "char_length(name) BETWEEN 1 AND 80");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.TechRequest", b =>
+                {
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("operation");
+
+                    b.Property<Guid?>("ResultId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("result_id");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Key")
+                        .HasName("pk_tech_requests");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_tech_requests_created");
+
+                    b.ToTable("tech_requests", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_tech_requests_operation", "operation IN ('job-status','job-note','visit-done','visit-note','survey-update','survey-submit')");
                         });
                 });
 
@@ -6102,6 +6206,27 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Code")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_outbound_messages_message_templates_template_code");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.FieldNote", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_field_notes_users_author_id");
+
+                    b.HasOne("Rawaq.Domain.Operations.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_field_notes_jobs_job_id");
+
+                    b.HasOne("Rawaq.Domain.Aftersales.ServiceTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_field_notes_service_tickets_ticket_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Operations.Inspection", b =>

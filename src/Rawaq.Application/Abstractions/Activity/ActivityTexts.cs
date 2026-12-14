@@ -107,6 +107,16 @@ public static class ActivityTexts
     /// <summary>A service ticket was closed without a visit (spec 19 R13).</summary>
     public static ActivityText ServiceTicketClosed(string no) => new($"تم إغلاق طلب الصيانة {no}", $"Service request {no} closed");
 
+    /// <summary>A technician wrote a field note on a job (spec 17 R7); the note is cut to 120 characters in the line.</summary>
+    public static ActivityText FieldNoteOnJob(string orderNo, string author, string text) =>
+        new($"ملاحظة ميدانية من {author} على مهمة الطلب {orderNo}: {Cut(text)}", $"Field note by {author} on the job of order {orderNo}: {Cut(text)}");
+
+    /// <summary>A technician wrote a field note on a service visit (spec 17 R7).</summary>
+    public static ActivityText FieldNoteOnVisit(string ticketNo, string author, string text) =>
+        new($"ملاحظة ميدانية من {author} على زيارة الصيانة {ticketNo}: {Cut(text)}", $"Field note by {author} on service visit {ticketNo}: {Cut(text)}");
+
+    private static string Cut(string text) => text.Length <= 120 ? text : text[..119] + "…";
+
     /// <summary>Money as the front end shows it: three decimals, then the currency.</summary>
     public static string Money(decimal amount, string currency) =>
         $"{amount.ToString("0.000", CultureInfo.InvariantCulture)} {currency}";

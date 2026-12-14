@@ -110,6 +110,12 @@ public interface IApplicationDbContext
     /// <summary>Part 15: the attachments of every record (photos, documents, signatures).</summary>
     DbSet<Attachment> Attachments { get; }
 
+    /// <summary>Part 17: the technicians' notes on jobs and visits.</summary>
+    DbSet<FieldNote> FieldNotes { get; }
+
+    /// <summary>Part 17: the idempotency keys of the technician app writes.</summary>
+    DbSet<TechRequest> TechRequests { get; }
+
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;
 }

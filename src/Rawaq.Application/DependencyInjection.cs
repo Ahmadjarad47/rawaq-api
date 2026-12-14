@@ -219,6 +219,14 @@ public static class DependencyInjection
         services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.PurchaseOrderSearchSource>();
         services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.VoucherSearchSource>();
 
+        // Technician app (part 17): the scope of the signed-in technician (their teams), the idempotency keys, the readers of a job and a visit, the field notes and the daily key clean-up.
+        services.AddScoped<Features.Operations.Tech.Common.TechScope>();
+        services.AddScoped<Features.Operations.Tech.Common.TechKeys>();
+        services.AddScoped<Features.Operations.Tech.Common.TechJobReader>();
+        services.AddScoped<Features.Operations.Tech.Common.TechVisitReader>();
+        services.AddScoped<Features.Operations.Tech.Common.FieldNoteWriter>();
+        services.AddScoped<IDailyTask, Features.Operations.Tech.Common.TechRequestsCleanupTask>();
+
         return services;
     }
 }

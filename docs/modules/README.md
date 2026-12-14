@@ -23,6 +23,7 @@
 | 14 | البحث الشامل ولوحة الأوامر (Ctrl+K) | [14-search.md](14-search.md) | — (فهارس trigram وتطبيع البحث) | مُسلَّم |
 | 15 | رفع الملفات والصور والتوقيعات | [15-files.md](15-files.md) | `files` (+ إعدادات `masterdata`) | مُسلَّم |
 | 16 | شاشة الفرق، تقويم التوصيل والتركيب، وبطاقة الشغل QR | [16-teams-calendar.md](16-teams-calendar.md) | `operations` (`holidays` + أعمدة `teams`/`team_members`) | مُسلَّم |
+| 17 | تطبيق الفني (PWA): مهامي وزياراتي، حالة المهمة، الملاحظات، القياس بدون نت | [17-technician-app.md](17-technician-app.md) | `operations` (`field_notes`، `tech_requests`) | مُسلَّم |
 | 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | مُسلَّم |
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | مُسلَّم |
 | 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | مُسلَّم |
@@ -67,7 +68,8 @@
 | `ISearchSource` | 14 | 14 (وأي جزء بيضيف مجموعة للبحث الشامل) | مجموعة وحدة من `GET /search`: `Type` (اسم المجموعة)، `Permission` (مفتاح العرض)، `Order`، `FindAsync(SearchTerms, take, ct)` ← `SearchHit[]` مرتّبة (مطابق، يبدأ، يحتوي)؛ تسجيلات متعددة `Scoped` |
 | `IAttachments` | 15 | 17 (وأي جزء بيرفق ملف) | `ListAsync(owner)`، `CountAsync(owner, kind?)`، `HasSignatureAsync(owner, role)`، `AttachAsync(AttachmentUpload)` ← `AttachmentInfo`. `AttachmentOwner(Type, Id)`؛ **بدون فحص صلاحية** (المستدعي بيفحص صلاحية الصاحب)؛ `AttachAsync` بيفحص النوع والحجم والعدد وبيعالج الصورة وبيكتب الملف وبيعمل `SaveChanges` لحاله |
 | `IFileStore` | 15 | 15 (وأي ملف تاني) | `SaveAsync(key, bytes, type)`، `OpenReadAsync(key)`، `DeleteAsync(key)`؛ قرص محلي افتراضياً (`Files:Local:Root`)، S3 بـ `Files:Provider = s3`؛ المفاتيح من السيرفر بس |
-| `IJobCompletionCheck` | 15 (العقد بـ 08) | 08 (`ChangeJobStatus`) | `CheckAsync(Job, ct)` ← `Result`: كل المسجّلين بينسألوا قبل ما المهمة تصير `done` بنفس المعاملة؛ 15 بيسجّل شرط توقيع العميل (`Job.SignatureRequired` 409) |
+| `IJobCompletionCheck` | 15 (العقد بـ 08) | 08 (`ChangeJobStatus`)، 17 (عبره) | `CheckAsync(Job, ct)` ← `Result`: كل المسجّلين بينسألوا قبل ما المهمة تصير `done` بنفس المعاملة؛ 15 بيسجّل شرط توقيع العميل (`Job.SignatureRequired` 409) |
+| ترويسة `Idempotency-Key` (`TechKeys`) | 17 | 17 (كتابات `/tech/*`) | uuid اختياري على كل كتابة بتطبيق الفني: نفس المفتاح لنفس المستخدم والعملية والهدف ← 200 بالحالة الحالية + `Idempotent-Replay: true` بدون تكرار؛ لشي تاني ← 409 `Tech.KeyReused`؛ بينحفظ بـ `operations.tech_requests` بنفس معاملة الكتابة 30 يوم (`tech-requests-cleanup`) |
 
 **عدّادات الاستعمال المسجّلة:**
 | الهدف | المصدر (الجزء) |
