@@ -18,5 +18,5 @@ internal sealed class GetPublicDoorEndpoint : IEndpoint
             .RequireRateLimiting(RateLimitPolicies.PublicRead)
             .WithTags(AftersalesTags.PublicDoors)
             .WithSummary("صفحة الباب العامة (مجهول، public-read، no-store، noindex): الكود والمنتج والضمان والصيانة الجاية وحالة الطلب الحيّ")
-            .WithDescription("لا سعر ولا اسم عميل ولا هاتفه ولا رقم الطلب. canRequest=false إذا طلب الباب ملغى. رمز غير موجود أو باب غير فعّال: 404 DoorUnit.NotFound.");
+            .WithDescription("لا سعر ولا اسم عميل ولا هاتفه ولا رقم الطلب. canRequest=false إذا طلب الباب ملغى أو الباب موقوف؛ active=false للباب الموقوف (أُزيل أو استُبدل) بدون موعد صيانة. رمز غير موجود: 404 DoorUnit.NotFound.");
 }

@@ -24,12 +24,17 @@ internal sealed class CreatePublicServiceRequestCommandHandler(IApplicationDbCon
 
         var token = command.Token;
         var unit = await (from u in db.DoorUnits.AsNoTracking()
-                          where u.PublicToken == token && u.Active
+                          where u.PublicToken == token
                           join o in db.Orders.AsNoTracking() on u.OrderId equals o.Id
-                          select new { u.Id, u.Code, u.OrderId, OrderNo = o.No, Cancelled = o.Status == OrderStatus.Cancelled }).FirstOrDefaultAsync(cancellationToken);
+                          select new { u.Id, u.Code, u.OrderId, u.Active, OrderNo = o.No, Cancelled = o.Status == OrderStatus.Cancelled }).FirstOrDefaultAsync(cancellationToken);
         if (unit is null)
         {
             return DoorUnitErrors.NotFound;
+        }
+
+        if (!unit.Active)
+        {
+            return DoorUnitErrors.Inactive;
         }
 
         if (unit.Cancelled)
@@ -46,7 +51,14 @@ internal sealed class CreatePublicServiceRequestCommandHandler(IApplicationDbCon
         // Two requests for one door (a double tap) run one after the other, so the second finds the first (one live ticket per door).
         await locks.AcquireAsync("service-door:" + unit.Id, cancellationToken);
         var unitId = unit.Id;
-        var live = await db.ServiceTickets.FirstOrDefaultAsync(t => t.DoorUnitId == unitId && (t.Status == ServiceTicketStatus.Open || t.Status == ServiceTicketStatus.Scheduled), cancellationToken);
+
+        // R22: the door may have been taken out of service while this request waited for the lock.
+        if (!await db.DoorUnits.AsNoTracking().AnyAsync(u => u.Id == unitId && u.Active, cancellationToken))
+        {
+            return DoorUnitErrors.Inactive;
+        }
+
+        var live =await db.ServiceTickets.FirstOrDefaultAsync(t => t.DoorUnitId == unitId && (t.Status == ServiceTicketStatus.Open || t.Status == ServiceTicketStatus.Scheduled), cancellationToken);
         if (live is not null)
         {
             live.AppendNote(command.Description!, clock.Today);

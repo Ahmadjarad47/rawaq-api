@@ -30,10 +30,15 @@ internal sealed class CreateServiceTicketCommandHandler(IApplicationDbContext db
         {
             // One live ticket per door: two requests for one door run one after the other, so the second sees the first.
             await locks.AcquireAsync("service-door:" + unitId, cancellationToken);
-            var unit = await db.DoorUnits.AsNoTracking().Where(u => u.Id == unitId).Select(u => new { u.OrderId }).FirstOrDefaultAsync(cancellationToken);
+            var unit = await db.DoorUnits.AsNoTracking().Where(u => u.Id == unitId).Select(u => new { u.OrderId, u.Active }).FirstOrDefaultAsync(cancellationToken);
             if (unit is null || unit.OrderId != orderId)
             {
                 return DoorUnitErrors.NotInOrder;
+            }
+
+            if (!unit.Active)
+            {
+                return DoorUnitErrors.Inactive;
             }
 
             var live = await db.ServiceTickets.AsNoTracking().Where(t => t.DoorUnitId == unitId && (t.Status == ServiceTicketStatus.Open || t.Status == ServiceTicketStatus.Scheduled))

@@ -43,7 +43,7 @@ public sealed class PublicDoorTests(ApiFactory factory) : IAsyncLifetime
             || n.Contains("address", StringComparison.Ordinal) || n == "orderid" || n == "id");
         // The unit code is the one place the order number appears (as its prefix); no field of its own carries it.
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(raw, System.Text.RegularExpressions.Regex.Escape(orderNo)));
-        Assert.Equal(["canRequest", "code", "color", "contact", "height", "installedOn", "nextMaintenanceOn", "openTicket", "product", "warranty", "width"], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["active", "canRequest", "code", "color", "contact", "height", "installedOn", "nextMaintenanceOn", "openTicket", "product", "warranty", "width"], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         Assert.Equal($"{orderNo}-1-1", body.GetProperty("code").GetString());
         Assert.True(body.GetProperty("warranty").GetProperty("active").GetBoolean());
         Assert.Equal(12, body.GetProperty("warranty").GetProperty("months").GetInt32());

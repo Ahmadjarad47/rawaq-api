@@ -38,7 +38,9 @@
 | `warranty_ends_on` | date NOT NULL | `installed_on + warranty_months` شهر (بيتخزّن، بيتحدّث مع أي تعديل) |
 | `next_maintenance_on` | date NULL | NULL = التذكير مطفي |
 | `maintenance_cycles` | smallint NOT NULL DEFAULT 0 | كم تذكير انبعت |
-| `active` | boolean NOT NULL DEFAULT true | |
+| `active` | boolean NOT NULL DEFAULT true | `false` = الباب موقوف (أُزيل أو استُبدل، R22) |
+| `inactive_reason` | text NULL | ≤ 200، سبب الإيقاف (داخلي، ما بيطلع بالصفحة العامة) |
+| `inactive_since` | timestamptz NULL | وقت الإيقاف؛ CHECK: الفعّال بدون سبب ولا وقت، والموقوف بالاتنين |
 | `created_*`، `updated_*`، `version` | | كالعادة (`AuditableEntity`) |
 
 - UNIQUE `(order_id, line_no, unit_no)`؛ فهرس `(order_id)`؛ فهرس جزئي `(next_maintenance_on) WHERE active AND next_maintenance_on IS NOT NULL`؛ فهرس `(installed_by_team_id, installed_on)` (لـ 24).
@@ -98,7 +100,7 @@
 |---|---|
 | قراءة الوحدات والتذاكر وتنزيل الستيكرات | `aftersales.view` |
 | إنشاء تذكرة من الإدارة | `aftersales.create` |
-| تعديل/جدولة/تغيير حالة التذكرة، تصحيح وحدة، تبديل رمز QR | `aftersales.edit` |
+| تعديل/جدولة/تغيير حالة التذكرة، تصحيح وحدة، تبديل رمز QR، إيقاف باب وإعادة تفعيله | `aftersales.edit` |
 | حذف تذكرة | `aftersales.delete` |
 | إعدادات الضمان والصيانة، مدة ضمان العائلة | `setup.edit` |
 | الصفحة العامة وطلب الصيانة | مجهول (`public-read` / `public-write`) |
@@ -112,7 +114,7 @@
 | R2 | `installed_on` = `completed_at` (يوم الكويت) لآخر مهمة تركيب `done` للطلب، وإلا `IClock.Today`. `installed_by_team_id` = فريق نفس المهمة أو NULL | — |
 | R3 | `warranty_months` = `lookups.warranty_months` لعائلة المنتج إذا موجودة، وإلا `warranty_default_months`. `warranty_ends_on = installed_on + months`. `next_maintenance_on = installed_on + interval` إذا `interval > 0`، وإلا NULL | — |
 | R4 | رجوع الطلب من المرحلة 5 أو إلغاؤه **ما بيحذف** الوحدات. طلب ملغى: الصفحة العامة بتشتغل بس طلب الصيانة مرفوض، والتذكير ما بينبعت | `DoorUnit.OrderCancelled` (409) |
-| R5 | رمز عام غير موجود أو وحدة `active = false` ← نفس الرد | `DoorUnit.NotFound` (404) |
+| R5 | رمز عام غير موجود ← 404. وحدة `active = false` (R22) ← الصفحة بتشتغل وبتقول إن الباب ما عاد فعّال (`active: false`، `canRequest: false`، بدون موعد صيانة)، وطلب الصيانة العام مرفوض | `DoorUnit.NotFound` (404) / `DoorUnit.Inactive` (409) |
 | R6 | الصفحة العامة **ما بتعرض** سعر ولا اسم الزبون ولا هاتفه ولا عنوانه ولا رقم الطلب. بتعرض: الكود، المنتج، اللون، المقاس، تاريخ التركيب، الضمان، الصيانة الجاية، حالة التذكرة الحيّة (رقم + حالة + تاريخ الزيارة)، تلفون وواتساب الشركة | — |
 | R7 | طلب صيانة عام: `name` 2..80، `phone` حسب `PhoneKey`، `description` 10..1000؛ فخ `website` مليان ← 204 بدون حفظ | `ServiceTicket.Invalid` (400، `failedRules`) |
 | R8 | إذا في تذكرة حيّة (`open`/`scheduled`) للباب: الطلب العام ما بيعمل تذكرة جديدة، بيرجّع 200 `{ ticketNo, existing: true }` وبيضيف الوصف الجديد على `staff_note` (مع التاريخ) | — |
@@ -121,7 +123,7 @@
 | R11 | الانتقالات: `open → scheduled`، `scheduled → scheduled` (إعادة جدولة)، `scheduled → open` (إلغاء الموعد)، `open/scheduled → done/closed/cancelled`. `done`/`closed`/`cancelled` نهائية | `ServiceTicket.InvalidTransition` (409) |
 | R12 | الجدولة: `visit_date >= today`، يوم عمل حسب الإعدادات، الفريق فعّال | `ServiceTicket.ScheduleInvalid` (400) / `Team.Inactive` (409) |
 | R13 | `done` بيطلب `resolution_note` (3..500)؛ `closed` بيطلب سبب بنفس الحقل | `ServiceTicket.ResolutionRequired` (400) |
-| R14 | تذكرة من الإدارة: الطلب موجود ومش ملغى وبالمرحلة 5 أو إلو وحدات؛ إذا في `doorUnitId` لازم تكون تابعة للطلب؛ الاسم والهاتف الافتراضيين من العميل | `ServiceTicket.OrderNotInstalled` (409) / `DoorUnit.NotInOrder` (400) |
+| R14 | تذكرة من الإدارة: الطلب موجود ومش ملغى وبالمرحلة 5 أو إلو وحدات؛ إذا في `doorUnitId` لازم تكون تابعة للطلب وفعّالة؛ الاسم والهاتف الافتراضيين من العميل | `ServiceTicket.OrderNotInstalled` (409) / `DoorUnit.NotInOrder` (400) / `DoorUnit.Inactive` (409) |
 | R15 | الحذف بس للتذاكر `open` أو `cancelled` اللي ما إلها زيارة | `ServiceTicket.NotDeletable` (409) |
 | R16 | تصحيح الوحدة: `installed_on ≤ today`، `warranty_months 0..120`، `next_maintenance_on ≥ installed_on` أو NULL؛ `warranty_ends_on` بيتعاد حسابه | `DoorUnit.Invalid` (400) |
 | R17 | **تبديل الرمز:** بيولّد `public_token` جديد، القديم بيوقف فوراً (لستيكر ضايع أو مُساء استعماله)؛ سطر تدقيق | — |
@@ -129,16 +131,20 @@
 | R19 | طلب صيانة عام جديد ← `INotifier.Notify(aftersales.view, "aftersales.request", {no, code}, "/admin/aftersales?ticket={id}", "srv:{ticketId}")` بنفس المعاملة | — |
 | R20 | الستيكرات: `layout` = `a4-24` (افتراضي) أو `label-100x60`؛ أي قيمة تانية | `Document.InvalidLayout` (400) |
 | R21 | ستيكرات لطلب ما إلو وحدات | `DoorUnit.NoneForOrder` (409) |
+| R22 | **إيقاف باب** (أُزيل أو استُبدل): سبب 3..200 حرف إلزامي؛ ممنوع إذا للباب تذكرة حيّة (`open`/`scheduled`) — أنهيها أو ألغيها أول؛ الباب الموقوف أصلاً ← تعارض. بعد الإيقاف: الصفحة العامة بتقول إنه ما عاد فعّال وما بتقبل طلبات (R5)، تذكرة الإدارة عليه مرفوضة (R14)، والتذكير (R18) والستيكرات (R20) بيتخطّوه. سطر تدقيق `deactivate` | `DoorUnit.ReasonRequired` (400) / `DoorUnit.HasLiveTicket` (409) / `DoorUnit.AlreadyInactive` (409) |
+| R23 | **إعادة التفعيل** (انوقف بالغلط): السبب والوقت بينمسحوا والباب بيرجع يقبل طلبات؛ الباب الفعّال أصلاً ← تعارض. سطر تدقيق `reactivate` | `DoorUnit.AlreadyActive` (409) |
 
 ## 5. الروابط
 | الرابط | الصلاحية | الطلب | الرد |
 |---|---|---|---|
-| `GET /api/v1/public/doors/{token}` | مجهول، `public-read` | — | `{ code, product:{nameAr,nameEn,family}, color, width, height, installedOn, warranty:{months, endsOn, active, daysLeft}, nextMaintenanceOn, openTicket?:{no, status, visitDate?, visitWindow?}, canRequest, contact:{phone, whatsapp} }`؛ `no-store` + `X-Robots-Tag: noindex` |
+| `GET /api/v1/public/doors/{token}` | مجهول، `public-read` | — | `{ code, product:{nameAr,nameEn,family}, color, width, height, installedOn, warranty:{months, endsOn, active, daysLeft}, nextMaintenanceOn, openTicket?:{no, status, visitDate?, visitWindow?}, canRequest, contact:{phone, whatsapp}, active }`؛ `no-store` + `X-Robots-Tag: noindex` |
 | `POST /api/v1/public/doors/{token}/service-requests` | مجهول، `public-write` + فخ + 32KB | `{ name, phone, description, website }` | 201 `{ ticketNo, existing:false }` أو 200 `{ ticketNo, existing:true }` (R8)؛ 204 للفخ |
-| `GET /api/v1/door-units` | `aftersales.view` | `orderId?`، `q?` (كود/عميل/هاتف)، `warranty=active\|expired?`، `teamId?`، paging | صفحة `{ id, code, orderId, orderNo, customerName, productName, installedOn, warrantyEndsOn, warrantyActive, nextMaintenanceOn, openTickets }` |
+| `GET /api/v1/door-units` | `aftersales.view` | `orderId?`، `q?` (كود/عميل/هاتف)، `warranty=active\|expired?`، `teamId?`، `active=true\|false?` (R22، الافتراضي الكل)، paging | صفحة `{ id, code, orderId, orderNo, customerName, productName, installedOn, warrantyEndsOn, warrantyActive, nextMaintenanceOn, openTickets, active }` |
 | `GET /api/v1/door-units/{id}` | `aftersales.view` | — | التفاصيل + `publicUrl` + آخر التذاكر + `ETag` |
 | `PUT /api/v1/door-units/{id}` | `aftersales.edit` + `If-Match` | `{ installedOn, warrantyMonths, nextMaintenanceOn? }` | 200 + `ETag` (R16) |
 | `POST /api/v1/door-units/{id}/rotate-token` | `aftersales.edit` + `If-Match` | — | 200 `{ publicUrl }` + `ETag` (R17) |
+| `POST /api/v1/door-units/{id}/deactivate` | `aftersales.edit` + `If-Match` | `{ reason }` | 200 التفاصيل (`active: false`، `inactiveReason`، `inactiveSince`) + `ETag` (R22) |
+| `POST /api/v1/door-units/{id}/reactivate` | `aftersales.edit` + `If-Match` | — | 200 التفاصيل + `ETag` (R23) |
 | `GET /api/v1/orders/{id}/door-units/stickers.pdf` | `aftersales.view` | `layout?`، `unitIds?` (طباعة جزء) | `application/pdf`، `stickers-ORD-2026-00042.pdf` (R20، R21) |
 | `GET /api/v1/service-tickets` | `aftersales.view` | `status?`، `teamId?`، `from?`، `to?` (تاريخ الزيارة)، `inWarranty?`، `q?`، paging | صفحة `{ id, no, status, orderNo, customerName, doorCode?, contactPhone, visitDate?, visitWindow?, teamName?, inWarranty, createdAt }` |
 | `GET /api/v1/service-tickets/{id}` | `aftersales.view` | — | التفاصيل + `ETag` |
@@ -189,6 +195,11 @@
 20. **S19.20** `IServiceTicketStats` لفترة: فريق ركّب 5 وحدات وعليها تذكرتين (وحدة ملغاة) ← `InstalledUnits=5, Tickets=2`.
 21. **S19.21** الـ migration على قاعدة فيها طلبات بالمرحلة 5 ← كل طلب إلو وحدات بعدد أبوابه.
 22. **S19.22** حذف فريق إلو وحدات ← 409 `InUse` مع `usage:[{source:"door-units"}]`.
+23. **S19.23** إيقاف باب بسبب ← 200 `active:false` والسبب محفوظ وسطر تدقيق `deactivate`؛ الصفحة العامة ← 200 `active:false, canRequest:false` بدون السبب؛ طلب صيانة عام وتذكرة إدارة عليه ← 409 `DoorUnit.Inactive`؛ الباب التاني بنفس الطلب ما بيتأثر (R5، R14، R22).
+24. **S19.24** بدون `aftersales.edit` ← 403؛ بدون `If-Match` ← 428؛ سبب فاضي أو أقصر من 3 أو أطول من 200 ← 400 `DoorUnit.ReasonRequired`؛ ETag قديم ← 412؛ إيقاف تاني ← 409 `DoorUnit.AlreadyInactive` (R22).
+25. **S19.25** باب إلو تذكرة مفتوحة ← 409 `DoorUnit.HasLiveTicket`؛ بعد إنجاز التذكرة ← الإيقاف بيمرق (R22).
+26. **S19.26** إعادة التفعيل ← 200 والسبب انمسح وسطر تدقيق `reactivate`، والصفحة العامة بترجع تقبل طلبات (201)؛ إعادة تفعيل باب فعّال ← 409 `DoorUnit.AlreadyActive` (R23).
+27. **S19.27** `GET /door-units?active=false` ← الموقوف بس؛ `active=true` ← الباقي، وكل صف فيه `active` (R22).
 
 ## 9. قرارات
 **من المالك:** فكرة الضمان والصيانة وستيكر QR (الفكرة 1)؛ كل PDF لازم يكون مصمّم مش خام؛ القناة الافتراضية للرسائل يدوية (رابط واتساب بيبعته الموظف) لحد ما تجي مفاتيح API (الجزء 18).
@@ -213,10 +224,10 @@
 ## 11. الواجهة (rawaq-web) — بعد الباك
 - **صفحة إدارة جديدة `aftersales`** («ما بعد البيع / After-sales») بالقائمة، بصلاحية `aftersales.view`، فيها تابات:
   - **طلبات الصيانة**: فلتر بالحالة (أزرار بعدّادات)، جدول مع شارة «ضمن الضمان / مدفوعة»، ونافذة التذكرة (التفاصيل، جدولة بتاريخ وفترة وفريق، إنجاز/إغلاق بملاحظة، المبلغ). رابط `?ticket={id}` بيفتح النافذة مباشرة (من الإشعار).
-  - **الأبواب المركّبة**: بحث بالكود أو العميل أو الهاتف، فلتر الضمان، وتفاصيل الوحدة (تصحيح التواريخ، فتح الصفحة العامة، تبديل الرمز).
+  - **الأبواب المركّبة**: بحث بالكود أو العميل أو الهاتف، فلتر الضمان، فلتر «فعّالة / موقوفة»، شارة «موقوف» بالجدول، وتفاصيل الوحدة (تصحيح التواريخ، فتح الصفحة العامة، تبديل الرمز، **إيقاف الباب** بسبب ونافذة تأكيد، و**إعادة التفعيل**).
 - **صفحة الطلب**: قسم «الأبواب والضمان» (عدد الوحدات، نهاية الضمان، تذاكر مفتوحة)، زر «طباعة ستيكرات QR» بقائمة صغيرة (ورقة A4 / ستيكر حراري)، وزر «تذكرة صيانة».
 - **الإعدادات**: صفحة `setup/aftersales` (مدة الضمان الافتراضية، فترة الصيانة)؛ وحقل «مدة الضمان (شهر)» بصفحة عائلات الأبواب.
-- **صفحة عامة `/d/:token`** بقشرة الموقع، بدون tab bar الطلب: بطاقة الباب (الصورة العامة للمنتج من الكتالوج، اللون والمقاس)، شارة الضمان (أخضر «ساري لحد …» مع الأيام الباقية / رمادي «منتهي»)، موعد الصيانة الجاية، حالة التذكرة إذا في، فورم «طلب صيانة» قصير، وأزرار اتصال وواتساب. `noindex`، وبتشتغل منيح على الموبايل (هي غالباً من scan).
+- **صفحة عامة `/d/:token`** بقشرة الموقع، بدون tab bar الطلب: بطاقة الباب (الصورة العامة للمنتج من الكتالوج، اللون والمقاس)، شارة الضمان (أخضر «ساري لحد …» مع الأيام الباقية / رمادي «منتهي»)، موعد الصيانة الجاية، حالة التذكرة إذا في، فورم «طلب صيانة» قصير، وأزرار اتصال وواتساب. الباب الموقوف (R22): بطاقة الباب مع رسالة «هذا الباب لم يعد فعّالاً» بدل الضمان والفورم، وأزرار الاتصال بتضل. `noindex`، وبتشتغل منيح على الموبايل (هي غالباً من scan).
 - `PERM_MODULES` بالواجهة بينضاف إلها `aftersales` بالآخر (نفس ترتيب الباك).
 
 ## 12. انحرافات أثناء التنفيذ
@@ -232,4 +243,5 @@
 - **ورقة الستيكرات:** الكود بخط ثابت العرض معمول بخلية بعرض موحّد لكل حرف (من Tajawal المضمّن، بدون خط جديد)؛ الصفحة A4 فيها سطر صغير بالهامش (الطلب والصفحة) بعيد عن الستيكرات؛ ملفات العيّنات `samples/stickers-a4.pdf` و`stickers-label-100x60.pdf`. فك الـ QR (S19.17) باختبار بمكتبة ZXing.Net (اختبارات فقط) على صور QuestPDF المرندرة، بدون قاعدة بيانات.
 - **أحرف اللغة:** الصفحة العامة والطلب بيرجّعوا `code` الوحدة وهو بيحمل رقم الطلب كبادئة (`ORD-…-1-1`)؛ ما في حقل `orderNo` مستقل (R6).
 - **بيئة البناء:** قاعدة `Backup*/` بـ `.gitignore` كانت بتبلع مجلدات `Features/Ops/Backups` و`Endpoints/Ops/Backups` (الجزء 26) فما انحفظت بأي commit؛ أضفنا استثناءً وحفظناها بـ commit منفصل حتى يبني الـ worktree.
-- **خارج النطاق (مثل ما حدّدت §10):** ما في endpoint لتعطيل وحدة (`active` عمود فقط). المهمة اليومية وقوالبها تُدار من شاشات الجزء 18.
+- **خارج النطاق (مثل ما حدّدت §10):** المهمة اليومية وقوالبها تُدار من شاشات الجزء 18.
+- **إيقاف الباب وإعادة تفعيله (إضافة بعد التسليم، 2026-12-13):** كان `active` عمود بدون أي طريق لتغييره، فانضافت R22 وR23 ورابطين `POST /door-units/{id}/deactivate` و`/reactivate` (`aftersales.edit` + `If-Match`)، وعمودين `inactive_reason` و`inactive_since` بـ migration صغيرة (`DoorUnitDeactivation`) مع CHECK بيربطهم بـ `active`، وفلتر `active` بالقائمة، وحقل `active` بالصفحة العامة. **R5 تغيّرت:** الباب الموقوف ما عاد 404 — صفحته بتشتغل وبتقول إنه ما عاد فعّال (بدون موعد صيانة وبدون السبب)، وطلب الصيانة عليه 409 `DoorUnit.Inactive` (كمان تذكرة الإدارة على الباب). **قرارات أخدتها:** السبب إلزامي (3..200) لأنه الأثر الوحيد ليش الباب اختفى؛ الإيقاف ممنوع مع تذكرة حيّة (`DoorUnit.HasLiveTicket`) حتى ما تضل زيارة معلّقة على باب مش موجود؛ الإيقاف بياخد نفس قفل «تذكرة حيّة وحدة لكل باب» والطلب العام بيعيد فحص `active` بعد القفل؛ ملخّص الأبواب بصفحة الطلب و`IServiceTicketStats` (24) بيعدّوا كل الوحدات لأن التركيب صار فعلاً. سيناريوهات S19.23..S19.27.

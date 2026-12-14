@@ -55,7 +55,7 @@ public sealed class MaintenanceReminderTests(ApiFactory factory) : IAsyncLifetim
         var (future, _) = await AftersalesApi.InstalledManuallyAsync(owner, products, 1);
         var (noPhone, _) = await AftersalesApi.InstalledManuallyAsync(owner, products, 1);
         await factory.ExecuteAsync($"UPDATE aftersales.door_units SET next_maintenance_on = '{OrdersApi.Today()}' WHERE order_id IN ('{cancelled}', '{inactive}', '{noPhone}')");
-        await factory.ExecuteAsync($"UPDATE aftersales.door_units SET active = false WHERE order_id = '{inactive}'");
+        await factory.ExecuteAsync($"UPDATE aftersales.door_units SET active = false, inactive_reason = 'removed', inactive_since = now() WHERE order_id = '{inactive}'");
         await factory.ExecuteAsync($"UPDATE aftersales.door_units SET next_maintenance_on = '{OrdersApi.DaysFromToday(3)}' WHERE order_id = '{future}'");
         var order = await OrdersApi.GetAsync(owner, cancelled);
         Assert.True((await OrdersApi.CancelAsync(owner, cancelled, OrdersApi.Etag(order))).IsSuccessStatusCode);
