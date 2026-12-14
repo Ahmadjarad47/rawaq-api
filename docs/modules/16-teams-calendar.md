@@ -98,6 +98,7 @@
 | R15 | **ورقة اليوم**: `date` (افتراضي اليوم) لفريق: مهامه بهاليوم ما عدا `failed`، بترتيب الفترة ثم رقم الطلب، والزيارات لأصحاب `aftersales.view`. صفحة ملخص، وبعدها بطاقة لكل مهمة. يوم فاضي ← صفحة الملخص بس مع «ما في مهام» | `Team.NotFound` (404) |
 | R16 | **المستخدمين القابلين للربط**: المستخدمين مش المحذوفين وحالتهم مش `suspended`، مع فرقهم الحالية؛ `q` بيبحث بالاسم والإيميل؛ حتى 50 | — |
 | R17 | تعديل الفريق بيبدّل الأعضاء كلهم (متل 08)؛ عضو انحذف من القائمة بينفك ربطه | — |
+| R18 | **نسبة الالتزام على خط الفريق**: لكل خط `jobsDone` و`onTime` و`onTimePct` للفترة المعروضة `from..to`، بنفس حساب 24 (R3، R4 هناك: منجزة بـ `completed_at` ضمن الفترة، وبالموعد إذا خلصت بأول تاريخ انحطّ أو قبله؛ منزلة وحدة؛ `null` بلا منجزة) ومن نفس الاستعلام (`TeamPerformanceLoader.DoneByTeamAsync`). صلاحية تقرير 24 للقراءة `delivery.view` هي نفسها صلاحية التقويم، فكل من بيشوف التقويم بيشوف النسبة | — |
 
 ## 5. الروابط
 | الرابط | الصلاحية | الطلب | الرد |
@@ -106,7 +107,7 @@
 | `POST /api/v1/teams` | `delivery.create` | `{ name, nameEn?, kind, capacity?, members:[string \| {name?, userId?}], active? }` | 201 (R1–R4) |
 | `PUT /api/v1/teams/{id}` | `delivery.edit` + `If-Match` | نفسه | 200 (R1–R4، R17) |
 | `GET /api/v1/teams/linkable-users` | `delivery.edit` | `?q=` | `[{ id, name, nameEn, email, roleName, roleNameEn, teams:[{id, name, nameEn}] }]` (R16) |
-| `GET /api/v1/calendar` | `delivery.view` | `?from&to&teamId&kind&status` | `{ from, to, today, visitsVisible, days:[{date, weekend, workDay, holiday?:{id,name,nameEn}}], teams:[{id,name,nameEn,kind,active,capacity,members}], entries:[CalendarEntry], load:[{teamId,date,count,capacity,over}] }` (R5–R10) |
+| `GET /api/v1/calendar` | `delivery.view` | `?from&to&teamId&kind&status` | `{ from, to, today, visitsVisible, days:[{date, weekend, workDay, holiday?:{id,name,nameEn}}], teams:[{id,name,nameEn,kind,active,capacity,members,jobsDone,onTime,onTimePct}], entries:[CalendarEntry], load:[{teamId,date,count,capacity,over}] }` (R5–R10، R18) |
 | `GET /api/v1/holidays` | `delivery.view` | `?from&to` | `[{id, date, name, nameEn, version}]` بترتيب التاريخ (R13) |
 | `POST /api/v1/holidays` | `delivery.edit` | `{ date, name, nameEn? }` | 201 + `ETag` (R12) |
 | `DELETE /api/v1/holidays/{id}` | `delivery.edit` + `If-Match` | — | 204 |
@@ -148,6 +149,7 @@
 15. **S16.15** دور `technician` موجود بالصلاحيات الأربعة بالضبط؛ `ITechnicianTeams` بيرجّع الفرق الفعّالة للمستخدم المربوط وبس (§2.5).
 16. **S16.16** التقويم بدون `delivery.view` ← 403، بدون دخول ← 401.
 17. **S16.17** الـ migration: الفرق القديمة `daily_capacity=4` والأعضاء `user_id` فاضي.
+18. **S16.18** فريق خلّص 4 مهمات بكانون التاني، 3 بالموعد، وواحدة متأخرة بشباط ← تقويم كانون (لمستخدم عنده `delivery.view` بس) خط الفريق `jobsDone=4, onTime=3, onTimePct=75.0` متل تقرير 24 بنفس الفترة؛ فريق بلا منجزة ← `onTimePct=null`؛ أسبوع شباط ← `0.0` (R18).
 
 ## 9. قرارات
 **من المالك:** شاشة الفرق وتقويم التركيب وبطاقة الشغل QR (الخارطة: 16)؛ صلاحيات `delivery.*` بدون موديول جديد؛ كل PDF مصمّم؛ رابط الـ QR `{PublicSite:BaseUrl}/tech/jobs/{jobId}` (17 بيخدمه)؛ migration وحدة `TeamsCalendar`.
@@ -191,4 +193,4 @@
   - «تعديل المهمة» من التقويم بيفتح نافذة المهمة تبع الصفحة؛ `DeliveryFacade.saveJob` صار يبعت `PUT` للمهمة اللي برّا نطاق اللوحة المحمّل (كان يقارنها بحالها وما يبعت شي).
   - الحي: `jobs`/`teams`/`orders` عبر `DeliveryFacade.refreshLoaded` (بينادي `CalendarFacade.refreshIfOpen`)، و`service-tickets` و`holidays` بسطرين بـ `live-topics.ts` (تعديل سطر `service-tickets` الموجود + إضافة `holidays` بالآخر).
   - أيقونات جديدة بآخر `icon.ts`: `chevron-up`، `calendar`، `team`، `link`. أكواد أخطاء 16 انضافت بآخر `operations.errors.ts`.
-  - نسبة الالتزام (24) على بطاقة الفريق بالتقويم **ما انبنت** (بتضل للـ 17 أو لاحقاً).
+  - نسبة الالتزام (24) على بطاقة الفريق بالتقويم: ~~ما انبنت~~ **انبنت (2026-12-14):** R18 والحقول `jobsDone`/`onTime`/`onTimePct` على `teams[]` بالتقويم (من `TeamPerformanceLoader.DoneByTeamAsync` تبع 24، نفس استعلام التقرير)، وS16.18. الواجهة: رأس خط الفريق بالأسبوع (وقائمة الفرق بالشهر) بيعرض شارة «بالموعد 75%» ملوّنة بألوان 24 (أخضر ≥ 90، برتقالي ≥ 75، أحمر تحت) مع تلميح «3 من 4 منجزة بالموعد بهالفترة»، وما بتطلع إذا ما في منجزة. ما في فحص صلاحية زيادة لأن `delivery.view` (صلاحية التقويم) هي صلاحية قراءة تقرير 24.

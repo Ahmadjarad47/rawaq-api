@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
+using Rawaq.Application.Features.Insights.TeamPerformance.Common;
 using Rawaq.Application.Features.Operations.Calendar.Common;
 using Rawaq.Domain.Aftersales;
 using Rawaq.Domain.Common;
@@ -9,7 +10,7 @@ using Rawaq.Domain.Operations;
 
 namespace Rawaq.Application.Features.Operations.Calendar.Queries.GetCalendar;
 
-internal sealed class GetCalendarQueryHandler(IApplicationDbContext db) : IQueryHandler<GetCalendarQuery, CalendarResponse>
+internal sealed class GetCalendarQueryHandler(IApplicationDbContext db, TeamPerformanceLoader performance) : IQueryHandler<GetCalendarQuery, CalendarResponse>
 {
     private const string Service = "service";
 
@@ -40,7 +41,7 @@ internal sealed class GetCalendarQueryHandler(IApplicationDbContext db) : IQuery
             .OrderBy(e => e.Date).ThenBy(e => e.Window, StringComparer.Ordinal).ThenBy(e => e.OrderNo, StringComparer.Ordinal).ThenBy(e => e.Id)
             .ToList();
 
-        var teams = await LoadLanesAsync(query, all, cancellationToken);
+        var teams = await LoadLanesAsync(query, from, to, all, cancellationToken);
         var capacity = teams.ToDictionary(t => t.Id, t => t.Capacity);
         var load = all.Where(e => e.Type == "visit" || e.Status != "failed")
             .Where(e => capacity.ContainsKey(e.TeamId))
@@ -113,7 +114,7 @@ internal sealed class GetCalendarQueryHandler(IApplicationDbContext db) : IQuery
     }
 
     /// <summary>R9: the active teams of the asked kind (all of them for the visits) or the asked team, plus any stopped team that has something in the period; by kind then name.</summary>
-    private async Task<List<CalendarTeam>> LoadLanesAsync(GetCalendarQuery query, List<CalendarEntry> all, CancellationToken cancellationToken)
+    private async Task<List<CalendarTeam>> LoadLanesAsync(GetCalendarQuery query, DateOnly from, DateOnly to, List<CalendarEntry> all, CancellationToken cancellationToken)
     {
         var busy = all.Select(e => e.TeamId).Distinct().ToList();
         var teams = db.Teams.AsNoTracking();
@@ -133,7 +134,15 @@ internal sealed class GetCalendarQueryHandler(IApplicationDbContext db) : IQuery
         }
 
         var rows = await teams.Include(t => t.Members).OrderBy(t => t.Kind).ThenBy(t => t.Name).ThenBy(t => t.Id).ToListAsync(cancellationToken);
-        return [.. rows.Select(t => new CalendarTeam(t.Id, t.Name, t.NameEn, t.Kind, t.Active, t.DailyCapacity, [.. t.Members.OrderBy(m => m.Position).Select(m => m.Name)]))];
+
+        // R18: the on-time share of each lane for the shown period, from the part 24 report's own statement (both need delivery.view, so whoever sees the calendar may see it).
+        var done = await performance.DoneByTeamAsync(from, to, cancellationToken);
+        return [.. rows.Select(t =>
+        {
+            var jobsDone = done.TryGetValue(t.Id, out var d) ? (int)d.Done : 0;
+            var onTime = d is null ? 0 : (int)d.OnTime;
+            return new CalendarTeam(t.Id, t.Name, t.NameEn, t.Kind, t.Active, t.DailyCapacity, [.. t.Members.OrderBy(m => m.Position).Select(m => m.Name)], jobsDone, onTime, TeamPerformanceRules.OnTimePct(onTime, jobsDone));
+        })];
     }
 
     private static string Text<TEnum>(TEnum value)
