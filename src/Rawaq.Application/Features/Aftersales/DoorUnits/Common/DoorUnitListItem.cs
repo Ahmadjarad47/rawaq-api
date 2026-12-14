@@ -1,6 +1,6 @@
 namespace Rawaq.Application.Features.Aftersales.DoorUnits.Common;
 
-/// <summary>A row of the door unit list: the unit, its order and customer, the product, the warranty and the live tickets.</summary>
+/// <summary>A row of the door unit list: the unit, its order and customer, the product, the warranty, the live tickets and whether it is in service (R22).</summary>
 public sealed record DoorUnitListItem(
     Guid Id,
     string Code,
@@ -13,4 +13,5 @@ public sealed record DoorUnitListItem(
     DateOnly WarrantyEndsOn,
     bool WarrantyActive,
     DateOnly? NextMaintenanceOn,
-    int OpenTickets);
+    int OpenTickets,
+    bool Active);

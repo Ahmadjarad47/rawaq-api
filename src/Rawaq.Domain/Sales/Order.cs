@@ -74,6 +74,11 @@ public sealed class Order : AuditableEntity
 
     public DateTimeOffset? CancelledAt { get; private set; }
 
+    /// <summary>
+    /// Part 27: the secret key of the public tracking page (32 lower-case hex characters, a random v4 GUID), made with the order. Null when the office switched the link off (R19).
+    /// </summary>
+    public string? TrackingToken { get; private set; }
+
     public IReadOnlyCollection<OrderItem> Items => _items;
 
     public IReadOnlyCollection<OrderPayment> Payments => _payments;
@@ -166,6 +171,7 @@ public sealed class Order : AuditableEntity
             ProjectId = draft.ProjectId,
             Phase = draft.ProjectId is null ? null : CrmRules.Clean(draft.Phase),
             StageChangedAt = now,
+            TrackingToken = NewTrackingToken(),
         };
 
         for (var i = 0; i < draft.Items.Count; i++)
@@ -396,6 +402,23 @@ public sealed class Order : AuditableEntity
 
     /// <summary>R15 (the aggregate's part): an order with payments is not deleted. Needs <see cref="Paid"/> only.</summary>
     public Result CanDelete() => Paid > 0 || _payments.Count > 0 ? OrderErrors.HasPayments : Result.Success();
+
+    /// <summary>Part 27: a fresh tracking token (a random GUID without dashes).</summary>
+    public static string NewTrackingToken() => Guid.NewGuid().ToString("N");
+
+    /// <summary>Part 27 R19: a new tracking link; the old one stops at once. The root is touched so the version, the audit and the events follow.</summary>
+    public void RegenerateTracking(DateTimeOffset at, Guid? by)
+    {
+        TrackingToken = NewTrackingToken();
+        Touch(at, by);
+    }
+
+    /// <summary>Part 27 R19: switches the tracking link off (the public page and the lookup answer "not found").</summary>
+    public void RevokeTracking(DateTimeOffset at, Guid? by)
+    {
+        TrackingToken = null;
+        Touch(at, by);
+    }
 
     /// <summary>Marks the root as changed although only child rows moved (ETag, audit, events).</summary>
     public void Touch(DateTimeOffset at, Guid? by) => SetUpdated(at, by);

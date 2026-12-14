@@ -118,13 +118,13 @@ public sealed class RoleManagementTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_role_list_has_seven_roles_with_permissions_member_counts_and_versions()
+    public async Task The_role_list_has_the_seeded_roles_with_permissions_member_counts_and_versions()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
 
         var roles = (await IdentityApi.JsonAsync(await owner.GetAsync("/api/v1/roles"))).EnumerateArray().ToList();
 
-        Assert.Equal(7, roles.Count);
+        Assert.Equal(Rawaq.Infrastructure.Seeding.SeedRoleCatalog.Roles.Count, roles.Count);
         Assert.Equal("owner", roles[0].GetProperty("code").GetString());
         Assert.True(roles[0].GetProperty("system").GetBoolean());
         Assert.Equal(108, roles[0].GetProperty("permissions").GetArrayLength());

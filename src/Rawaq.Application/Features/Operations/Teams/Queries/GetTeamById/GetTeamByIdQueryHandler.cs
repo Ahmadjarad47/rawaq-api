@@ -12,6 +12,6 @@ internal sealed class GetTeamByIdQueryHandler(IApplicationDbContext db) : IQuery
     public async ValueTask<Result<TeamResponse>> Handle(GetTeamByIdQuery query, CancellationToken cancellationToken)
     {
         var team = await db.Teams.AsNoTracking().Include(t => t.Members).FirstOrDefaultAsync(t => t.Id == query.Id, cancellationToken);
-        return team is null ? TeamErrors.NotFound : TeamResponse.From(team);
+        return team is null ? TeamErrors.NotFound : await TeamReader.ToResponseAsync(db, team, cancellationToken);
     }
 }

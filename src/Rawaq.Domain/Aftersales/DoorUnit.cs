@@ -13,6 +13,8 @@ public sealed class DoorUnit : AuditableEntity
     public const int MinWarrantyMonths = 0;
     public const int MaxWarrantyMonths = 120;
     public const int MaxMaintenanceIntervalMonths = 60;
+    public const int InactiveReasonMinLength = 3;
+    public const int InactiveReasonMaxLength = 200;
 
     private DoorUnit()
     {
@@ -63,6 +65,12 @@ public sealed class DoorUnit : AuditableEntity
     public short MaintenanceCycles { get; private set; }
 
     public bool Active { get; private set; } = true;
+
+    /// <summary>R22: why the door was taken out of service (removed, replaced...); null while it is active. Internal: the public page never shows it.</summary>
+    public string? InactiveReason { get; private set; }
+
+    /// <summary>R22: when the door was taken out of service; null while it is active.</summary>
+    public DateTimeOffset? InactiveSince { get; private set; }
 
     /// <summary><c>ORD-2026-00042-1-3</c>.</summary>
     public static string FormatCode(string orderNo, int lineNo, int unitNo) =>
@@ -131,6 +139,43 @@ public sealed class DoorUnit : AuditableEntity
         WarrantyMonths = (short)warrantyMonths;
         WarrantyEndsOn = WarrantyEnd(installedOn, warrantyMonths);
         NextMaintenanceOn = nextMaintenanceOn;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// R22: takes the door out of service (it was removed or replaced). The reason (3 to 200 characters) is kept; the public page then says the door is no longer active and refuses service requests, and the
+    /// maintenance reminder and the sticker sheet skip it. A door that is already inactive is a conflict. The live-ticket check needs the database, so the handler does it first.
+    /// </summary>
+    public Result Deactivate(string? reason, DateTimeOffset now)
+    {
+        if (!Active)
+        {
+            return DoorUnitErrors.AlreadyInactive;
+        }
+
+        var text = reason?.Trim();
+        if (text is null || text.Length is < InactiveReasonMinLength or > InactiveReasonMaxLength)
+        {
+            return DoorUnitErrors.ReasonRequired;
+        }
+
+        Active = false;
+        InactiveReason = text;
+        InactiveSince = now;
+        return Result.Success();
+    }
+
+    /// <summary>R23: puts an inactive door back in service (taken out by mistake); the reason and the day are cleared. A door that is already active is a conflict.</summary>
+    public Result Reactivate()
+    {
+        if (Active)
+        {
+            return DoorUnitErrors.AlreadyActive;
+        }
+
+        Active = true;
+        InactiveReason = null;
+        InactiveSince = null;
         return Result.Success();
     }
 

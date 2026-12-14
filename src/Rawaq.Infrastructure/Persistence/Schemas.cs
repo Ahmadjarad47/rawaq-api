@@ -22,4 +22,7 @@ public static class Schemas
 
     /// <summary>Part 19: door units, service tickets.</summary>
     public const string Aftersales = "aftersales";
+
+    /// <summary>Part 15: the attachments (photos, documents, signatures).</summary>
+    public const string Files = "files";
 }

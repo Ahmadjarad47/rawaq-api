@@ -4,6 +4,7 @@ begin;
 delete from operations.jobs where notes = 'bigdata';
 delete from operations.inspections where notes = 'bigdata';
 delete from sales.quotes where no like 'QB-%';
+delete from aftersales.door_units where code like 'B-%';
 delete from sales.orders where order_no like 'B-%';
 delete from crm.customers where notes = 'bigdata';
 delete from inventory.stock_moves where ref = 'bigdata';

@@ -29,12 +29,24 @@ internal sealed class UpdateTeamCommandHandler(IApplicationDbContext db, IUnitOf
             return TeamErrors.KindLocked;
         }
 
-        if (team.Update(new TeamDraft(command.Name, command.NameEn, command.Kind, command.Members, command.Active ?? team.Active), clock.UtcNow, user.UserId) is { IsFailure: true } failed)
+        var (members, unknownUser) = await TeamReader.ResolveMembersAsync(db, command.Members, cancellationToken);
+        var draft = new TeamDraft(command.Name, command.NameEn, command.Kind, members, command.Active ?? team.Active, command.Capacity);
+        if (Team.Validate(draft) is { IsFailure: true } invalid)
+        {
+            return invalid.Error;
+        }
+
+        if (unknownUser)
+        {
+            return TeamErrors.UserNotFound;
+        }
+
+        if (team.Update(draft, clock.UtcNow, user.UserId) is { IsFailure: true } failed)
         {
             return failed.Error;
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return TeamResponse.From(team);
+        return await TeamReader.ToResponseAsync(db, team, cancellationToken);
     }
 }

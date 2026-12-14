@@ -35,6 +35,10 @@ public static class SeedRoleCatalog
             [.. Grant(["delivery"], ["view", "edit"]), .. Grant(["dashboard", "orders", "contacts"], ["view"]), "quality.view", "quality.create"]),
         new("viewer", "مشاهد", "Viewer", "اطلاع فقط على معظم الوحدات", "#7b7476", false,
             Grant(WithoutUsers.Where(m => m != "accounting"), ["view"])),
+
+        // Part 16: the field technician of the technician app (part 17): their jobs and visits, the status of a job, the outcome of a visit.
+        new("technician", "فني ميداني", "Field technician", "تطبيق الفني: مهامه وزياراته، تغيير حالة المهمة وإنجاز الزيارة", "#4f7f6a", false,
+            Grant(["delivery", "aftersales"], ["view", "edit"])),
     ];
 
     private static List<string> Grant(IEnumerable<string> modules, IEnumerable<string> actions) =>

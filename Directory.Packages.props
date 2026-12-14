@@ -44,6 +44,13 @@
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
 
+  <ItemGroup Label="Files">
+    <!-- Part 15: the image processing of the attachments (MIT; not ImageSharp, whose Six Labors licence is split) and the optional S3-compatible store (Apache 2.0). -->
+    <PackageVersion Include="SkiaSharp" Version="4.156.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.156.0" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.0.104.4" />
+  </ItemGroup>
+
   <ItemGroup Label="AI">
     <PackageVersion Include="Anthropic" Version="13.17.0" />
   </ItemGroup>

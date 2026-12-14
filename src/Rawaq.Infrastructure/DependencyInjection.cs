@@ -73,6 +73,7 @@ public static class DependencyInjection
         AddMessaging(services, configuration);
         AddAftersales(services, configuration);
         AddAnalytics(services, configuration);
+        AddFiles(services, configuration);
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
@@ -280,6 +281,34 @@ public static class DependencyInjection
         services.AddHostedService(sp => sp.GetRequiredService<OutboundMessageSender>());
         services.AddScoped<MessagingSeeder>();
         services.AddScoped<MarginWatchSeeder>();
+    }
+
+    /// <summary>Part 15: the ChangeMap (topic files), the image processor (SkiaSharp) and the file store: the local folder by default, an S3-compatible bucket when Files:Provider is s3.</summary>
+    private static void AddFiles(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<IChangeMap, Rawaq.Infrastructure.Files.FilesChangeMap>();
+        services.AddSingleton<Rawaq.Application.Abstractions.Files.IImageProcessor, Rawaq.Infrastructure.Files.SkiaImageProcessor>();
+        var options = configuration.GetSection(Rawaq.Infrastructure.Files.FileStorageOptions.Section).Get<Rawaq.Infrastructure.Files.FileStorageOptions>() ?? new();
+        if (string.Equals(options.Provider, "s3", StringComparison.OrdinalIgnoreCase))
+        {
+            var s3 = options.S3;
+            var config = new Amazon.S3.AmazonS3Config { ForcePathStyle = s3.ForcePathStyle, AuthenticationRegion = s3.Region };
+            if (!string.IsNullOrWhiteSpace(s3.ServiceUrl))
+            {
+                config.ServiceURL = s3.ServiceUrl;
+            }
+            else
+            {
+                config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(s3.Region);
+            }
+
+            services.AddSingleton<Amazon.S3.IAmazonS3>(_ => new Amazon.S3.AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(s3.AccessKey, s3.SecretKey), config));
+            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => new Rawaq.Infrastructure.Files.S3FileStore(sp.GetRequiredService<Amazon.S3.IAmazonS3>(), s3.Bucket));
+        }
+        else
+        {
+            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(_ => new Rawaq.Infrastructure.Files.LocalFileStore(options.Local.Root));
+        }
     }
 
     private static void AddEvents(IServiceCollection services, IConfiguration configuration)

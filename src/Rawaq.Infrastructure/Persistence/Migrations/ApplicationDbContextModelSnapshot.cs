@@ -65,6 +65,15 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("height");
 
+                    b.Property<string>("InactiveReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("inactive_reason");
+
+                    b.Property<DateTimeOffset?>("InactiveSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inactive_since");
+
                     b.Property<Guid?>("InstalledByTeamId")
                         .HasColumnType("uuid")
                         .HasColumnName("installed_by_team_id");
@@ -174,6 +183,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("door_units", "aftersales", t =>
                         {
+                            t.HasCheckConstraint("ck_door_units_inactive", "(active AND inactive_reason IS NULL AND inactive_since IS NULL) OR (NOT active AND inactive_reason IS NOT NULL AND inactive_since IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_door_units_line_unit", "line_no >= 1 AND unit_no >= 1");
 
                             t.HasCheckConstraint("ck_door_units_maintenance_cycles", "maintenance_cycles >= 0");
@@ -1264,7 +1275,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<string>("Notes")
@@ -1364,7 +1375,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<string>("Notes")
@@ -1454,6 +1465,167 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_customers_status", "status IN ('active','inactive')");
 
                             t.HasCheckConstraint("ck_customers_type_kind", "type_kind = 'customer-type'");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Files.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("original_name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("OwnerType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("owner_type");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<DateTimeOffset?>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<string>("SignerName")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("signer_name");
+
+                    b.Property<string>("SignerRole")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("signer_role");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<string>("ThumbnailKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("thumbnail_key");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attachments");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_attachments_deleted")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_attachments_storage_key");
+
+                    b.HasIndex("OwnerType", "OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_attachments_owner")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("attachments", "files", t =>
+                        {
+                            t.HasCheckConstraint("ck_attachments_content_type", "content_type IN ('image/jpeg','image/png','application/pdf')");
+
+                            t.HasCheckConstraint("ck_attachments_kind", "kind IN ('photo','document','signature')");
+
+                            t.HasCheckConstraint("ck_attachments_original_name", "char_length(original_name) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_attachments_owner_type", "owner_type IN ('order','job','service-ticket','door-unit','survey','survey-opening','review','customer','quote','contract-project')");
+
+                            t.HasCheckConstraint("ck_attachments_public_photo", "source = 'staff' OR kind = 'photo'");
+
+                            t.HasCheckConstraint("ck_attachments_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_attachments_signature", "(kind = 'signature') = (signer_name IS NOT NULL AND signer_role IS NOT NULL AND signed_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_attachments_signature_png", "kind <> 'signature' OR content_type = 'image/png'");
+
+                            t.HasCheckConstraint("ck_attachments_signer_name", "signer_name IS NULL OR char_length(signer_name) BETWEEN 2 AND 80");
+
+                            t.HasCheckConstraint("ck_attachments_signer_role", "signer_role IS NULL OR signer_role IN ('customer','technician','storekeeper')");
+
+                            t.HasCheckConstraint("ck_attachments_size", "size > 0");
+
+                            t.HasCheckConstraint("ck_attachments_source", "source IN ('staff','public')");
                         });
                 });
 
@@ -2202,7 +2374,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<decimal>("Qty")
@@ -2719,6 +2891,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("presets");
 
+                    b.Property<short>("PublicPhotoLimit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)5)
+                        .HasColumnName("public_photo_limit");
+
                     b.Property<short>("QuoteExpiringDays")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
@@ -2742,6 +2920,18 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasDefaultValue((short)14)
                         .HasColumnName("quote_valid_days");
+
+                    b.Property<bool>("RequireDeliverySignature")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_delivery_signature");
+
+                    b.Property<bool>("RequireInstallationSignature")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_installation_signature");
 
                     b.Property<short>("ReviewLinkValidDays")
                         .ValueGeneratedOnAdd()
@@ -2773,6 +2963,36 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("setup_minutes_per_order");
+
+                    b.Property<bool>("TrackingMsgCreated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_created");
+
+                    b.Property<bool>("TrackingMsgInstalled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_installed");
+
+                    b.Property<bool>("TrackingMsgReady")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_ready");
+
+                    b.Property<bool>("TrackingMsgScheduled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_msg_scheduled");
+
+                    b.Property<bool>("TrackingShowBalance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tracking_show_balance");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2850,6 +3070,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_settings_min_margin_percent", "min_margin_percent BETWEEN 0 AND 90");
 
                             t.HasCheckConstraint("ck_settings_presets", "jsonb_typeof(presets) = 'array' AND jsonb_array_length(presets) <= 20");
+
+                            t.HasCheckConstraint("ck_settings_public_photo_limit", "public_photo_limit BETWEEN 0 AND 10");
 
                             t.HasCheckConstraint("ck_settings_quote_expiring_days", "quote_expiring_days BETWEEN 0 AND 14");
 
@@ -3648,6 +3870,128 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Operations.FieldNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("author_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.Property<Guid?>("TicketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_field_notes");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_field_notes_author");
+
+                    b.HasIndex("JobId", "CreatedAt")
+                        .HasDatabaseName("ix_field_notes_job")
+                        .HasFilter("job_id IS NOT NULL");
+
+                    b.HasIndex("TicketId", "CreatedAt")
+                        .HasDatabaseName("ix_field_notes_ticket")
+                        .HasFilter("ticket_id IS NOT NULL");
+
+                    b.ToTable("field_notes", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_field_notes_author_name", "char_length(author_name) BETWEEN 1 AND 120");
+
+                            t.HasCheckConstraint("ck_field_notes_owner", "num_nonnulls(job_id, ticket_id) = 1");
+
+                            t.HasCheckConstraint("ck_field_notes_text", "char_length(text) BETWEEN 1 AND 500");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.Holiday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_en");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_holidays");
+
+                    b.HasIndex("Day")
+                        .IsUnique()
+                        .HasDatabaseName("ux_holidays_day");
+
+                    b.ToTable("holidays", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_holidays_name", "char_length(name) BETWEEN 1 AND 80");
+
+                            t.HasCheckConstraint("ck_holidays_name_en", "name_en IS NULL OR char_length(name_en) <= 80");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Operations.Inspection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4281,6 +4625,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<short>("DailyCapacity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)4)
+                        .HasColumnName("daily_capacity");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(12)
@@ -4320,6 +4670,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
 
                     b.ToTable("teams", "operations", t =>
                         {
+                            t.HasCheckConstraint("ck_teams_daily_capacity", "daily_capacity BETWEEN 1 AND 20");
+
                             t.HasCheckConstraint("ck_teams_kind", "kind IN ('delivery','installation')");
 
                             t.HasCheckConstraint("ck_teams_name", "char_length(name) BETWEEN 1 AND 80");
@@ -4344,12 +4696,60 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.HasKey("TeamId", "Position")
                         .HasName("pk_team_members");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_team_members_user")
+                        .HasFilter("user_id IS NOT NULL");
 
                     b.ToTable("team_members", "operations", t =>
                         {
                             t.HasCheckConstraint("ck_team_members_name", "char_length(name) BETWEEN 1 AND 80");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Operations.TechRequest", b =>
+                {
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("operation");
+
+                    b.Property<Guid?>("ResultId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("result_id");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Key")
+                        .HasName("pk_tech_requests");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_tech_requests_created");
+
+                    b.ToTable("tech_requests", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_tech_requests_operation", "operation IN ('job-status','job-note','visit-done','visit-note','survey-update','survey-submit')");
                         });
                 });
 
@@ -4444,7 +4844,7 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("name_search")
-                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىة', 'اااايه')", true)
+                        .HasComputedColumnSql("translate(lower(name), 'أإآٱىةًٌٍَُِّْٰـ', 'اااايه')", true)
                         .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                     b.Property<string>("No")
@@ -4754,6 +5154,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("total");
 
+                    b.Property<string>("TrackingToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("tracking_token")
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -4790,6 +5196,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_orders_project_id")
                         .HasFilter("project_id IS NOT NULL");
 
+                    b.HasIndex("TrackingToken")
+                        .IsUnique()
+                        .HasDatabaseName("ux_orders_tracking_token")
+                        .HasFilter("tracking_token IS NOT NULL");
+
                     b.HasIndex("CustomerId", "OrderDate")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_orders_customer_id_order_date");
@@ -4824,6 +5235,8 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_orders_status_stage", "(status <> 'pending' OR stage = 0) AND (status <> 'completed' OR stage = 5) AND (stage <> 5 OR status IN ('completed','cancelled'))");
 
                             t.HasCheckConstraint("ck_orders_totals", "total >= 0 AND paid >= 0 AND paid <= total AND door_count >= 0");
+
+                            t.HasCheckConstraint("ck_orders_tracking_token", "tracking_token IS NULL OR tracking_token ~ '^[0-9a-f]{32}$'");
                         });
                 });
 
@@ -4970,6 +5383,41 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_order_payments_amount", "amount > 0");
 
                             t.HasCheckConstraint("ck_order_payments_method", "method IN ('cash','knet','transfer','cheque')");
+                        });
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderStageEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<short>("FromStage")
+                        .HasColumnType("smallint")
+                        .HasColumnName("from_stage");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<short>("ToStage")
+                        .HasColumnType("smallint")
+                        .HasColumnName("to_stage");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_stage_events");
+
+                    b.HasIndex("OrderId", "At")
+                        .HasDatabaseName("ix_order_stage_events_order_at");
+
+                    b.ToTable("order_stage_events", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_order_stage_events_stages", "from_stage BETWEEN 0 AND 5 AND to_stage BETWEEN 0 AND 5 AND from_stage <> to_stage");
                         });
                 });
 
@@ -5760,6 +6208,27 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_outbound_messages_message_templates_template_code");
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Operations.FieldNote", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_field_notes_users_author_id");
+
+                    b.HasOne("Rawaq.Domain.Operations.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_field_notes_jobs_job_id");
+
+                    b.HasOne("Rawaq.Domain.Aftersales.ServiceTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_field_notes_service_tickets_ticket_id");
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Operations.Inspection", b =>
                 {
                     b.HasOne("Rawaq.Domain.Sales.Order", null)
@@ -5850,6 +6319,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_team_members_teams_team_id");
+
+                    b.HasOne("Rawaq.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_team_members_users_user_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Sales.ContractProject", b =>
@@ -5937,6 +6412,16 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_payments_orders_order_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Sales.OrderStageEvent", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_stage_events_orders_order_id");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Sales.Quote", b =>

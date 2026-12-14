@@ -20,6 +20,10 @@
 | 11 | مساعد الإدارة الذكي (Claude) | [11-assistant.md](11-assistant.md) | `assistant` | مبني — بانتظار التسليم (المفتاح لاحقاً) |
 | 12 | بيانات التخطيط لمحرك موعد التسليم | [12-planning.md](12-planning.md) | — (تعديلات على `masterdata` و`inventory` و`catalog`) | مُسلَّم |
 | 13 | المستندات المصمّمة (فاتورة وإيصال PDF، وExcel) | [13-documents.md](13-documents.md) | — (تعديلات على `sales` و`masterdata`) | مُسلَّم |
+| 14 | البحث الشامل ولوحة الأوامر (Ctrl+K) | [14-search.md](14-search.md) | — (فهارس trigram وتطبيع البحث) | مُسلَّم |
+| 15 | رفع الملفات والصور والتوقيعات | [15-files.md](15-files.md) | `files` (+ إعدادات `masterdata`) | مُسلَّم |
+| 16 | شاشة الفرق، تقويم التوصيل والتركيب، وبطاقة الشغل QR | [16-teams-calendar.md](16-teams-calendar.md) | `operations` (`holidays` + أعمدة `teams`/`team_members`) | مُسلَّم |
+| 17 | تطبيق الفني (PWA): مهامي وزياراتي، حالة المهمة، الملاحظات، القياس بدون نت | [17-technician-app.md](17-technician-app.md) | `operations` (`field_notes`، `tech_requests`) | مُسلَّم |
 | 18 | التنبيهات والرسائل وملخص الصبح | [18-messaging.md](18-messaging.md) | `messaging` (+ إعدادات `masterdata`) | مُسلَّم |
 | 19 | الضمان والصيانة وستيكر QR على كل باب | [19-aftersales.md](19-aftersales.md) | `aftersales` | مُسلَّم |
 | 20 | حسابات المقاولين والمشاريع الكبيرة | [20-projects.md](20-projects.md) | `sales` | مُسلَّم |
@@ -29,6 +33,7 @@
 | 24 | أداء الفرق والعمولة | [24-team-performance.md](24-team-performance.md) | `operations` (أعمدة `jobs`) + قراءة | مُسلَّم |
 | 25 | التقييم بعد التركيب وآراء العملاء بالموقع | [25-reviews.md](25-reviews.md) | `aftersales` | مُسلَّم |
 | 26 | النسخ الاحتياطي والمراقبة | [26-backups-monitoring.md](26-backups-monitoring.md) | `ops` | مُسلَّم |
+| 27 | صفحة تتبّع الطلب للعميل (رابط سري، بحث برقم الطلب والهاتف، رسائل المراحل) | [27-order-tracking.md](27-order-tracking.md) | `sales` (`orders.tracking_token`، `order_stage_events`) + إعدادات `masterdata` | مُسلَّم |
 
 > الأجزاء 14–17 محجوزة للخارطة السابقة (البحث، الرفع والتوقيع، الفرق وتقويم التركيب وبطاقة الشغل QR، وPWA الفني) وما انكتبت مواصفاتها لسا. ملاحظة صلاحيات: الوحدة الجديدة الوحيدة بالأجزاء 18–26 هي `aftersales` (19 و25)، والباقي بيمشي على مفاتيح موجودة (ميزانية البتات).
 
@@ -52,19 +57,30 @@
 | `IMessageTemplateSource` | 18 | 19، 22، 23، 25 | كل جزء بيسجّل قوالبه (`TemplateDefinition`)؛ عند الإقلاع بينضاف الناقص بس |
 | `IDailyTask` | 18 | 19، 22، 23، 25 | مهمة يومية idempotent بيشغّلها `DailyTaskRunner` مرة باليوم (`RunAsync(day, ct)`) |
 | `IDigestSection` | 18 | 22 (بيبدّل قسم «عروض جديدة») | قسم من ملخص الصبح (`BuildAsync(day, ct)` ← `DigestBlock?`) |
-| `IOrderStageObserver` | 06 (أدخله 19) | 19، 25 | `OnStageChangedAsync(Order, StageMove, ct)` بعد تغيّر المرحلة فعلاً، بنفس معاملة `IOrderStageService`، بدون `SaveChanges` |
+| `IOrderStageObserver` | 06 (أدخله 19) | 19، 25، 27 | `OnStageChangedAsync(Order, StageMove, ct)` بعد تغيّر المرحلة فعلاً، بنفس معاملة `IOrderStageService`، بدون `SaveChanges` |
 | `IServiceTicketStats` | 19 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamServiceStats(TeamId, InstalledUnits, Tickets, InWarrantyTickets)` |
 | `IReviewStats` | 25 | 24 | `ForTeamsAsync(from, to, ct)` ← `TeamReviewStats(TeamId, Count, Average)`: متوسط التقييم لكل فريق تركيب |
+| `IOrderCreatedObserver` | 27 | 27 (رسالة رابط التتبّع) | `OnOrderCreatedAsync(Order, ct)` بيناديه إنشاء الطلب وتحويل العرض (05) بعد `db.Orders.Add`، بنفس المعاملة وبدون `SaveChanges`؛ العميل ممكن يكون جديد بنفس المعاملة (اقرأ `Local` أول) |
+| `IJobScheduleObserver` | 27 | 27 (رسالة موعد التوصيل/التركيب) | `OnJobScheduledAsync(Job, ct)` بيناديه إنشاء وتعديل المهمة (08) قبل الحفظ، بنفس المعاملة وبدون `SaveChanges`؛ بينادى مع كل تعديل فلازم يكون idempotent (dedupe) |
+| `IPublicSiteLinks.Track` | 27 | 27 | `{BaseUrl}/track/{token}` (إضافة على عقد 19) |
+| `ITechnicianTeams` | 16 | 17 | `TeamIdsAsync(userId, ct)` ← معرّفات الفرق **الفعّالة** اللي المستخدم عضو فيها (`team_members.user_id`). مهام الفني = `jobs.team_id` منها، وزياراته = `service_tickets` (`scheduled`/`done`) `team_id` منها |
+| `IPublicSiteLinks.TechJob(jobId)` | 16 (على عقد 19) | 16، 17 | `{PublicSite:BaseUrl}/tech/jobs/{jobId}`: رابط QR بطاقة الشغل؛ 17 بيخدم المسار بعد الدخول |
+| `ISearchSource` | 14 | 14 (وأي جزء بيضيف مجموعة للبحث الشامل) | مجموعة وحدة من `GET /search`: `Type` (اسم المجموعة)، `Permission` (مفتاح العرض)، `Order`، `FindAsync(SearchTerms, take, ct)` ← `SearchHit[]` مرتّبة (مطابق، يبدأ، يحتوي)؛ تسجيلات متعددة `Scoped` |
+| `IAttachments` | 15 | 17 (وأي جزء بيرفق ملف) | `ListAsync(owner)`، `CountAsync(owner, kind?)`، `HasSignatureAsync(owner, role)`، `AttachAsync(AttachmentUpload)` ← `AttachmentInfo`. `AttachmentOwner(Type, Id)`؛ **بدون فحص صلاحية** (المستدعي بيفحص صلاحية الصاحب)؛ `AttachAsync` بيفحص النوع والحجم والعدد وبيعالج الصورة وبيكتب الملف وبيعمل `SaveChanges` لحاله |
+| `IFileStore` | 15 | 15 (وأي ملف تاني) | `SaveAsync(key, bytes, type)`، `OpenReadAsync(key)`، `DeleteAsync(key)`؛ قرص محلي افتراضياً (`Files:Local:Root`)، S3 بـ `Files:Provider = s3`؛ المفاتيح من السيرفر بس |
+| `IJobCompletionCheck` | 15 (العقد بـ 08) | 08 (`ChangeJobStatus`)، 17 (عبره) | `CheckAsync(Job, ct)` ← `Result`: كل المسجّلين بينسألوا قبل ما المهمة تصير `done` بنفس المعاملة؛ 15 بيسجّل شرط توقيع العميل (`Job.SignatureRequired` 409) |
+| ترويسة `Idempotency-Key` (`TechKeys`) | 17 | 17 (كتابات `/tech/*`) | uuid اختياري على كل كتابة بتطبيق الفني: نفس المفتاح لنفس المستخدم والعملية والهدف ← 200 بالحالة الحالية + `Idempotent-Replay: true` بدون تكرار؛ لشي تاني ← 409 `Tech.KeyReused`؛ بينحفظ بـ `operations.tech_requests` بنفس معاملة الكتابة 30 يوم (`tech-requests-cleanup`) |
 
 **عدّادات الاستعمال المسجّلة:**
 | الهدف | المصدر (الجزء) |
 |---|---|
 | `IUsageCounter<LookupRef>` (`LookupRef = (kind, code)`) | `check-items` و`site-projects` (02)، `products` (03: نوع، عائلة، ألوان)، `customers` (04)، `orders` (06: لون البند)، `stock-items` (07)، `inspections` (08: بند فحص) |
 | `IUsageCounter<Product>` | `orders` (06، `order_items.product_id`) |
-| `IUsageCounter<Customer>` | `orders` (06) |
-| `IUsageCounter<Order>` | `vouchers` (07)، `inspections`، `jobs` (08) |
+| `IUsageCounter<Customer>` | `orders` (06)، `attachments` (15) |
+| `IUsageCounter<Order>` | `vouchers` (07)، `inspections`، `jobs` (08)، `attachments` (15) |
 | `IUsageCounter<StockItem>` | `stock-moves`، `voucher-lines`، `po-lines`، `bom-lines` (07؛ الأخير على فهرس 03 `bom_lines(stock_item_id)`) |
 | `IUsageCounter<Team>` | `jobs` (08) |
+| `IUsageCounter<ContractProject>` | `orders` (20)، `attachments` (15) |
 
 ### 2.2 الكاش: `ChangeMap` / `CacheTags`
 - **كل جزء بيملك `ChangeMap` تبعه** (`IChangeMap`، تسجيلات متعددة). كل سجل إله tag `<topic>:<id>`؛ تعديل الابن بيلمس الأب.
@@ -94,7 +110,7 @@
 - إعادة التشغيل: ترويسة `Last-Event-ID` أو معامل `lastEventId`. معرّف مقصوص/مشوّه أو فوات > 1000 حدث → `reset`.
 - **topic → صلاحية البث:** `users`/`roles`/`sessions` → `users.view`؛ `lookups`/`settings`/`site-projects`/`products` → أي مسجّل؛ `cost-profiles` → `accounting.view`؛
   `boms` → `bom.view`؛ `customers` → `customers.view`؛ `contacts` → `contacts.view`؛ `activities` → `dashboard.view`؛ `quotes` → `quotes.view`؛ `orders` → `orders.view`؛
-  `stock`/`stock-moves` → `stock.view`؛ `vouchers` → `vouchers.view`؛ `purchase-orders` → `purchasing.view`؛ `stations` → `production.view`؛ `inspections` → `quality.view`؛ `teams`/`jobs` → `delivery.view`.
+  `stock`/`stock-moves` → `stock.view`؛ `vouchers` → `vouchers.view`؛ `purchase-orders` → `purchasing.view`؛ `stations` → `production.view`؛ `inspections` → `quality.view`؛ `teams`/`jobs`/`holidays` (16) → `delivery.view`؛ `files` (15) → أي مسجّل، و`id` الحدث = **صاحب** المرفقات (طلب، مهمة…) مش المرفق.
 - بث تحليلات الموقع (`GET /api/v1/analytics/stream`، الجزء 10) **مستقل** عن الـ outbox وبعقده الخاص (`snapshot`، `hit`، `pulse`).
 
 ### 2.4 تذاكر SSE
@@ -140,3 +156,5 @@
 - التزامن: `ETag: "xmin"`؛ بدون `If-Match` → 428، مشوّه → 400، قديم → 412. العامة: ETag من hash المحتوى و304.
 - الأخطاء: problem+json عربي `{title, detail, code, traceId, status}`؛ الأكواد `<Area>.<Reason>` (`Order.Cancelled`، `Sse.TicketInvalid`…)؛ الحذف المحمي `<X>.InUse` + `usage`.
 - التصدير: `GET /{resource}/export` → `text/csv` UTF-8 مع BOM، بصلاحية `<module>.export`.
+> خط الإنتاج والمراحل: [`../MODULE-PIPELINE.md`](../MODULE-PIPELINE.md). كل جزء ملف مستقل؛ هالملف بيجمع **العقود المشتركة** اللي بتعتمد عليها أكتر من مواصفة.
+# مواصفات أجزاء رواق (Rawaq backend) — الفهرس

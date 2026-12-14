@@ -15,8 +15,8 @@ Content-Type: application/json
 
 @token = {{login.response.body.$.accessToken}}
 
-### 1) الأبواب المركّبة (aftersales.view): orderId، q (كود الباب أو اسم العميل أو هاتفه)، warranty = active|expired، teamId، page، pageSize حتى 200
-### الصف: id, code, orderId, orderNo, customerName, productName, productNameEn, installedOn, warrantyEndsOn, warrantyActive, nextMaintenanceOn, openTickets
+### 1) الأبواب المركّبة (aftersales.view): orderId، q (كود الباب أو اسم العميل أو هاتفه)، warranty = active|expired، teamId، active = true|false (الفعّالة أو الموقوفة)، page، pageSize حتى 200
+### الصف: id, code, orderId, orderNo, customerName, productName, productNameEn, installedOn, warrantyEndsOn, warrantyActive, nextMaintenanceOn, openTickets, active
 # @name doors
 GET {{api}}/door-units?warranty=active&pageSize=20
 Authorization: Bearer {{token}}
@@ -147,3 +147,19 @@ Content-Type: application/json
 
 ### 16) مدة ضمان عائلة الأبواب (setup.edit): بالـ lookups (kind = door-family) حقل warrantyMonths اختياري 0..120 (فاضي = الافتراضي). 400 Lookup.WarrantyInvalid
 ### تذكير الصيانة: المهمة اليومية aftersales-maintenance (POST /daily-tasks/aftersales-maintenance/run للتشغيل اليدوي): رسالة وحدة لكل طلب عبر القالب aftersales-maintenance-reminder (من /message-templates)
+
+### 17) إيقاف باب (aftersales.edit، If-Match): أُزيل أو استُبدل، مع سبب 3..200 حرف. 200 تفاصيل الباب (active=false, inactiveReason, inactiveSince) + ETag.
+### الصفحة العامة بتقول إن الباب ما عاد فعّال (active=false, canRequest=false) وطلب الصيانة عليه 409 DoorUnit.Inactive؛ التذكير والستيكرات بيتخطّوه.
+### 400 DoorUnit.ReasonRequired · 409 DoorUnit.HasLiveTicket (في طلب صيانة قائم) · 409 DoorUnit.AlreadyInactive. سطر تدقيق deactivate.
+# @name deactivate
+POST {{api}}/door-units/{{doorId}}/deactivate
+Authorization: Bearer {{token}}
+If-Match: {{doorEtag}}
+Content-Type: application/json
+
+{ "reason": "استُبدل الباب بباب جديد بعد كسر الحلق" }
+
+### 18) إعادة تفعيل باب موقوف (aftersales.edit، If-Match): السبب بينمسح. 200 + ETag · 409 DoorUnit.AlreadyActive. سطر تدقيق reactivate.
+POST {{api}}/door-units/{{doorId}}/reactivate
+Authorization: Bearer {{token}}
+If-Match: {{deactivate.response.headers.ETag}}

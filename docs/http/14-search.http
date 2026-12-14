@@ -1,0 +1,35 @@
+### الجزء 14: البحث الشامل (لوحة Ctrl+K): GET /search بمجموعات حسب صلاحيات المستخدم
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055.
+### الصلاحيات: أي مستخدم مسجّل؛ كل مجموعة بمفتاح عرضها (orders.view، quotes.view للعروض والقياسات، customers.view، contacts.view، catalog.view، stock.view، purchasing.view، vouchers.view، aftersales.view للتذاكر والأبواب، orders.view للمشاريع)
+### الرد: { q, groups: [ { type, more, hits: [ { type, id, title, titleEn?, subtitle?, status?, route, match } ] } ] } مع Cache-Control: no-store
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 1) بحث بالاسم (التطبيع العربي: الألف والياء والتاء المربوطة والتشكيل والتطويل)، 5 نتائج لكل مجموعة
+GET {{api}}/search?q=احمد
+Authorization: Bearer {{token}}
+
+### 2) رقم طلب كامل: مجموعة الطلبات أولاً بنتيجة exact، وأبوابه prefix
+GET {{api}}/search?q=ORD-2026-00001
+Authorization: Bearer {{token}}
+
+### 3) هاتف بأي صيغة (+965، 00965، بدون مفتاح) — العملاء والعروض والقياسات والتذاكر
+GET {{api}}/search?q=%2B965%209900%201122
+Authorization: Bearer {{token}}
+
+### 4) مجموعات معيّنة بس، و10 نتائج لكل مجموعة (لـ «عرض الكل»)
+GET {{api}}/search?q=باب&types=products,stock-items&limit=10
+Authorization: Bearer {{token}}
+
+### 5) خطأ: نص من حرف واحد → 400 Search.Invalid (failedRules: q)
+GET {{api}}/search?q=a
+Authorization: Bearer {{token}}

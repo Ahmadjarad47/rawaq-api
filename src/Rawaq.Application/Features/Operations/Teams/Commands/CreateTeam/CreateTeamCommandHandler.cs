@@ -10,14 +10,20 @@ internal sealed class CreateTeamCommandHandler(IApplicationDbContext db, IUnitOf
 {
     public async ValueTask<Result<TeamResponse>> Handle(CreateTeamCommand command, CancellationToken cancellationToken)
     {
-        var created = Team.Create(new TeamDraft(command.Name, command.NameEn, command.Kind, command.Members, command.Active ?? true));
+        var (members, unknownUser) = await TeamReader.ResolveMembersAsync(db, command.Members, cancellationToken);
+        var created = Team.Create(new TeamDraft(command.Name, command.NameEn, command.Kind, members, command.Active ?? true, command.Capacity));
         if (created.IsFailure)
         {
             return created.Error;
         }
 
+        if (unknownUser)
+        {
+            return TeamErrors.UserNotFound;
+        }
+
         db.Teams.Add(created.Value);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return TeamResponse.From(created.Value);
+        return await TeamReader.ToResponseAsync(db, created.Value, cancellationToken);
     }
 }

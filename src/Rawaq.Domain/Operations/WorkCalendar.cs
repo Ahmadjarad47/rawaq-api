@@ -7,12 +7,20 @@ namespace Rawaq.Domain.Operations;
 public sealed class WorkCalendar
 {
     private readonly HashSet<int> _days;
+    private readonly HashSet<DateOnly> _holidays = [];
 
     public WorkCalendar(IEnumerable<int> workingDays) => _days = [.. workingDays.Where(d => d is >= 0 and <= 6)];
 
+    /// <summary>Part 16: the working days and the public holidays (a holiday is not a working day). The production load and queue do not pass holidays.</summary>
+    public WorkCalendar(IEnumerable<int> workingDays, IEnumerable<DateOnly> holidays)
+        : this(workingDays) => _holidays = [.. holidays];
+
     public static WorkCalendar Default => new([0, 1, 2, 3, 4]);
 
-    public bool IsWorkDay(DateOnly day) => _days.Contains((int)day.DayOfWeek);
+    public bool IsWorkDay(DateOnly day) => _days.Contains((int)day.DayOfWeek) && !_holidays.Contains(day);
+
+    /// <summary>Part 16: the day is a public holiday of this calendar.</summary>
+    public bool IsHoliday(DateOnly day) => _holidays.Contains(day);
 
     /// <summary>The first working day on or after <paramref name="from"/> (the day itself when it works; with no working day at all, the day).</summary>
     public DateOnly FirstWorkDay(DateOnly from)

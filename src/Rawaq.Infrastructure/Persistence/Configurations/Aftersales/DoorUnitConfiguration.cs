@@ -18,6 +18,8 @@ internal sealed class DoorUnitConfiguration : IEntityTypeConfiguration<DoorUnit>
             t.HasCheckConstraint("ck_door_units_warranty_months", $"warranty_months BETWEEN {DoorUnit.MinWarrantyMonths} AND {DoorUnit.MaxWarrantyMonths}");
             t.HasCheckConstraint("ck_door_units_line_unit", "line_no >= 1 AND unit_no >= 1");
             t.HasCheckConstraint("ck_door_units_maintenance_cycles", "maintenance_cycles >= 0");
+            // R22: an inactive door has a reason and a day; an active one has neither.
+            t.HasCheckConstraint("ck_door_units_inactive", "(active AND inactive_reason IS NULL AND inactive_since IS NULL) OR (NOT active AND inactive_reason IS NOT NULL AND inactive_since IS NOT NULL)");
         });
 
         builder.HasKey(u => u.Id);
@@ -37,6 +39,7 @@ internal sealed class DoorUnitConfiguration : IEntityTypeConfiguration<DoorUnit>
         builder.Property(u => u.NextMaintenanceOn).HasColumnType("date");
         builder.Property(u => u.MaintenanceCycles).HasColumnType("smallint").HasDefaultValue((short)0);
         builder.Property(u => u.Active).HasDefaultValue(true);
+        builder.Property(u => u.InactiveReason).HasMaxLength(DoorUnit.InactiveReasonMaxLength);
 
         builder.HasOne<Order>().WithMany().HasForeignKey(u => u.OrderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Product>().WithMany().HasForeignKey(u => u.ProductId).OnDelete(DeleteBehavior.Restrict);

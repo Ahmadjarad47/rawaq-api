@@ -181,9 +181,51 @@ public static class DependencyInjection
         services.AddScoped<IDailyTask, Features.Aftersales.Reviews.Common.ReviewRequestTask>();
         services.AddScoped<IUsageCounter<Order>, Features.Aftersales.Reviews.Common.ReviewsPerOrderCounter>();
         services.AddScoped<IUsageCounter<Team>, Features.Aftersales.Reviews.Common.ReviewsPerTeamCounter>();
+        // Order tracking (part 27): the stage history and the ready/installed messages (a stage observer), the link message of a new order, the visit message of a booked job, and the templates.
+        services.AddScoped<Features.Sales.Tracking.Common.TrackingMessenger>();
+        services.AddScoped<IOrderStageObserver, Features.Sales.Tracking.Common.TrackingStageObserver>();
+        services.AddScoped<IOrderCreatedObserver, Features.Sales.Tracking.Common.TrackingLinkSender>();
+        services.AddScoped<Abstractions.Operations.IJobScheduleObserver, Features.Sales.Tracking.Common.TrackingJobNotifier>();
+        services.AddSingleton<IMessageTemplateSource, Features.Sales.Tracking.Common.TrackingTemplates>();
+        // Teams and calendar (part 16): the teams of a technician, for the technician app (part 17).
+        services.AddScoped<Abstractions.Operations.ITechnicianTeams, Features.Operations.Teams.Common.TechnicianTeams>();
+        services.AddScoped<Features.Operations.Jobs.Common.JobCardLoader>();
+
+        // Files (part 15): the attachments contract (IAttachments) and the owner access, the public photo uploader, the customer signature check on a done job (IJobCompletionCheck of part 08),
+        // the daily clean-up and the usage counters that keep an order, a customer or a contract project with live attachments from being deleted.
+        services.AddScoped<Abstractions.Files.IAttachments, Features.Files.Common.AttachmentService>();
+        services.AddScoped<Features.Files.Common.OwnerAccess>();
+        services.AddScoped<Features.Files.Public.Common.PublicPhotoUploader>();
+        services.AddScoped<Abstractions.Operations.IJobCompletionCheck, Features.Files.Common.SignatureCompletionCheck>();
+        services.AddScoped<IDailyTask, Features.Files.Common.FilesCleanupTask>();
+        services.AddScoped<IUsageCounter<Order>, Features.Files.Common.AttachmentsPerOrderCounter>();
+        services.AddScoped<IUsageCounter<Customer>, Features.Files.Common.AttachmentsPerCustomerCounter>();
+        services.AddScoped<IUsageCounter<Domain.Sales.ContractProject>, Features.Files.Common.AttachmentsPerProjectCounter>();
 
         services.AddSingleton<ToolCatalog>();
         services.AddScoped<IAssistantTurnRunner, AssistantTurnRunner>();
+
+        // Global search (part 14): one ISearchSource per group (multiple registrations); later parts add their own groups the same way.
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.OrderSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.QuoteSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.CustomerSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.SurveySearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ProjectSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ServiceTicketSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.DoorUnitSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ContactSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.ProductSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.StockItemSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.PurchaseOrderSearchSource>();
+        services.AddScoped<Abstractions.Search.ISearchSource, Features.Search.Global.Sources.VoucherSearchSource>();
+
+        // Technician app (part 17): the scope of the signed-in technician (their teams), the idempotency keys, the readers of a job and a visit, the field notes and the daily key clean-up.
+        services.AddScoped<Features.Operations.Tech.Common.TechScope>();
+        services.AddScoped<Features.Operations.Tech.Common.TechKeys>();
+        services.AddScoped<Features.Operations.Tech.Common.TechJobReader>();
+        services.AddScoped<Features.Operations.Tech.Common.TechVisitReader>();
+        services.AddScoped<Features.Operations.Tech.Common.FieldNoteWriter>();
+        services.AddScoped<IDailyTask, Features.Operations.Tech.Common.TechRequestsCleanupTask>();
 
         return services;
     }

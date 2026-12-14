@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Domain.Aftersales;
+using Rawaq.Domain.Files;
 using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
@@ -103,6 +104,17 @@ public interface IApplicationDbContext
     DbSet<ServiceTicket> ServiceTickets { get; }
 
     DbSet<Review> Reviews { get; }
+
+    /// <summary>The public holidays the delivery calendar marks (part 16).</summary>
+    DbSet<Holiday> Holidays { get; }
+    /// <summary>Part 15: the attachments of every record (photos, documents, signatures).</summary>
+    DbSet<Attachment> Attachments { get; }
+
+    /// <summary>Part 17: the technicians' notes on jobs and visits.</summary>
+    DbSet<FieldNote> FieldNotes { get; }
+
+    /// <summary>Part 17: the idempotency keys of the technician app writes.</summary>
+    DbSet<TechRequest> TechRequests { get; }
 
     DbSet<TEntity> Set<TEntity>()
         where TEntity : class;

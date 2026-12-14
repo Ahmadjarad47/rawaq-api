@@ -22,6 +22,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             t.HasCheckConstraint("ck_orders_totals", "total >= 0 AND paid >= 0 AND paid <= total AND door_count >= 0");
             t.HasCheckConstraint("ck_orders_phase", "phase IS NULL OR project_id IS NOT NULL");
             t.HasCheckConstraint("ck_orders_phase_length", $"char_length(phase) <= {Order.PhaseMaxLength}");
+            t.HasCheckConstraint("ck_orders_tracking_token", "tracking_token IS NULL OR tracking_token ~ '^[0-9a-f]{32}$'");
 
             // R2/R9/R11: pending is stage 0, completed is stage 5, stage 5 is only completed or cancelled.
             t.HasCheckConstraint(
@@ -39,6 +40,10 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.DueDate).HasColumnType("date");
         builder.Property(o => o.InvoiceNo).HasMaxLength(24);
         builder.Property(o => o.Phase).HasMaxLength(Order.PhaseMaxLength);
+
+        // Part 27: the secret key of the public tracking page (not in the audit trail); null when the office switched the link off.
+        builder.Property(o => o.TrackingToken).HasMaxLength(32).ExcludeFromAudit();
+        builder.HasIndex(o => o.TrackingToken).IsUnique().HasFilter("tracking_token IS NOT NULL").HasDatabaseName("ux_orders_tracking_token");
         builder.Property(o => o.Total).HasPrecision(12, 3);
         builder.Property(o => o.Paid).HasPrecision(12, 3);
 

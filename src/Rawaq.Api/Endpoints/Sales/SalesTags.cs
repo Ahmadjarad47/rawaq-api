@@ -14,4 +14,8 @@ internal static class SalesTags
     public const string Contractors = "المقاولون: الشروط والأسعار";
 
     public const string Statements = "كشف حساب العميل";
+
+    public const string Tracking = "تتبّع الطلب: الرابط ورسائله";
+
+    public const string PublicTracking = "تتبّع الطلب: الصفحة العامة والبحث";
 }

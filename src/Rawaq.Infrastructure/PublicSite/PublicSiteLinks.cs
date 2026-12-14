@@ -12,4 +12,7 @@ internal sealed class PublicSiteLinks(string baseUrl) : IPublicSiteLinks
     public string Door(string token) => $"{BaseUrl}/d/{token}";
 
     public string Review(string token) => $"{BaseUrl}/review/{token}";
+
+    public string Track(string token) => $"{BaseUrl}/track/{token}";
+    public string TechJob(Guid jobId) => $"{BaseUrl}/tech/jobs/{jobId}";
 }

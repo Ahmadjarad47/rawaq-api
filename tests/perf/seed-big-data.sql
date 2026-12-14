@@ -4,7 +4,7 @@
 --   audit_log.trace_id 'bigdata', inspections.notes 'bigdata', jobs.notes 'bigdata'.
 --   docker exec -i rawaq-postgres psql -U rawaq -d rawaq -v ON_ERROR_STOP=1 < tests/perf/seed-big-data.sql
 -- Sizes (change below): 50k customers, 150k orders (~450k lines, ~110k payments), 60k quotes (~120k lines), 600k stock moves,
--- 250k activity lines, 400k audit rows, 30k inspections, 20k jobs.
+-- 250k activity lines, 400k audit rows, 30k inspections, 20k jobs, and one door unit (part 19) per door of the installed orders.
 \timing on
 set synchronous_commit = off;
 
@@ -70,9 +70,9 @@ update sales.orders o set paid = case when o.status = 'completed' then o.total
                                       else round(o.total * ((o.order_no::text ~ '[02468]$')::int * 0.5), 3) end
 where o.order_no like 'B-%';
 
-insert into sales.order_payments (id, order_id, amount, paid_on, method, created_at)
+insert into sales.order_payments (id, order_id, amount, paid_on, method, receipt_no, created_at)
 select gen_random_uuid(), o.id, o.paid, o.order_date + 1, (array['cash','knet','transfer','cheque'])[1 + abs(hashtext(o.id::text)) % 4],
-       (o.order_date + 1)::timestamptz
+       'RB-' || substring(o.order_no from 3), (o.order_date + 1)::timestamptz
 from sales.orders o where o.order_no like 'B-%' and o.paid > 0;
 
 -- quotes + lines -----------------------------------------------------------------------------------------------------------
@@ -133,12 +133,21 @@ from _ord o where o.n % 7 = 0;
 
 commit;
 
+-- door units (part 19) for the installed orders, one per door: the search of part 14 looks them up by code -------------------------
+insert into aftersales.door_units (id, order_id, line_no, unit_no, code, public_token, product_id, product_name_ar, product_name_en, family, color, width, height,
+                                   installed_on, warranty_months, warranty_ends_on, next_maintenance_on, created_at)
+select gen_random_uuid(), i.order_id, i.line_no, u, o.order_no || '-' || i.line_no || '-' || u, replace(gen_random_uuid()::text, '-', ''), i.product_id,
+       p.name, p.name_en, p.family, i.color, i.width, i.height, o.order_date + 20, 12, (o.order_date + 20 + interval '12 months')::date, null, o.order_date::timestamptz
+from sales.order_items i join sales.orders o on o.id = i.order_id join catalog.products p on p.id = i.product_id
+cross join lateral generate_series(1, i.qty) u
+where o.order_no like 'B-%' and o.stage = 5;
+
 analyze crm.customers; analyze sales.orders; analyze sales.order_items; analyze sales.order_payments; analyze sales.quotes;
 analyze sales.quote_lines; analyze inventory.stock_moves; analyze crm.activities; analyze public.audit_log;
-analyze operations.inspections; analyze operations.jobs;
+analyze operations.inspections; analyze operations.jobs; analyze aftersales.door_units;
 
 select 'customers' t, count(*) from crm.customers union all select 'orders', count(*) from sales.orders
 union all select 'order_items', count(*) from sales.order_items union all select 'quotes', count(*) from sales.quotes
 union all select 'stock_moves', count(*) from inventory.stock_moves union all select 'activities', count(*) from crm.activities
 union all select 'audit_log', count(*) from public.audit_log union all select 'inspections', count(*) from operations.inspections
-union all select 'jobs', count(*) from operations.jobs;
+union all select 'jobs', count(*) from operations.jobs union all select 'door_units', count(*) from aftersales.door_units;

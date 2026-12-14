@@ -33,6 +33,11 @@ internal sealed class GetDoorUnitsQueryHandler(IApplicationDbContext db, IClock 
             rows = rows.Where(x => x.u.InstalledByTeamId == teamId);
         }
 
+        if (filter.Active is { } active)
+        {
+            rows = rows.Where(x => x.u.Active == active);
+        }
+
         rows = filter.Warranty switch
         {
             "active" => rows.Where(x => x.u.WarrantyEndsOn >= today),
@@ -72,12 +77,13 @@ internal sealed class GetDoorUnitsQueryHandler(IApplicationDbContext db, IClock 
                     x.u.InstalledOn,
                     x.u.WarrantyEndsOn,
                     x.u.NextMaintenanceOn,
-                    db.ServiceTickets.Count(t => t.DoorUnitId == x.u.Id && (t.Status == ServiceTicketStatus.Open || t.Status == ServiceTicketStatus.Scheduled)))),
+                    db.ServiceTickets.Count(t => t.DoorUnitId == x.u.Id && (t.Status == ServiceTicketStatus.Open || t.Status == ServiceTicketStatus.Scheduled)),
+                    x.u.Active)),
             new PageRequest(query.Page, query.PageSize),
             cancellationToken);
 
         var items = page.Items.Select(r => new DoorUnitListItem(
-            r.Id, r.Code, r.OrderId, r.OrderNo, r.CustomerName, r.ProductName, r.ProductNameEn, r.InstalledOn, r.WarrantyEndsOn, today <= r.WarrantyEndsOn, r.NextMaintenanceOn, r.OpenTickets)).ToList();
+            r.Id, r.Code, r.OrderId, r.OrderNo, r.CustomerName, r.ProductName, r.ProductNameEn, r.InstalledOn, r.WarrantyEndsOn, today <= r.WarrantyEndsOn, r.NextMaintenanceOn, r.OpenTickets, r.Active)).ToList();
         return new PagedList<DoorUnitListItem>(items, page.Page, page.PageSize, page.Total);
     }
 }

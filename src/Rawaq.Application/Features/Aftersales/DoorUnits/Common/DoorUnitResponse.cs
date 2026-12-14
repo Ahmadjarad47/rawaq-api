@@ -31,6 +31,8 @@ public sealed record DoorUnitResponse(
     DateOnly? NextMaintenanceOn,
     int MaintenanceCycles,
     bool Active,
+    string? InactiveReason,
+    DateTimeOffset? InactiveSince,
     string PublicUrl,
     IReadOnlyList<DoorUnitTicketRef> Tickets,
     uint Version);
