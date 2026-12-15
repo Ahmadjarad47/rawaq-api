@@ -126,6 +126,16 @@ public sealed class ProductMediaTests
     }
 
     [Fact]
+    public void Delete_clears_colour()
+    {
+        var photo = ProductMedia.Create(Photo(color: "walnut")).Value;
+
+        photo.Delete(Now, null);
+
+        Assert.Null(photo.Color);
+    }
+
+    [Fact]
     public void A_model_cannot_be_made_the_cover()
     {
         var model = ProductMedia.Create(Model()).Value;

@@ -92,6 +92,23 @@ public sealed class ProductMediaSchemaTests(ApiFactory factory) : IAsyncLifetime
         Assert.Contains("product-media", usageScreen.GetRawText(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_door_color_used_only_by_a_soft_deleted_photo_is_deleted()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        var made = await MasterDataApi.CreateLookupAsync(owner, "door-color", "تركواز", new { hex = "#008080" }, "Teal");
+        var teal = await made.Content.ReadFromJsonAsync<JsonElement>();
+        var gone = Photo(await SeededProductIdAsync(), cover: false, sortOrder: 0, color: "teal");
+        gone.Delete(DateTimeOffset.UtcNow, null);
+        await SaveAsync(gone);
+
+        var delete = await MasterDataApi.DeleteLookupAsync(owner, teal);
+
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+        Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM masterdata.lookups WHERE kind = 'door-color' AND code = 'teal'"));
+        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM catalog.product_media WHERE id = '{gone.Id}' AND color IS NULL"));
+    }
+
     private async Task<Guid> SeededProductIdAsync() =>
         Guid.Parse(await factory.ScalarAsync("SELECT id FROM catalog.products WHERE slug = 'pvc-plain-door'"));
 

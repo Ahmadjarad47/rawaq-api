@@ -193,7 +193,10 @@ public sealed partial class ProductMedia : AuditableEntity
         }
     }
 
-    /// <summary>R11: a soft delete that also gives up the cover (the handler promotes the next photo, R7). Deleting twice is a no-op.</summary>
+    /// <summary>
+    /// R11: a soft delete that also gives up the cover (the handler promotes the next photo, R7) and the colour: a deleted row is never shown or restored, so only live rows hold
+    /// the colour's RESTRICT key and the live-photo usage count (R15) is exact. Deleting twice is a no-op.
+    /// </summary>
     public void Delete(DateTimeOffset at, Guid? by)
     {
         if (!IsLive)
@@ -204,6 +207,7 @@ public sealed partial class ProductMedia : AuditableEntity
         DeletedAt = at;
         DeletedBy = by;
         IsCover = false;
+        Color = null;
         SetUpdated(at, by);
     }
 
