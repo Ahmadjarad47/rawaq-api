@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Rawaq.Application.Abstractions.Files;
 using Rawaq.Infrastructure.Outbox;
 
 namespace Rawaq.IntegrationTests.Infrastructure;
@@ -11,6 +12,38 @@ public sealed class SwitchableStreamPublisher(RedisStreamPublisher inner) : IStr
 
     public Task PublishAsync(IReadOnlyList<OutboxRow> rows, CancellationToken cancellationToken) =>
         Fail ? throw new InvalidOperationException("Simulated Redis outage.") : inner.PublishAsync(rows, cancellationToken);
+}
+
+/// <summary>
+/// Wraps a real file store; its deletes can be told to fail, like the store being down. <see cref="BeforeDelete"/> runs before each delete (so a test can look at the database at that moment).
+/// </summary>
+public sealed class SwitchableFileStore(IFileStore inner) : IFileStore
+{
+    public bool FailDeletes { get; set; }
+
+    public Func<string, Task>? BeforeDelete { get; set; }
+
+    public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken) =>
+        inner.SaveAsync(key, content, contentType, cancellationToken);
+
+    public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) => inner.OpenReadAsync(key, cancellationToken);
+
+    public Task<IReadOnlyList<StoredObject>> ListAsync(string prefix, CancellationToken cancellationToken) => inner.ListAsync(prefix, cancellationToken);
+
+    public async Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        if (BeforeDelete is not null)
+        {
+            await BeforeDelete(key);
+        }
+
+        if (FailDeletes)
+        {
+            throw new IOException("Simulated store outage.");
+        }
+
+        await inner.DeleteAsync(key, cancellationToken);
+    }
 }
 
 /// <summary>Counts the SQL commands the API sends to PostgreSQL (to prove a request was answered without touching the database).</summary>

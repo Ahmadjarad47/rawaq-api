@@ -152,11 +152,13 @@ public static class DependencyInjection
         services.AddScoped<MasterDataSeeder>();
     }
 
-    /// <summary>Part 03: the ChangeMap (topics products, cost-profiles, boms) and the idempotent seeder.</summary>
+    /// <summary>Part 03: the ChangeMap (topics products, cost-profiles, boms) and the idempotent seeder. Part 28: the daily media sweeper (R16).</summary>
     private static void AddCatalog(IServiceCollection services)
     {
         services.AddSingleton<IChangeMap, CatalogChangeMap>();
         services.AddScoped<CatalogSeeder>();
+        services.AddSingleton<CatalogMediaSweeper>();
+        services.AddHostedService(sp => sp.GetRequiredService<CatalogMediaSweeper>());
     }
 
     /// <summary>
