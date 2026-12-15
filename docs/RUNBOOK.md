@@ -11,7 +11,7 @@
 | نسخة `pg_dump` | كل يوم 03:00 توقيت الكويت | volume `backups` ← `daily/` ثم `weekly/` (الجمعة) و`monthly/` (يوم 1) |
 | اختبار استرجاع | كل سبت 04:30 | سطر `restore_test` بالجدول، وبيرجّع آخر نسخة بقاعدة مؤقتة جوّا الحاوية |
 | رفع خارجي مشفّر (اختياري) | بعد كل نسخة | `BACKUP_OFFSITE_REMOTE` ليس فاضي |
-| نسخة ملفات الـ bucket `rawaq-files` (الجزء 28: المرفقات وصور المنتجات ومجسّماتها) | بعد كل نسخة (`files.sh`) | `rclone sync` بمستخدم القراءة `MINIO_BACKUP_KEY`: مشفّرة على `$BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/files/`، أو بدون remote خارجي على `/backups/files/` |
+| نسخة ملفات الـ bucket `rawaq-files` (الجزء 28: المرفقات وصور المنتجات ومجسّماتها) | بعد كل نسخة (`files.sh`) | `rclone sync` بمستخدم القراءة `MINIO_BACKUP_KEY`: مشفّرة على `$BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/files/` (`mirror` والمنشال منها بـ `deleted/<تاريخ>` 30 يوم)، أو بدون remote خارجي على `/backups/files/` (والمنشال بـ `/backups/files-deleted/<تاريخ>`). bucket فاضي والنسخة مليانة ← مرفوض؛ أكتر من 10% (100 بالأقل) بتشغيلة وحدة ← بتوقف |
 | حالة النسخ | بأي وقت | `GET /api/v1/ops/backups` (صلاحية `setup.view`) وبطاقة «النسخ الاحتياطي» بصفحة الإعدادات |
 
 الاحتفاظ: 7 يومي، 4 أسبوعي، 6 شهري. آخر نسخة ناجحة ما بتنمسح أبداً.
@@ -62,13 +62,18 @@ $DC exec postgres psql -U rawaq -d rawaq_restore_20261211      # استعلم و
    $DC exec backup restore.sh /backups/restore-from-offsite/rawaq-20261210-0300.dump.gpg --target rawaq --yes-overwrite-production
    ```
    حتى بدون الحاوية: `gpg --decrypt rawaq-X.dump.gpg > rawaq-X.dump` على أي جهاز عليه gpg، ثم `pg_restore`.
-7. الملفات (الجزء 28): MinIO فاضي، فرجّع نسخة الـ bucket المشفّرة من الطرف التاني (بنفس الكلمة)، وبعدين ارفعها بمستخدم الـ root:
+7. الملفات (الجزء 28): MinIO فاضي، فرجّع نسخة الـ bucket المشفّرة من الطرف التاني (بنفس الكلمة)، وبعدين ارفعها بمستخدم الـ root.
+   **وقّف حاوية الـ backup لحد ما يخلص الـ mirror**: نسخة الليل (03:00) على bucket نصّه راجع كانت بتنقل نص النسخة لـ `deleted/`.
+   (`files.sh` بيرفض لحاله bucket فاضي وبينقل 10% بالكتير بالتشغيلة، بس لا تعتمد عليه هون.) الأوامر بحاويات لمرة وحدة (`run --rm`)، مش `exec`:
    ```bash
+   $DC stop backup                               # ما في cron لحد ما يخلص الـ mirror
    $DC up -d minio minio-init
-   $DC exec backup bash -c 'export RCLONE_CONFIG_FILESCRYPT_TYPE=crypt RCLONE_CONFIG_FILESCRYPT_REMOTE="$BACKUP_OFFSITE_REMOTE:${BACKUP_OFFSITE_PATH%/}/files" RCLONE_CONFIG_FILESCRYPT_PASSWORD="$(printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | rclone obscure -)"; rclone copy filescrypt: /backups/files-restore/'
+   $DC run --rm --no-deps --entrypoint bash backup -c 'export RCLONE_CONFIG_FILESCRYPT_TYPE=crypt RCLONE_CONFIG_FILESCRYPT_REMOTE="$BACKUP_OFFSITE_REMOTE:${BACKUP_OFFSITE_PATH%/}/files" RCLONE_CONFIG_FILESCRYPT_PASSWORD="$(printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | rclone obscure -)"; rclone copy filescrypt:mirror /backups/files-restore/'
    $DC run --rm --no-deps -v rawaq-api_backups:/backups:ro --entrypoint sh minio-init -c 'mc alias set rawaq "$MINIO_URL" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" && mc mirror /backups/files-restore rawaq/rawaq-files'
+   $DC start backup                              # بس بعد ما يخلص الأمر اللي قبله بنجاح
    ```
-   (السيرفر نفسه سليم والملفات بس انمسحت؟ الـ versioning بيرجّعها 30 يوم؛ وبدون remote خارجي النسخة بـ `/backups/files/`: استعمل الأمر الأخير على هالمجلد.)
+   ملف انشال من النسخة بتشغيلة سابقة بيكون بـ `filescrypt:deleted/<تاريخ>/` (30 يوم). السيرفر نفسه سليم والملفات بس انمسحت؟ الـ versioning بيرجّعها 30 يوم؛
+   وبدون remote خارجي النسخة بـ `/backups/files/` (والمنشال منها بـ `/backups/files-deleted/<تاريخ>/`): استعمل الأمر الأخير على هالمجلد.
 8. شغّل الباقي: `$DC up -d --build`، افحص `/health/ready`.
 
 ## 5) تمرين استرجاع يدوي كل 3 شهور
@@ -135,7 +140,8 @@ printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --quiet --pinentry-mode 
 
 **2. نقل أول والنظام شغّال** (بدون توقف؛ الـ API الشغّال لسا على المحلي لأنو ما رح ينعاد إنشاؤه هون):
 ```bash
-git pull                                      # كود الجزء 28 بالمستودعين
+git pull                                      # كود الجزء 28: الـ API والـ compose والسكربتات
+git -C ../rawaq-web pull                      # والواجهة (nginx.conf الجديد: كاش الصور، رفع المجسّم 27m، model.glb من الـ API)؛ بتنبنى بالخطوة 4
 $DC build api                                 # الصورة الجديدة بس؛ الحاوية الشغّالة ما بتتغيّر
 $DC up -d minio minio-init                    # MinIO والتجهيز (bucket خاص بـ versioning، مستخدم الـ API ومستخدم النسخ)
 $DC ps -a minio minio-init                    # minio: healthy، minio-init: Exited (0)
@@ -151,9 +157,10 @@ echo "exit $?"
 ```
 إذا الفحص طلّع أي سطر أو exit 2: لا تكمّل. `$DC start api` (لسا على المحلي) وافحص المفتاح اللي انطبع.
 
-**4. التحويل:** `Files__Provider` صار `s3` افتراضياً، والـ volume بيتركّب للقراءة بس:
+**4. التحويل:** `Files__Provider` صار `s3` افتراضياً، والـ volume بيتركّب للقراءة بس. الواجهة بتنبنى من `../rawaq-web` اللي سحبته بالخطوة 2
+(تأكد: `git -C ../rawaq-web log -1 --oneline` لازم يكون كود الجزء 28، وإلا الواجهة بتطلع بالـ nginx القديم):
 ```bash
-$DC up -d --build                             # الـ API على MinIO، الواجهة بكاش الصور، والـ backup بنسخ الـ bucket
+$DC up -d --build                             # الـ API على MinIO، الواجهة (nginx الجديد) بكاش الصور، والـ backup بنسخ الـ bucket
 $DC ps                                        # api وminio: healthy، minio-init: Exited (0)
 $DC exec backup files.sh                      # «files copy ok: bucket rawaq-files -> …»
 ```
