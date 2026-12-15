@@ -1,4 +1,5 @@
 using Rawaq.Application.Abstractions.Files;
+using Rawaq.Domain.Catalog.Media;
 using Rawaq.Domain.Files;
 using SkiaSharp;
 
@@ -7,7 +8,7 @@ namespace Rawaq.Infrastructure.Files;
 /// <summary>
 /// The <see cref="IImageProcessor"/> on SkiaSharp (MIT; spec 15 decision 2). A photo is decoded (a big JPEG already scaled down by the decoder), turned upright from its EXIF origin, scaled to at most
 /// 2560 px on the longest side and encoded again: JPEG quality 85 on white, or PNG when it came as PNG. A signature keeps its size and stays PNG, and its ink share is measured. Re-encoding writes
-/// no metadata, so the EXIF block (camera, GPS) is gone. The thumbnail is a JPEG of at most 320 px on white.
+/// no metadata, so the EXIF block (camera, GPS) is gone. The thumbnail is a JPEG of at most 320 px on white. A catalogue photo (spec 28 R5) becomes WebP 480/960/1600 and a JPEG 1600, all on white.
 /// </summary>
 public sealed class SkiaImageProcessor : IImageProcessor
 {
@@ -46,6 +47,73 @@ public sealed class SkiaImageProcessor : IImageProcessor
         var ink = profile == ImageProfile.Signature ? Ink(stored) : 0d;
         return new ProcessedImage(bytes, png ? AttachmentLimits.Png : AttachmentLimits.Jpeg, stored.Width, stored.Height, thumbnail, ink);
     }
+
+    /// <summary>
+    /// Spec 28 R5: the whole image is decoded, turned upright, then each variant is fitted to its side (never scaled up), laid on white and encoded: WebP for the three widths, JPEG for the
+    /// fallback. Re-encoding writes no metadata, so no EXIF or GPS is left.
+    /// </summary>
+    public CatalogPhoto? ProcessCatalogPhoto(byte[] content)
+    {
+        using var data = SKData.CreateCopy(content);
+        using var codec = SKCodec.Create(data);
+        if (codec is null)
+        {
+            return null;
+        }
+
+        var info = codec.Info;
+        if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > ProductMediaLimits.MaxPixels)
+        {
+            return null;
+        }
+
+        using var decoded = Decode(codec, int.MaxValue);
+        if (decoded is null)
+        {
+            return null;
+        }
+
+        using var upright = Orient(decoded, codec.EncodedOrigin);
+        var variants = new List<CatalogVariant>();
+        var (width, height) = (0, 0);
+        foreach (var variant in MediaVariants.For(MediaKind.Photo))
+        {
+            using var fitted = Fit(upright, CatalogSide(variant));
+            var (format, quality) = variant == MediaVariant.Jpg1600
+                ? (SKEncodedImageFormat.Jpeg, ProductMediaLimits.JpegQuality)
+                : (SKEncodedImageFormat.Webp, ProductMediaLimits.WebpQuality);
+            variants.Add(new CatalogVariant(variant, Encode(OnWhite(fitted), format, quality, dispose: true)));
+            if (variant == MediaVariant.W1600)
+            {
+                (width, height) = (fitted.Width, fitted.Height);
+            }
+        }
+
+        return new CatalogPhoto(width, height, variants);
+    }
+
+    /// <summary>The size from the codec header; the pixels are not decoded.</summary>
+    public ImageSize? Probe(ReadOnlySpan<byte> content)
+    {
+        using var data = SKData.CreateCopy(content);
+        using var codec = SKCodec.Create(data);
+        if (codec is null)
+        {
+            return null;
+        }
+
+        var info = codec.Info;
+        return info.Width > 0 && info.Height > 0 ? new ImageSize(info.Width, info.Height) : null;
+    }
+
+    /// <summary>The longest side of a photo variant (spec 28 section 2.2: 480, 960, 1600; the JPEG fallback is 1600 like the largest WebP).</summary>
+    private static int CatalogSide(MediaVariant variant) => variant switch
+    {
+        MediaVariant.W480 => 480,
+        MediaVariant.W960 => 960,
+        MediaVariant.W1600 or MediaVariant.Jpg1600 => 1600,
+        _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "Not a photo variant."),
+    };
 
     /// <summary>Decodes to RGBA; a JPEG much larger than <paramref name="maxSide"/> is decoded at 1/2, 1/4 or 1/8 straight away (less memory), never below the side asked for.</summary>
     private static SKBitmap? Decode(SKCodec codec, int maxSide)
