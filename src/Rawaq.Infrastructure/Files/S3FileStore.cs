@@ -11,6 +11,26 @@ namespace Rawaq.Infrastructure.Files;
 /// </summary>
 public sealed class S3FileStore(IAmazonS3 client, string bucket) : IFileStore
 {
+    /// <summary>
+    /// The client of the service the settings describe: path style or not, the endpoint of a non-AWS service, else the AWS region. The API (<c>AddFiles</c>) and <c>files migrate</c> both make
+    /// theirs here, so the migration talks to the bucket exactly as the API will.
+    /// </summary>
+    public static AmazonS3Client CreateClient(S3StoreOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var config = new AmazonS3Config { ForcePathStyle = options.ForcePathStyle, AuthenticationRegion = options.Region };
+        if (!string.IsNullOrWhiteSpace(options.ServiceUrl))
+        {
+            config.ServiceURL = options.ServiceUrl;
+        }
+        else
+        {
+            config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(options.Region);
+        }
+
+        return new AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(options.AccessKey, options.SecretKey), config);
+    }
+
     public async Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
     {
         using var stream = new MemoryStream(content.ToArray(), writable: false);

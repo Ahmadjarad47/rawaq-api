@@ -1,0 +1,69 @@
+namespace Rawaq.Infrastructure.Files.Migration;
+
+/// <summary>
+/// The arguments of <c>files migrate</c> (spec 28 section 2.6), after the two words of the command: <c>[--from local --to s3] [--verify-only] [--reverse]</c>. The direction is the local folder
+/// to the bucket unless <c>--from</c>/<c>--to</c> say otherwise, and <c>--reverse</c> swaps it (the way back). Any other argument is refused, so a mistyped <c>--verify-only</c> never becomes
+/// a run that writes.
+/// </summary>
+public sealed record FilesMigrationOptions(string From, string To, bool VerifyOnly)
+{
+    public const string Local = "local";
+
+    public const string S3 = "s3";
+
+    public const string Usage = "files migrate [--from local --to s3] [--verify-only] [--reverse]";
+
+    /// <summary>The bucket is the source (the way back to the folder).</summary>
+    public bool FromS3 => From == S3;
+
+    /// <summary>The options, or null with the reason in <paramref name="error"/>.</summary>
+    public static FilesMigrationOptions? Parse(IReadOnlyList<string> args, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var from = Local;
+        var to = S3;
+        var verifyOnly = false;
+        var reverse = false;
+        for (var i = 0; i < args.Count; i++)
+        {
+            switch (args[i])
+            {
+                case "--from" or "--to":
+                    if (i + 1 >= args.Count || args[i + 1] is not (Local or S3))
+                    {
+                        error = $"{args[i]} takes {Local} or {S3}";
+                        return null;
+                    }
+
+                    if (args[i] == "--from")
+                    {
+                        from = args[++i];
+                    }
+                    else
+                    {
+                        to = args[++i];
+                    }
+
+                    break;
+                case "--verify-only":
+                    verifyOnly = true;
+                    break;
+                case "--reverse":
+                    reverse = true;
+                    break;
+                default:
+                    error = $"unknown argument '{args[i]}'";
+                    return null;
+            }
+        }
+
+        if (from == to)
+        {
+            error = "--from and --to name the same store";
+            return null;
+        }
+
+        error = null;
+        return reverse ? new FilesMigrationOptions(to, from, verifyOnly) : new FilesMigrationOptions(from, to, verifyOnly);
+    }
+}

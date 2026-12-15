@@ -294,17 +294,7 @@ public static class DependencyInjection
         if (string.Equals(options.Provider, "s3", StringComparison.OrdinalIgnoreCase))
         {
             var s3 = options.S3;
-            var config = new Amazon.S3.AmazonS3Config { ForcePathStyle = s3.ForcePathStyle, AuthenticationRegion = s3.Region };
-            if (!string.IsNullOrWhiteSpace(s3.ServiceUrl))
-            {
-                config.ServiceURL = s3.ServiceUrl;
-            }
-            else
-            {
-                config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(s3.Region);
-            }
-
-            services.AddSingleton<Amazon.S3.IAmazonS3>(_ => new Amazon.S3.AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(s3.AccessKey, s3.SecretKey), config));
+            services.AddSingleton<Amazon.S3.IAmazonS3>(_ => Rawaq.Infrastructure.Files.S3FileStore.CreateClient(s3));
             services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => new Rawaq.Infrastructure.Files.S3FileStore(sp.GetRequiredService<Amazon.S3.IAmazonS3>(), s3.Bucket));
         }
         else
