@@ -38,9 +38,23 @@ internal sealed class GetAttachmentContentQueryHandler(IApplicationDbContext db,
             return AttachmentErrors.NotFound;
         }
 
+        // The store knows the size (a file, or the Content-Length of an S3 object, whose stream cannot seek); -1 only for a stream that cannot tell.
+        var length = KnownLength(content);
         var tag = a.Sha256[..32];
         return query.Thumbnail
-            ? new AttachmentContent(content, AttachmentLimits.Jpeg, content.CanSeek ? content.Length : -1, "t-" + tag, a.OriginalName[..a.OriginalName.LastIndexOf('.')] + ".thumb.jpg")
-            : new AttachmentContent(content, a.ContentType, a.Size, tag, a.OriginalName);
+            ? new AttachmentContent(content, AttachmentLimits.Jpeg, length, "t-" + tag, a.OriginalName[..a.OriginalName.LastIndexOf('.')] + ".thumb.jpg")
+            : new AttachmentContent(content, a.ContentType, length, tag, a.OriginalName);
+    }
+
+    private static long KnownLength(Stream content)
+    {
+        try
+        {
+            return content.Length;
+        }
+        catch (NotSupportedException)
+        {
+            return -1;
+        }
     }
 }

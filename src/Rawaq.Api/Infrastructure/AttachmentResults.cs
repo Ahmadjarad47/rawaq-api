@@ -40,6 +40,13 @@ public static class AttachmentResults
 
         var disposition = download ? "attachment" : "inline";
         headers.ContentDisposition = $"{disposition}; filename=\"{Ascii(file.FileName)}\"; filename*=UTF-8''{Uri.EscapeDataString(file.FileName)}";
+
+        // Results.Stream sets Content-Length only for a seekable stream; an S3 object is streamed as it arrives but its size is known.
+        if (file.Length >= 0)
+        {
+            http.Response.ContentLength = file.Length;
+        }
+
         return Results.Stream(file.Content, file.ContentType);
     }
 
