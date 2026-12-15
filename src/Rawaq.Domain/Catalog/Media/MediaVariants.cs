@@ -32,13 +32,22 @@ public static class MediaVariants
         _ => null,
     };
 
+    /// <summary>The <c>Content-Type</c> a variant is served with. It is a security header, so an unknown value throws instead of falling back to a type.</summary>
     public static string ContentType(MediaVariant variant) => variant switch
     {
+        MediaVariant.W480 => Webp,
+        MediaVariant.W960 => Webp,
+        MediaVariant.W1600 => Webp,
         MediaVariant.Jpg1600 => Jpeg,
         MediaVariant.Model => Glb,
-        _ => Webp,
+        _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "Unknown media variant."),
     };
 
-    /// <summary>The variants a kind stores.</summary>
-    public static IReadOnlyList<MediaVariant> For(MediaKind kind) => kind == MediaKind.Model ? ModelVariants : PhotoVariants;
+    /// <summary>The variants a kind stores; a variant outside this list does not belong to a row of that kind.</summary>
+    public static IReadOnlyList<MediaVariant> For(MediaKind kind) => kind switch
+    {
+        MediaKind.Photo => PhotoVariants,
+        MediaKind.Model => ModelVariants,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown media kind."),
+    };
 }

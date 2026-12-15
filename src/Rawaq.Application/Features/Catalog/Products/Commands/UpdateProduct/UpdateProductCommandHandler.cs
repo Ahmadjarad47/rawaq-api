@@ -3,13 +3,14 @@ using Rawaq.Application.Abstractions.Authentication;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Abstractions.Time;
+using Rawaq.Application.Features.Catalog.Media.Common;
 using Rawaq.Application.Features.Catalog.Products.Common;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Common;
 
 namespace Rawaq.Application.Features.Catalog.Products.Commands.UpdateProduct;
 
-internal sealed class UpdateProductCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IClock clock, IUserContext user)
+internal sealed class UpdateProductCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IClock clock, IUserContext user, ProductMediaReader media)
     : ICommandHandler<UpdateProductCommand, ProductResponse>
 {
     public async ValueTask<Result<ProductResponse>> Handle(UpdateProductCommand command, CancellationToken cancellationToken)
@@ -48,6 +49,6 @@ internal sealed class UpdateProductCommandHandler(IApplicationDbContext db, IUni
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return product.ToResponse();
+        return product.ToResponse(await media.DetailAsync(product.Id, publicOnly: false, cancellationToken));
     }
 }

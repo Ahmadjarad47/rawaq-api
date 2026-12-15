@@ -207,4 +207,14 @@ public sealed class ProductMediaTests
         Assert.Equal([MediaVariant.W480, MediaVariant.W960, MediaVariant.W1600, MediaVariant.Jpg1600], MediaVariants.For(MediaKind.Photo));
         Assert.Equal([MediaVariant.Model], MediaVariants.For(MediaKind.Model));
     }
+
+    [Fact]
+    public void Unknown_variant_or_kind_throws_instead_of_falling_back_to_a_content_type()
+    {
+        Assert.Equal("image/webp", MediaVariants.ContentType(MediaVariant.W480));
+        Assert.Equal("image/webp", MediaVariants.ContentType(MediaVariant.W960));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MediaVariants.ContentType((MediaVariant)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MediaVariants.FileName((MediaVariant)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MediaVariants.For((MediaKind)99));
+    }
 }

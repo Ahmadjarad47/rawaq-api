@@ -80,9 +80,10 @@ public static class DependencyInjection
         services.AddScoped<IStockItemReader, StockItemReader>();
         services.AddScoped<BomCosting>();
 
-        // Product media (part 28): live photos count as users of door colours; the upload (checks, processing, the files then the row).
+        // Product media (part 28): live photos count as users of door colours; the upload (checks, processing, the files then the row); the media on the product responses.
         services.AddLookupUsageCounter<ProductMediaUsageCounter>();
         services.AddScoped<ProductMediaService>();
+        services.AddScoped<ProductMediaReader>();
 
         // CRM (part 04): customers count as users of customer types; the order statistics are the orders part (06) below.
         services.AddLookupUsageCounter<CustomerTypeUsageCounter>();
