@@ -112,6 +112,63 @@ public sealed class FilesMigrationTests(ApiFactory factory, MinioFixture minio) 
     }
 
     [Fact]
+    public async Task S28_23_rows_only_after_the_switch_notes_the_orphans_the_bucket_dropped_but_still_fails_on_a_row_file_it_lacks()
+    {
+        await using var onLocal = Host("local");
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail, host: onLocal);
+        var orderId = await FilesApi.OrderAsync(owner);
+        var kept = await FilesApi.UploadOkAsync(owner, "order", orderId, FilesApi.Pdf(), "kept.pdf", "document");
+        var purged = await FilesApi.UploadOkAsync(owner, "order", orderId, FilesApi.Jpeg(200, 100));
+        const string catalogueKey = "catalog/0123456789abcdef0123456789abcdef/fedcba9876543210fedcba9876543210/480.webp";
+        await new LocalFileStore(_root).SaveAsync(catalogueKey, new byte[] { 1, 2, 3 }, "image/webp", CancellationToken.None);
+        Assert.Equal(0, (await MigrateAsync(onLocal)).Exit);
+
+        // Long after the switch: the clean-up (R17) purged an attachment (its row, then its file and thumbnail in the bucket) and the catalogue sweeper a media file uploaded before the
+        // switch, while the read-only volume still holds all three. (Every key this test put in the bucket is gone by its end: the class shares one bucket, which the first scenario compares
+        // whole with its folder.)
+        var purgedKey = await factory.ScalarAsync($"SELECT storage_key FROM files.attachments WHERE id = '{FilesApi.IdOf(purged)}'");
+        var purgedThumbnail = await factory.ScalarAsync($"SELECT thumbnail_key FROM files.attachments WHERE id = '{FilesApi.IdOf(purged)}'");
+        await factory.ExecuteAsync($"DELETE FROM files.attachments WHERE id = '{FilesApi.IdOf(purged)}'");
+        using var root = minio.Client(MinioFixture.RootAccessKey, MinioFixture.RootSecretKey);
+        var bucket = new S3FileStore(root, MinioFixture.Bucket);
+        string[] dropped = [.. new[] { purgedKey, purgedThumbnail, catalogueKey }.Order(StringComparer.Ordinal)];
+        foreach (var key in dropped)
+        {
+            await bucket.DeleteAsync(key, CancellationToken.None);
+        }
+
+        // A plain --verify-only cannot tell them from orphans never copied, so it still fails (the step 3 check).
+        var plain = await MigrateAsync(onLocal, "--verify-only");
+        Assert.Equal(2, plain.Exit);
+        Assert.Equal(
+            [
+                .. dropped.Select(key => $"missing {key} (orphan): not in the target"),
+                "files migrate local -> s3 (verify only): copied 0, skipped 1, missing 3, mismatched 0, orphans 3: FAILED",
+            ],
+            plain.Lines);
+
+        // --rows-only checks every row as before and only notes those orphans: exit 0.
+        var rowsOnly = await MigrateAsync(onLocal, "--verify-only", "--rows-only");
+        Assert.Equal(0, rowsOnly.Exit);
+        Assert.Equal(
+            [
+                .. dropped.Select(key => $"info {key} (orphan): not in the target: purged after the switch or never copied; the step 3 run verified every orphan"),
+                "files migrate local -> s3 (verify only, rows only): copied 0, skipped 1, missing 0, mismatched 0, orphans 3: OK",
+            ],
+            rowsOnly.Lines);
+
+        // A row whose file the bucket lacks still fails with --rows-only, which alone implies --verify-only (MigrateAsync checks that neither store was written).
+        var keptKey = await factory.ScalarAsync($"SELECT storage_key FROM files.attachments WHERE id = '{FilesApi.IdOf(kept)}'");
+        await bucket.DeleteAsync(keptKey, CancellationToken.None);
+        var broken = await MigrateAsync(onLocal, "--rows-only");
+        Assert.Equal(2, broken.Exit);
+        Assert.Equal(5, broken.Lines.Count);
+        Assert.All(broken.Lines.Take(3), line => Assert.StartsWith("info ", line, StringComparison.Ordinal));
+        Assert.Equal($"missing {keptKey} (attachment {FilesApi.IdOf(kept)}): not in the target", broken.Lines[3]);
+        Assert.Equal("files migrate local -> s3 (verify only, rows only): copied 0, skipped 0, missing 1, mismatched 0, orphans 3: FAILED", broken.Lines[4]);
+    }
+
+    [Fact]
     public async Task S28_23_a_mistyped_argument_or_a_missing_folder_stops_the_command_before_it_reads_or_writes()
     {
         await using var onLocal = Host("local");
@@ -125,8 +182,8 @@ public sealed class FilesMigrationTests(ApiFactory factory, MinioFixture minio) 
         Assert.Equal((2, 2, 2), (typo, sameStore, noFolder));
         Assert.Equal(
             [
-                "files migrate: unknown argument '--verify_only'. Usage: files migrate [--from local --to s3] [--verify-only] [--reverse]",
-                "files migrate: --from and --to name the same store. Usage: files migrate [--from local --to s3] [--verify-only] [--reverse]",
+                "files migrate: unknown argument '--verify_only'. Usage: files migrate [--from local --to s3] [--verify-only] [--rows-only] [--reverse]",
+                "files migrate: --from and --to name the same store. Usage: files migrate [--from local --to s3] [--verify-only] [--rows-only] [--reverse]",
                 $"files migrate: the folder of Files:Local:Root ({_root}) does not exist.",
             ],
             output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
@@ -141,7 +198,7 @@ public sealed class FilesMigrationTests(ApiFactory factory, MinioFixture minio) 
     private async Task<(int Exit, IReadOnlyList<string> Lines)> MigrateAsync(WebApplicationFactory<Program> host, params string[] flags)
     {
         var reverse = flags.Contains("--reverse");
-        var verifyOnly = flags.Contains("--verify-only");
+        var verifyOnly = flags.Contains("--verify-only") || flags.Contains("--rows-only");
         var folderBefore = Folder();
         var versionsBefore = await VersionsAsync();
         using var output = new StringWriter(CultureInfo.InvariantCulture);

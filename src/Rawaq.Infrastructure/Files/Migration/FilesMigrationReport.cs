@@ -8,6 +8,11 @@ namespace Rawaq.Infrastructure.Files.Migration;
 /// </summary>
 public sealed record FilesMigrationReport(int Copied, int Skipped, int Missing, int Mismatched, int Orphans, IReadOnlyList<string> Problems)
 {
+    /// <summary>
+    /// Lines starting with <c>info</c> and the key, which are not problems: with <c>--rows-only</c>, the orphans of the source the target lacks (they are counted in <see cref="Orphans"/> only).
+    /// </summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
     /// <summary>Nothing missing and nothing different: the target holds every file. The command exits with 0 only then.</summary>
     public bool Ok => Missing == 0 && Mismatched == 0;
 

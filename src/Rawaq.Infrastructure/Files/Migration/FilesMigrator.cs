@@ -14,6 +14,9 @@ namespace Rawaq.Infrastructure.Files.Migration;
 /// then read back from the target: its sha256 must be the row's. The thumbnail is compared with the sha256 of the source's bytes.</item>
 /// <item>Then every key of the source that no row names is copied as an orphan, the same way as a thumbnail: nothing is left behind.</item>
 /// <item>Run again, it copies only what is missing or different. With <c>verifyOnly</c> it copies nothing and reports what a copy would have to fix.</item>
+/// <item><c>rowsOnly</c> (which implies <c>verifyOnly</c>) is the last check of section 2.6 step 6, long after the switch: the rows are checked as always, but an orphan of the source that the
+/// target lacks is only a note, not a missing file. By then the clean-up (R17) and the catalogue sweeper have rightly deleted files from the bucket (and their rows) that the read-only volume
+/// still holds; the step 3 run, without <c>rowsOnly</c>, is the one that proved every orphan was copied. An orphan the target holds with other bytes is still a mismatch.</item>
 /// <item>A key the source does not have is a problem only when the target does not hold it either: after the switch, a new upload is in the bucket only, and nothing of it is lost.</item>
 /// <item>The source is listed here and then only read: the <see cref="Pass"/> that does the work is handed the source's read method and nothing else, so it cannot write to the source or
 /// delete from it. Nothing is deleted anywhere; the only write is <see cref="IFileStore.SaveAsync"/> on the target.</item>
@@ -22,8 +25,13 @@ namespace Rawaq.Infrastructure.Files.Migration;
 /// </summary>
 public sealed partial class FilesMigrator(IApplicationDbContext db, ILogger log)
 {
-    public async Task<FilesMigrationReport> RunAsync(IFileStore source, IFileStore target, bool verifyOnly, CancellationToken ct)
+    public Task<FilesMigrationReport> RunAsync(IFileStore source, IFileStore target, bool verifyOnly, CancellationToken ct) =>
+        RunAsync(source, target, verifyOnly, rowsOnly: false, ct);
+
+    /// <summary>The same run; <paramref name="rowsOnly"/> checks without writing (it implies <paramref name="verifyOnly"/>) and lists the orphans the target lacks as notes.</summary>
+    public async Task<FilesMigrationReport> RunAsync(IFileStore source, IFileStore target, bool verifyOnly, bool rowsOnly, CancellationToken ct)
     {
+        verifyOnly |= rowsOnly;
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
         if (ReferenceEquals(source, target))
@@ -41,7 +49,7 @@ public sealed partial class FilesMigrator(IApplicationDbContext db, ILogger log)
             .ToListAsync(ct);
         var inSource = await source.ListAsync(string.Empty, ct);
         var inTarget = (await target.ListAsync(string.Empty, ct)).ToDictionary(o => o.Key, o => o.Size, StringComparer.Ordinal);
-        LogStarted(log, rows.Count, inSource.Count, inTarget.Count, verifyOnly);
+        LogStarted(log, rows.Count, inSource.Count, inTarget.Count, verifyOnly, rowsOnly);
 
         var pass = new Pass(source.OpenReadAsync, target, inTarget, verifyOnly, ct);
         var named = new HashSet<string>(StringComparer.Ordinal);
@@ -59,7 +67,14 @@ public sealed partial class FilesMigrator(IApplicationDbContext db, ILogger log)
         var orphans = inSource.Select(o => o.Key).Where(key => !named.Contains(key)).Order(StringComparer.Ordinal).ToList();
         foreach (var key in orphans)
         {
-            await pass.FileAsync(key, ContentTypeOf(key), "orphan");
+            if (rowsOnly && !inTarget.ContainsKey(key))
+            {
+                pass.Note(key, "orphan", "not in the target: purged after the switch or never copied; the step 3 run verified every orphan");
+            }
+            else
+            {
+                await pass.FileAsync(key, ContentTypeOf(key), "orphan");
+            }
         }
 
         var report = pass.Report(orphans.Count);
@@ -78,8 +93,10 @@ public sealed partial class FilesMigrator(IApplicationDbContext db, ILogger log)
         _ => "application/octet-stream",
     };
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "files migrate: {Rows} attachment rows, {SourceKeys} keys in the source, {TargetKeys} in the target, verify only: {VerifyOnly}")]
-    private static partial void LogStarted(ILogger logger, int rows, int sourceKeys, int targetKeys, bool verifyOnly);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "files migrate: {Rows} attachment rows, {SourceKeys} keys in the source, {TargetKeys} in the target, verify only: {VerifyOnly}, rows only: {RowsOnly}")]
+    private static partial void LogStarted(ILogger logger, int rows, int sourceKeys, int targetKeys, bool verifyOnly, bool rowsOnly);
 
     [LoggerMessage(Message = "files migrate: {Summary}")]
     private static partial void LogFinished(ILogger logger, LogLevel level, string summary);
@@ -97,12 +114,16 @@ public sealed partial class FilesMigrator(IApplicationDbContext db, ILogger log)
         CancellationToken ct)
     {
         private readonly List<string> _problems = [];
+        private readonly List<string> _notes = [];
         private int _copied;
         private int _skipped;
         private int _missing;
         private int _mismatched;
 
-        public FilesMigrationReport Report(int orphans) => new(_copied, _skipped, _missing, _mismatched, orphans, _problems);
+        public FilesMigrationReport Report(int orphans) => new(_copied, _skipped, _missing, _mismatched, orphans, _problems) { Notes = _notes };
+
+        /// <summary>A line worth reading that is not a problem: it counts as nothing and does not fail the run.</summary>
+        public void Note(string key, string what, string detail) => _notes.Add($"info {key} ({what}): {detail}");
 
         /// <summary>The main file of a row: its sha256 is known, so a target holding the row's size and sha256 is right whatever the source holds, and a copy must come out as the row's.</summary>
         public Task MainAsync(string key, string sha256, long size, string contentType, string what) => GuardAsync(key, what, async () =>

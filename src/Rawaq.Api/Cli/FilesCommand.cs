@@ -5,9 +5,11 @@ using Rawaq.Infrastructure.Files.Migration;
 namespace Rawaq.Api.Cli;
 
 /// <summary>
-/// <c>dotnet Rawaq.Api.dll files migrate [--from local --to s3] [--verify-only] [--reverse]</c> (spec 28 section 2.6): the one-off move of the Part 15 files into the bucket, run with the API's own
-/// image and settings. Both stores come from <c>Files:Local</c> and <c>Files:S3</c>, whatever <c>Files:Provider</c> says. The output gets one line per problem, then the summary; the exit code
-/// is <see cref="ExitOk"/> when nothing is missing or different, <see cref="ExitFailed"/> otherwise (also for wrong arguments, a missing bucket setting or a run that could not finish).
+/// <c>dotnet Rawaq.Api.dll files migrate [--from local --to s3] [--verify-only] [--rows-only] [--reverse]</c> (spec 28 section 2.6): the one-off move of the Part 15 files into the bucket, run
+/// with the API's own image and settings. Both stores come from <c>Files:Local</c> and <c>Files:S3</c>, whatever <c>Files:Provider</c> says. <c>--rows-only</c> is the last check before the
+/// old volume goes (step 6): it writes nothing and lists the orphans the bucket no longer has as <c>info</c> lines instead of failing on them. The output gets the <c>info</c> lines, then one
+/// line per problem, then the summary; the exit code is <see cref="ExitOk"/> when nothing is missing or different, <see cref="ExitFailed"/> otherwise (also for wrong arguments, a missing bucket
+/// setting or local folder, or a run that could not finish).
 /// </summary>
 public static partial class FilesCommand
 {
@@ -48,7 +50,8 @@ public static partial class FilesCommand
             return ExitFailed;
         }
 
-        var title = $"files migrate {options.From} -> {options.To}{(options.VerifyOnly ? " (verify only)" : string.Empty)}";
+        var mode = options.RowsOnly ? " (verify only, rows only)" : options.VerifyOnly ? " (verify only)" : string.Empty;
+        var title = $"files migrate {options.From} -> {options.To}{mode}";
         try
         {
             using var client = S3FileStore.CreateClient(files.S3);
@@ -57,11 +60,11 @@ public static partial class FilesCommand
             await using var scope = services.CreateAsyncScope();
             var migrator = new FilesMigrator(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(), scope.ServiceProvider.GetRequiredService<ILogger<FilesMigrator>>());
             var report = options.FromS3
-                ? await migrator.RunAsync(bucket, local, options.VerifyOnly, CancellationToken.None)
-                : await migrator.RunAsync(local, bucket, options.VerifyOnly, CancellationToken.None);
-            foreach (var problem in report.Problems)
+                ? await migrator.RunAsync(bucket, local, options.VerifyOnly, options.RowsOnly, CancellationToken.None)
+                : await migrator.RunAsync(local, bucket, options.VerifyOnly, options.RowsOnly, CancellationToken.None);
+            foreach (var line in report.Notes.Concat(report.Problems))
             {
-                await output.WriteLineAsync(problem);
+                await output.WriteLineAsync(line);
             }
 
             await output.WriteLineAsync($"{title}: {report.Summary}");
