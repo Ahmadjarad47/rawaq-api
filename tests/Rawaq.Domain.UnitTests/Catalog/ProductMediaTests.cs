@@ -136,6 +136,23 @@ public sealed class ProductMediaTests
     }
 
     [Fact]
+    public void A_deleted_row_cannot_be_edited_made_the_cover_or_moved()
+    {
+        var photo = ProductMedia.Create(Photo(color: "walnut", isCover: true)).Value;
+        photo.Delete(Now, null);
+
+        Assert.Throws<InvalidOperationException>(() => photo.Edit("walnut", null, null, null, Now.AddHours(1), null));
+        Assert.Throws<InvalidOperationException>(() => photo.SetCover(true, Now.AddHours(1), null));
+        Assert.Throws<InvalidOperationException>(() => photo.SetCover(false, Now.AddHours(1), null));
+        Assert.Throws<InvalidOperationException>(() => photo.MoveTo(3, Now.AddHours(1), null));
+
+        Assert.Null(photo.Color);
+        Assert.False(photo.IsCover);
+        Assert.Equal(0, photo.SortOrder);
+        Assert.Equal(Now, photo.UpdatedAt);
+    }
+
+    [Fact]
     public void A_model_cannot_be_made_the_cover()
     {
         var model = ProductMedia.Create(Model()).Value;

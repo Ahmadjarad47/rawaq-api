@@ -148,9 +148,11 @@ public sealed partial class ProductMedia : AuditableEntity
 
     /// <summary>
     /// The editable fields, all given (the handler merges what the client left out). The handler checks first that the colour is on the product (R6). Blank text clears a field.
+    /// A deleted row cannot be edited (it never regains a colour).
     /// </summary>
     public Result Edit(string? color, string? altAr, string? altEn, string? tintMaterial, DateTimeOffset at, Guid? by)
     {
+        EnsureLive();
         var failed = CheckEditable(Kind, color, altAr, altEn, tintMaterial);
         if (failed.Count > 0)
         {
@@ -165,9 +167,10 @@ public sealed partial class ProductMedia : AuditableEntity
         return Result.Success();
     }
 
-    /// <summary>R7. Only a photo can be the cover; the handler clears the old cover in the same save.</summary>
+    /// <summary>R7. Only a live photo can be the cover; the handler clears the old cover in the same transaction.</summary>
     public void SetCover(bool on, DateTimeOffset at, Guid? by)
     {
+        EnsureLive();
         if (on && Kind != MediaKind.Photo)
         {
             throw new InvalidOperationException("Only a photo can be the cover.");
@@ -180,9 +183,10 @@ public sealed partial class ProductMedia : AuditableEntity
         }
     }
 
-    /// <summary>R8: the new place of this row (0..99).</summary>
+    /// <summary>R8: the new place of this live row (0..99).</summary>
     public void MoveTo(short sortOrder, DateTimeOffset at, Guid? by)
     {
+        EnsureLive();
         ArgumentOutOfRangeException.ThrowIfNegative(sortOrder);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(sortOrder, ProductMediaLimits.MaxSortOrder);
 
@@ -242,6 +246,15 @@ public sealed partial class ProductMedia : AuditableEntity
         }
 
         return failed;
+    }
+
+    /// <summary>Handlers load live rows only, so a deleted row reaching a change is a bug, not a client error.</summary>
+    private void EnsureLive()
+    {
+        if (!IsLive)
+        {
+            throw new InvalidOperationException("A deleted media row cannot be changed.");
+        }
     }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
