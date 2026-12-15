@@ -1,4 +1,3 @@
-using Microsoft.Net.Http.Headers;
 using Rawaq.Application.Features.Catalog.Media.Queries.GetMediaContent;
 using Rawaq.Domain.Catalog.Media;
 using Rawaq.Domain.Common;
@@ -43,9 +42,7 @@ public static class MediaResults
         headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
         headers["Cross-Origin-Resource-Policy"] = "same-origin";
 
-        if (http.Request.Headers.IfNoneMatch.ToString() is { Length: > 0 } header
-            && EntityTagHeaderValue.TryParseList(header.Split(','), out var tags)
-            && tags.Any(t => t.Tag == etag || t.Tag == "*"))
+        if (http.Request.IfNoneMatchHits(etag))
         {
             file.Content.Dispose();
             return Results.StatusCode(StatusCodes.Status304NotModified);
@@ -56,12 +53,6 @@ public static class MediaResults
             headers.ContentDisposition = $"inline; filename=\"{MediaVariants.FileName(MediaVariant.Model)}\"";
         }
 
-        // Results.Stream sets Content-Length only for a seekable stream; an S3 object is streamed as it arrives but its size is known.
-        if (file.Length >= 0)
-        {
-            http.Response.ContentLength = file.Length;
-        }
-
-        return Results.Stream(file.Content, file.ContentType);
+        return StreamResults.WithKnownLength(http.Response, file.Content, file.Length, file.ContentType);
     }
 }

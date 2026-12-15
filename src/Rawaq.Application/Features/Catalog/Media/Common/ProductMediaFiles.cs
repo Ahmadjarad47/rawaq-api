@@ -20,19 +20,6 @@ internal static class ProductMediaFiles
         }
 
         var content = await store.OpenReadAsync(ProductMediaKeys.For(productId, mediaId, variant), cancellationToken);
-        return content is null ? null : new MediaContent(content, variant, KnownLength(content), $"{hash[..32]}-{MediaVariants.FileName(variant)}");
-    }
-
-    /// <summary>The store knows the size (a file, or the Content-Length of an S3 object, whose stream cannot seek); -1 only for a stream that cannot tell.</summary>
-    private static long KnownLength(Stream content)
-    {
-        try
-        {
-            return content.Length;
-        }
-        catch (NotSupportedException)
-        {
-            return -1;
-        }
+        return content is null ? null : new MediaContent(content, variant, content.KnownLength(), $"{hash[..32]}-{MediaVariants.FileName(variant)}");
     }
 }

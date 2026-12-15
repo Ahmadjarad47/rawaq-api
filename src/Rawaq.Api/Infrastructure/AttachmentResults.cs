@@ -1,4 +1,3 @@
-using Microsoft.Net.Http.Headers;
 using Rawaq.Application.Features.Files.Attachments.Queries.GetAttachmentContent;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Files;
@@ -30,9 +29,7 @@ public static class AttachmentResults
             headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
         }
 
-        if (http.Request.Headers.IfNoneMatch.ToString() is { Length: > 0 } header
-            && EntityTagHeaderValue.TryParseList(header.Split(','), out var tags)
-            && tags.Any(t => t.Tag == etag || t.Tag == "*"))
+        if (http.Request.IfNoneMatchHits(etag))
         {
             file.Content.Dispose();
             return Results.StatusCode(StatusCodes.Status304NotModified);
@@ -40,14 +37,7 @@ public static class AttachmentResults
 
         var disposition = download ? "attachment" : "inline";
         headers.ContentDisposition = $"{disposition}; filename=\"{Ascii(file.FileName)}\"; filename*=UTF-8''{Uri.EscapeDataString(file.FileName)}";
-
-        // Results.Stream sets Content-Length only for a seekable stream; an S3 object is streamed as it arrives but its size is known.
-        if (file.Length >= 0)
-        {
-            http.Response.ContentLength = file.Length;
-        }
-
-        return Results.Stream(file.Content, file.ContentType);
+        return StreamResults.WithKnownLength(http.Response, file.Content, file.Length, file.ContentType);
     }
 
     /// <summary>The plain-ASCII fallback of a file name (the UTF-8 one is in <c>filename*</c>).</summary>
