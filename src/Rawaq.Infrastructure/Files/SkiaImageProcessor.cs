@@ -49,7 +49,7 @@ public sealed class SkiaImageProcessor : IImageProcessor
     }
 
     /// <summary>
-    /// Spec 28 R5: the whole image is decoded, turned upright, then each variant is fitted to its side (never scaled up), laid on white and encoded: WebP for the three widths, JPEG for the
+    /// Spec 28 R5: the image is decoded no smaller than the largest variant (a big JPEG already scaled down by the decoder), turned upright, then each variant is fitted to its side (never scaled up), laid on white and encoded: WebP for the three widths, JPEG for the
     /// fallback. Re-encoding writes no metadata, so no EXIF or GPS is left.
     /// </summary>
     public CatalogPhoto? ProcessCatalogPhoto(byte[] content)
@@ -67,7 +67,7 @@ public sealed class SkiaImageProcessor : IImageProcessor
             return null;
         }
 
-        using var decoded = Decode(codec, int.MaxValue);
+        using var decoded = Decode(codec, CatalogSide(MediaVariant.W1600));
         if (decoded is null)
         {
             return null;
