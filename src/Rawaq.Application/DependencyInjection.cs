@@ -8,6 +8,7 @@ using Rawaq.Application.Behaviors;
 using Rawaq.Application.Common.Usage;
 using Rawaq.Application.Features.Catalog.Boms.Common;
 using Rawaq.Application.Abstractions.Crm;
+using Rawaq.Application.Features.Catalog.Media.Common;
 using Rawaq.Application.Features.Catalog.Products.Common;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Sales;
@@ -78,6 +79,9 @@ public static class DependencyInjection
         services.AddLookupUsageCounter<ProductUsageCounter>();
         services.AddScoped<IStockItemReader, StockItemReader>();
         services.AddScoped<BomCosting>();
+
+        // Product media (part 28): live photos count as users of door colours.
+        services.AddLookupUsageCounter<ProductMediaUsageCounter>();
 
         // CRM (part 04): customers count as users of customer types; the order statistics are the orders part (06) below.
         services.AddLookupUsageCounter<CustomerTypeUsageCounter>();

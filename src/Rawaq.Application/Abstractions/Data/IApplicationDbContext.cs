@@ -5,6 +5,7 @@ using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
+using Rawaq.Domain.Catalog.Media;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Messaging;
@@ -38,6 +39,9 @@ public interface IApplicationDbContext
     DbSet<CostProfile> CostProfiles { get; }
 
     DbSet<Bom> Boms { get; }
+
+    /// <summary>Part 28: the photos and the 3D model of each product.</summary>
+    DbSet<ProductMedia> ProductMedia { get; }
 
     DbSet<Quote> Quotes { get; }
 
