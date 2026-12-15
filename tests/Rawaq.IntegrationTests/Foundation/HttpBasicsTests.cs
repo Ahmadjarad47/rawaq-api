@@ -29,6 +29,7 @@ public sealed class HttpBasicsTests(ApiFactory factory) : IAsyncLifetime
         Assert.Contains("postgresql", names);
         Assert.Contains("redis", names);
         Assert.Contains("outbox", names);
+        Assert.Contains("files", names);
         Assert.Equal(HttpStatusCode.OK, live.StatusCode);
     }
 

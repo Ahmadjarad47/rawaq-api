@@ -7,9 +7,9 @@ namespace Rawaq.Infrastructure.Files;
 
 /// <summary>
 /// The S3-compatible <see cref="IFileStore"/> (<c>Files:Provider = s3</c>). Objects are private; the API reads them and serves them, there are no pre-signed links. A read hands back the
-/// response stream itself (<see cref="S3ResponseStream"/>), never a copy in memory (spec 28 section 2.3).
+/// response stream itself (<see cref="S3ResponseStream"/>), never a copy in memory (spec 28 section 2.3). Every key and listing prefix is checked like the local store's (<see cref="StorageKeys"/>).
 /// </summary>
-public sealed class S3FileStore(IAmazonS3 client, string bucket) : IFileStore
+public sealed class S3FileStore(IAmazonS3 client, string bucket) : IFileStore, IFileStoreProbe
 {
     /// <summary>
     /// The client of the service the settings describe: path style or not, the endpoint of a non-AWS service, else the AWS region. The API (<c>AddFiles</c>) and <c>files migrate</c> both make
@@ -33,12 +33,14 @@ public sealed class S3FileStore(IAmazonS3 client, string bucket) : IFileStore
 
     public async Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
     {
+        StorageKeys.EnsureSafe(key);
         using var stream = new MemoryStream(content.ToArray(), writable: false);
         await client.PutObjectAsync(new PutObjectRequest { BucketName = bucket, Key = key, InputStream = stream, ContentType = contentType, AutoCloseStream = false }, cancellationToken);
     }
 
     public async Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken)
     {
+        StorageKeys.EnsureSafe(key);
         GetObjectResponse response;
         try
         {
@@ -52,9 +54,13 @@ public sealed class S3FileStore(IAmazonS3 client, string bucket) : IFileStore
         return new S3ResponseStream(response);
     }
 
-    /// <summary><c>ListObjectsV2</c> page after page (at most 1,000 keys each) until the listing is no longer truncated.</summary>
+    /// <summary>
+    /// <c>ListObjectsV2</c> page after page (at most 1,000 keys each) until the listing is no longer truncated. A truncated page without a continuation token would ask for the
+    /// first page again forever, so it throws instead.
+    /// </summary>
     public async Task<IReadOnlyList<StoredObject>> ListAsync(string prefix, CancellationToken cancellationToken)
     {
+        StorageKeys.EnsureSafePrefix(prefix);
         var objects = new List<StoredObject>();
         var request = new ListObjectsV2Request { BucketName = bucket, Prefix = prefix };
         ListObjectsV2Response page;
@@ -68,6 +74,11 @@ public sealed class S3FileStore(IAmazonS3 client, string bucket) : IFileStore
                 objects.Add(new StoredObject(item.Key, item.Size ?? 0, modified));
             }
 
+            if (page.IsTruncated == true && string.IsNullOrEmpty(page.NextContinuationToken))
+            {
+                throw new InvalidOperationException($"The listing of '{prefix}' in bucket '{bucket}' is truncated but has no continuation token.");
+            }
+
             request.ContinuationToken = page.NextContinuationToken;
         }
         while (page.IsTruncated == true);
@@ -76,5 +87,9 @@ public sealed class S3FileStore(IAmazonS3 client, string bucket) : IFileStore
     }
 
     public async Task DeleteAsync(string key, CancellationToken cancellationToken) =>
-        await client.DeleteObjectAsync(bucket, key, cancellationToken);
+        await client.DeleteObjectAsync(bucket, StorageKeys.EnsureSafe(key), cancellationToken);
+
+    /// <summary>One <c>ListObjectsV2</c> of at most one key: the bucket is there and the API's user may list it.</summary>
+    public async Task ProbeAsync(CancellationToken cancellationToken) =>
+        await client.ListObjectsV2Async(new ListObjectsV2Request { BucketName = bucket, MaxKeys = 1 }, cancellationToken);
 }

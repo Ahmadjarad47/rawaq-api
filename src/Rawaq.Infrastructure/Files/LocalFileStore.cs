@@ -1,13 +1,12 @@
-using System.Text.RegularExpressions;
 using Rawaq.Application.Abstractions.Files;
 
 namespace Rawaq.Infrastructure.Files;
 
 /// <summary>
 /// The default <see cref="IFileStore"/>: a folder on the local disk (a docker volume in compose). A write goes to a temporary file first and is then moved in place, so a reader never sees half a file.
-/// A key is checked (lower-case letters, digits, <c>/ . _ -</c>, no <c>..</c>) and must stay under the root.
+/// A key is checked (<see cref="StorageKeys"/>: lower-case letters, digits, <c>/ . _ -</c>, no <c>..</c>) and must stay under the root.
 /// </summary>
-public sealed partial class LocalFileStore : IFileStore
+public sealed class LocalFileStore : IFileStore, IFileStoreProbe
 {
     private readonly string _root;
 
@@ -42,6 +41,7 @@ public sealed partial class LocalFileStore : IFileStore
     /// </summary>
     public Task<IReadOnlyList<StoredObject>> ListAsync(string prefix, CancellationToken cancellationToken)
     {
+        StorageKeys.EnsureSafePrefix(prefix);
         var slash = prefix.LastIndexOf('/');
         var folder = slash < 0 ? _root : PathOf(prefix[..(slash + 1)]);
         var objects = new List<StoredObject>();
@@ -73,14 +73,21 @@ public sealed partial class LocalFileStore : IFileStore
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Writes one byte to a new file in the root and removes it on close: the folder (the docker volume) is there and writable. The name ends in <c>.tmp</c>, so a listing never shows
+    /// it even if the process dies before the file goes.
+    /// </summary>
+    public async Task ProbeAsync(CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(_root, "probe-" + Guid.NewGuid().ToString("N") + ".tmp");
+        await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        await stream.WriteAsync(new byte[] { 1 }, cancellationToken);
+    }
+
     /// <summary>The full path of a key under the root; an unsafe key throws (keys are made by the server, so this is a bug, not a user error).</summary>
     public string PathOf(string key)
     {
-        if (string.IsNullOrEmpty(key) || !SafeKey().IsMatch(key) || key.Contains("..", StringComparison.Ordinal))
-        {
-            throw new ArgumentException($"Unsafe storage key '{key}'.", nameof(key));
-        }
-
+        StorageKeys.EnsureSafe(key);
         var path = Path.GetFullPath(Path.Combine(_root, key.Replace('/', Path.DirectorySeparatorChar)));
         if (!path.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         {
@@ -89,7 +96,4 @@ public sealed partial class LocalFileStore : IFileStore
 
         return path;
     }
-
-    [GeneratedRegex("^[a-z0-9][a-z0-9/._-]*$")]
-    private static partial Regex SafeKey();
 }

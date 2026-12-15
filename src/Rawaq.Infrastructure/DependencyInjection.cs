@@ -79,6 +79,7 @@ public static class DependencyInjection
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
             .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
             .AddCheck<OutboxLagHealthCheck>("outbox", tags: ["ready"])
+            .AddCheck<FileStoreHealthCheck>("files", tags: ["ready"])
             .AddCheck<BackupHealthCheck>("backup", tags: ["ops"]);
 
         return services;
@@ -285,7 +286,10 @@ public static class DependencyInjection
         services.AddScoped<MarginWatchSeeder>();
     }
 
-    /// <summary>Part 15: the ChangeMap (topic files), the image processor (SkiaSharp) and the file store: the local folder by default, an S3-compatible bucket when Files:Provider is s3.</summary>
+    /// <summary>
+    /// Part 15: the ChangeMap (topic files), the image processor (SkiaSharp) and the file store: the local folder by default, an S3-compatible bucket when Files:Provider is s3.
+    /// Part 28: the same store is the readiness probe (<see cref="Rawaq.Infrastructure.Files.IFileStoreProbe"/>, the health check <c>files</c>).
+    /// </summary>
     private static void AddFiles(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IChangeMap, Rawaq.Infrastructure.Files.FilesChangeMap>();
@@ -295,11 +299,15 @@ public static class DependencyInjection
         {
             var s3 = options.S3;
             services.AddSingleton<Amazon.S3.IAmazonS3>(_ => Rawaq.Infrastructure.Files.S3FileStore.CreateClient(s3));
-            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => new Rawaq.Infrastructure.Files.S3FileStore(sp.GetRequiredService<Amazon.S3.IAmazonS3>(), s3.Bucket));
+            services.AddSingleton(sp => new Rawaq.Infrastructure.Files.S3FileStore(sp.GetRequiredService<Amazon.S3.IAmazonS3>(), s3.Bucket));
+            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.S3FileStore>());
+            services.AddSingleton<Rawaq.Infrastructure.Files.IFileStoreProbe>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.S3FileStore>());
         }
         else
         {
-            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(_ => new Rawaq.Infrastructure.Files.LocalFileStore(options.Local.Root));
+            services.AddSingleton(_ => new Rawaq.Infrastructure.Files.LocalFileStore(options.Local.Root));
+            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.LocalFileStore>());
+            services.AddSingleton<Rawaq.Infrastructure.Files.IFileStoreProbe>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.LocalFileStore>());
         }
     }
 

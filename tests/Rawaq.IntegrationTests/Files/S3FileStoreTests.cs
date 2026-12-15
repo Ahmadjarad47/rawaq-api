@@ -74,6 +74,41 @@ public sealed class S3FileStoreTests(MinioFixture minio) : IDisposable
         Assert.Empty(await store.ListAsync("t/nothing-here/", CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("../outside.jpg")]
+    [InlineData("t/../../outside.jpg")]
+    [InlineData("/etc/passwd")]
+    [InlineData("T/Upper.jpg")]
+    [InlineData("")]
+    public async Task S28_18_an_unsafe_key_is_refused_on_s3_like_on_the_local_store(string key)
+    {
+        using var client = ApiClient();
+        var store = new S3FileStore(client, MinioFixture.Bucket);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(key, new byte[] { 1 }, "image/jpeg", CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.OpenReadAsync(key, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.DeleteAsync(key, CancellationToken.None));
+        if (key.Length > 0)
+        {
+            // An empty prefix is a listing of everything (files migrate); any other prefix is checked like a key.
+            await Assert.ThrowsAsync<ArgumentException>(() => store.ListAsync(key, CancellationToken.None));
+        }
+
+        await Assert.ThrowsAsync<ArgumentException>(() => new LocalFileStore(_localRoot).SaveAsync(key, new byte[] { 1 }, "image/jpeg", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task S28_18_a_truncated_listing_without_a_continuation_token_stops_instead_of_looping()
+    {
+        var client = System.Reflection.DispatchProxy.Create<IAmazonS3, TruncatedListingS3>();
+        var store = new S3FileStore(client, MinioFixture.Bucket);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.ListAsync("t/", CancellationToken.None));
+
+        Assert.Contains("no continuation token", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, ((TruncatedListingS3)client).ListCalls);
+    }
+
     [Fact]
     public async Task S28_18_open_is_streamed_not_buffered()
     {

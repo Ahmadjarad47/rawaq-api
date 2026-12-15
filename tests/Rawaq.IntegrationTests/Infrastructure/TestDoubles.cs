@@ -93,3 +93,36 @@ public sealed class SqlCounter : Microsoft.EntityFrameworkCore.Diagnostics.DbCom
         return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
     }
 }
+
+/// <summary>
+/// An S3 client (<see cref="Amazon.S3.IAmazonS3"/>) whose every listing page says it is truncated but carries no continuation token, as a broken S3-compatible service could answer.
+/// It counts the listing calls; any other call throws. Made with <c>DispatchProxy.Create&lt;IAmazonS3, TruncatedListingS3&gt;()</c>, so it cannot be sealed.
+/// </summary>
+public class TruncatedListingS3 : System.Reflection.DispatchProxy
+{
+    public int ListCalls { get; private set; }
+
+    protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+    {
+        switch (targetMethod?.Name)
+        {
+            case nameof(Amazon.S3.IAmazonS3.ListObjectsV2Async):
+                // A test that loops forever would hang the run: give up after a few pages.
+                if (++ListCalls > 5)
+                {
+                    throw new InvalidOperationException("The store asked for the same listing again and again.");
+                }
+
+                return Task.FromResult(new Amazon.S3.Model.ListObjectsV2Response
+                {
+                    IsTruncated = true,
+                    NextContinuationToken = null,
+                    S3Objects = [new Amazon.S3.Model.S3Object { Key = "t/a.bin", Size = 1, LastModified = DateTime.UtcNow }],
+                });
+            case nameof(IDisposable.Dispose):
+                return null;
+            default:
+                throw new NotSupportedException(targetMethod?.Name);
+        }
+    }
+}

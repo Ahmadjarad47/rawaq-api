@@ -32,7 +32,7 @@ public sealed class BackupsMonitoringTests(ApiFactory factory) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
         var checks = (await ReadAsync(ready)).GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("name").GetString()).ToList();
-        Assert.Equivalent(new[] { "postgresql", "redis", "outbox" }, checks);
+        Assert.Equivalent(new[] { "postgresql", "redis", "outbox", "files" }, checks);
 
         await using var host = factory.CreateHost(configure: builder =>
             builder.UseSetting("ConnectionStrings:Cache", "localhost:1,abortConnect=false,connectTimeout=500,syncTimeout=500"));
