@@ -36,6 +36,32 @@ public sealed partial class LocalFileStore : IFileStore
         return Task.FromResult<Stream?>(File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true) : null);
     }
 
+    /// <summary>
+    /// The files under the folder of the prefix (up to its last <c>/</c>) whose key starts with the prefix, as S3 matches it; none when that folder does not exist. A write still in progress
+    /// (its <c>.tmp</c> file) and a file removed while listing are left out.
+    /// </summary>
+    public Task<IReadOnlyList<StoredObject>> ListAsync(string prefix, CancellationToken cancellationToken)
+    {
+        var slash = prefix.LastIndexOf('/');
+        var folder = slash < 0 ? _root : PathOf(prefix[..(slash + 1)]);
+        var objects = new List<StoredObject>();
+        if (Directory.Exists(folder))
+        {
+            foreach (var path in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var key = Path.GetRelativePath(_root, path).Replace(Path.DirectorySeparatorChar, '/');
+                var file = new FileInfo(path);
+                if (key.StartsWith(prefix, StringComparison.Ordinal) && !key.EndsWith(".tmp", StringComparison.Ordinal) && file.Exists)
+                {
+                    objects.Add(new StoredObject(key, file.Length, new DateTimeOffset(file.LastWriteTimeUtc)));
+                }
+            }
+        }
+
+        return Task.FromResult<IReadOnlyList<StoredObject>>(objects);
+    }
+
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
         var path = PathOf(key);
