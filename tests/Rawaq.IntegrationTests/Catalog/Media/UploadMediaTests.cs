@@ -241,6 +241,25 @@ public sealed class UploadMediaTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Texture_whose_bytes_are_not_its_declared_type_is_texture_type()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        var productId = await NewProductAsync(owner);
+
+        // Both decode in Skia (Probe gives a size), but neither is the image/png the GLB declares.
+        var gif = await MediaApi.UploadAsync(owner, productId, MediaApi.Glb(texture: MediaApi.Gif()), kind: "model");
+        var bmp = await MediaApi.UploadAsync(owner, productId, MediaApi.Glb(texture: MediaApi.Bmp()), kind: "model");
+        var jpegAsPng = await MediaApi.UploadAsync(owner, productId, MediaApi.Glb(texture: FilesApi.Jpeg(16, 16)), kind: "model");
+        var jpegAsJpeg = await MediaApi.UploadOkAsync(owner, productId, MediaApi.Glb(texture: FilesApi.Jpeg(16, 16), textureMime: "image/jpeg"), kind: "model");
+
+        Assert.Equal("texture-type", await ReasonAsync(gif));
+        Assert.Equal("texture-type", await ReasonAsync(bmp));
+        Assert.Equal("texture-type", await ReasonAsync(jpegAsPng));
+        Assert.Equal(1, jpegAsJpeg.GetProperty("textureCount").GetInt32());
+        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM catalog.product_media WHERE product_id = '{productId}'"));
+    }
+
+    [Fact]
     public async Task S28_6_second_model_soft_deletes_first_and_missing_tint_material_is_400()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);

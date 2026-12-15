@@ -112,6 +112,21 @@ public static class MediaApi
         return data.ToArray();
     }
 
+    /// <summary>A 1 x 1 GIF89a (SkiaSharp decodes GIF but cannot write it).</summary>
+    public static byte[] Gif() =>
+    [
+        .. "GIF89a"u8, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00,
+        0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3B,
+    ];
+
+    /// <summary>A 1 x 1 24-bit BMP (one white pixel, the row padded to 4 bytes).</summary>
+    public static byte[] Bmp() =>
+    [
+        .. "BM"u8, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+        40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0x13, 0x0B, 0, 0, 0x13, 0x0B, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0xFF, 0xFF, 0xFF, 0x00,
+    ];
+
     private static void Add(MultipartFormDataContent form, string name, string? value)
     {
         if (value is not null)

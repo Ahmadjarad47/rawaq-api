@@ -153,7 +153,10 @@ internal sealed class ProductMediaService(IApplicationDbContext db, IUnitOfWork 
         return new Prepared(photo.Variants, Hash(main), photo.Variants.Sum(v => (long)v.Content.Length), photo.Width, photo.Height, null, null);
     }
 
-    /// <summary>R9: the structure and limits of the GLB, then the header of every embedded texture (an unreadable one or one above 4096 is refused). The bytes are kept as uploaded.</summary>
+    /// <summary>
+    /// R9: the structure and limits of the GLB, then every embedded texture: its first bytes must be the declared type and its header must read (else <c>texture-type</c>), and no side
+    /// above 4096 (<c>texture-too-large</c>). The bytes are kept as uploaded.
+    /// </summary>
     private Result<Prepared> PrepareModel(byte[] bytes, string? tintMaterial)
     {
         var inspected = GlbInspector.Inspect(bytes, string.IsNullOrWhiteSpace(tintMaterial) ? null : tintMaterial);
@@ -165,7 +168,9 @@ internal sealed class ProductMediaService(IApplicationDbContext db, IUnitOfWork 
         var info = inspected.Value;
         foreach (var image in info.Images)
         {
-            if (images.Probe(bytes.AsSpan(image.Offset, image.Length)) is not { } size)
+            // The declared mimeType is only what the file says: the bytes must be that type too (a GIF or BMP declared image/png decodes in Skia but is no allowed texture).
+            var texture = bytes.AsSpan(image.Offset, image.Length);
+            if (FileSniffer.Detect(texture) != image.MimeType || images.Probe(texture) is not { } size)
             {
                 return ProductMediaErrors.ModelInvalid(TextureType);
             }
