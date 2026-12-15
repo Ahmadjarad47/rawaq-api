@@ -1,4 +1,3 @@
-using System.Text;
 using Rawaq.Domain.Common;
 
 namespace Rawaq.Domain.Files;
@@ -129,37 +128,8 @@ public sealed class Attachment : AuditableEntity
     /// R8: the last part of the name the browser gave (no folders), without control characters, at most 200 characters, with the extension of the stored type
     /// (a PNG saved as JPEG is renamed). An empty name becomes <c>photo</c>, <c>document</c> or <c>signature</c>.
     /// </summary>
-    public static string CleanName(string? name, string extension, AttachmentKind kind)
-    {
-        var raw = name ?? string.Empty;
-        var slash = Math.Max(raw.LastIndexOf('/'), raw.LastIndexOf('\\'));
-        raw = slash >= 0 ? raw[(slash + 1)..] : raw;
-
-        var clean = new StringBuilder(raw.Length);
-        foreach (var c in raw)
-        {
-            if (!char.IsControl(c) && c is not ('"' or '<' or '>' or '|' or ':' or '*' or '?'))
-            {
-                clean.Append(c);
-            }
-        }
-
-        var text = clean.ToString().Trim().Trim('.');
-        var dot = text.LastIndexOf('.');
-        var stem = (dot > 0 ? text[..dot] : text).Trim();
-        if (stem.Length == 0)
-        {
-            stem = kind.ToString().ToLowerInvariant();
-        }
-
-        var suffix = "." + extension;
-        if (stem.Length + suffix.Length > MaxNameLength)
-        {
-            stem = stem[..(MaxNameLength - suffix.Length)];
-        }
-
-        return stem + suffix;
-    }
+    public static string CleanName(string? name, string extension, AttachmentKind kind) =>
+        UploadedFileName.Clean(name, extension, kind.ToString().ToLowerInvariant(), MaxNameLength);
 
     /// <summary>R11: a soft delete. Deleting twice is a no-op.</summary>
     public void Delete(DateTimeOffset now, Guid? by)
