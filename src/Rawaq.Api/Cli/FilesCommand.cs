@@ -17,11 +17,14 @@ public static partial class FilesCommand
 
     public const int ExitFailed = 2;
 
-    /// <summary>The arguments start with <c>files migrate</c>: Program runs this command instead of the web host.</summary>
+    /// <summary>
+    /// The arguments start with <c>files</c>: Program runs this command instead of the web host. Any word after it but <c>migrate</c> (or none) is refused with the usage, so a mistyped
+    /// command never starts a second API instead.
+    /// </summary>
     public static bool IsFor(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        return args.Count >= 2 && args[0] == "files" && args[1] == "migrate";
+        return args.Count >= 1 && args[0] == "files";
     }
 
     /// <summary>Runs the command with <paramref name="args"/> as the process got them (<c>files migrate …</c>), writing to <paramref name="output"/> (standard output by default).</summary>
@@ -30,6 +33,12 @@ public static partial class FilesCommand
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(args);
         output ??= Console.Out;
+        if (args.Count < 2 || args[1] != "migrate")
+        {
+            await output.WriteLineAsync($"files: the only command is migrate. Usage: {FilesMigrationOptions.Usage}");
+            return ExitFailed;
+        }
+
         if (FilesMigrationOptions.Parse([.. args.Skip(2)], out var error) is not { } options)
         {
             await output.WriteLineAsync($"files migrate: {error}. Usage: {FilesMigrationOptions.Usage}");

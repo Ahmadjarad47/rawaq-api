@@ -191,6 +191,35 @@ public sealed class FilesMigrationTests(ApiFactory factory, MinioFixture minio) 
         Assert.Equal(versions, await VersionsAsync());
     }
 
+    [Fact]
+    public async Task S28_23_rows_only_is_refused_on_the_way_back_and_a_files_command_other_than_migrate_never_starts_the_api()
+    {
+        Directory.CreateDirectory(_root);
+        await using var onLocal = Host("local");
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var versions = await VersionsAsync();
+
+        var withReverse = await FilesCommand.RunAsync(onLocal.Services, ["files", "migrate", "--rows-only", "--reverse"], output);
+        var fromBucket = await FilesCommand.RunAsync(onLocal.Services, ["files", "migrate", "--verify-only", "--rows-only", "--from", "s3", "--to", "local"], output);
+        var typo = await FilesCommand.RunAsync(onLocal.Services, ["files", "migrat"], output);
+        var bare = await FilesCommand.RunAsync(onLocal.Services, ["files"], output);
+
+        Assert.Equal((2, 2, 2, 2), (withReverse, fromBucket, typo, bare));
+        const string rowsOnly = "files migrate: --rows-only checks the folder against the bucket after the switch: it does not go with --reverse or --from s3. "
+            + "Usage: files migrate [--from local --to s3] [--verify-only] [--rows-only] [--reverse]";
+        const string onlyMigrate = "files: the only command is migrate. Usage: files migrate [--from local --to s3] [--verify-only] [--rows-only] [--reverse]";
+        Assert.Equal([rowsOnly, rowsOnly, onlyMigrate, onlyMigrate], output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
+        Assert.Equal(versions, await VersionsAsync());
+
+        // Program runs the command (exit 2 above) instead of the web host for any first word "files"; anything else is the API.
+        Assert.True(FilesCommand.IsFor(["files"]));
+        Assert.True(FilesCommand.IsFor(["files", "migrat"]));
+        Assert.True(FilesCommand.IsFor(["files", "migrate", "--verify-only"]));
+        Assert.False(FilesCommand.IsFor([]));
+        Assert.False(FilesCommand.IsFor(["--urls", "http://+:8080"]));
+    }
+
     /// <summary>
     /// Runs <c>files migrate</c> with the flags as the API image would, and checks that its source is untouched: the folder's files (bytes and time) going to the bucket, the bucket's
     /// object versions coming back with <c>--reverse</c>; with <c>--verify-only</c> both stay untouched.

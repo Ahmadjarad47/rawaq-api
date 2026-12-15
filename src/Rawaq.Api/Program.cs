@@ -75,7 +75,8 @@ if (behindProxy)
 var app = builder.Build();
 
 // Part 28 (spec section 2.6): `files migrate …` is a one-off command run with this image. It runs as soon as the services exist, and before everything below: it needs no database
-// migration or seeding (it only reads files.attachments), and nothing listens nor any background service starts. Its exit code is the process's.
+// migration or seeding (it only reads files.attachments), and nothing listens nor any background service starts. Its exit code is the process's. Any other `files …` (a typo) exits 2
+// with the usage too, rather than starting the API.
 if (FilesCommand.IsFor(args))
 {
     return await FilesCommand.RunAsync(app.Services, args);
