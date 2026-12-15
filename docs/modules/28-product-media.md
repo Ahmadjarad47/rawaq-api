@@ -1,6 +1,6 @@
 # الجزء 28: صور موديلات الأبواب ومجسّم 3D (Product media) — المواصفة
 
-> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُعتمدة (2026-12-14)**.
+> المرحلة 0 من [خط الإنتاج](../MODULE-PIPELINE.md). الحالة: **مُسلَّم** (2026-12-15؛ انعتمدت 2026-12-14، والانحرافات أثناء التنفيذ بـ §13).
 > المرجع من الواجهة (للفهم فقط): `features/admin/catalog/{catalog.page,product-form,door-thumb}`، `features/site/doors/{doors,door-detail}.page`،
 > `features/site/ui/door-art`، `shared/three/{door-viewer,door-engine,door-spec}`، `features/site/site.media.ts`، `app.routes.server.ts` (prerender `/doors/:id`).
 > بيبني على الجزء 15 (`IFileStore`، `IImageProcessor` SkiaSharp) والجزء 03 (المنتجات والقراءة العامة المكاشة `public-catalog`).
@@ -68,12 +68,13 @@
 - **الانتقال:** `Files:Provider = s3` بيصير الافتراضي بالـ compose. الـ volume `apifiles` فيه **بيانات زبائن حقيقية** (صور، مستندات، تواقيع الجزء 15)، فالنقل لازم يكون متحقّق منه وقابل للرجوع (§2.6).
 
 ### 2.6 نقل ملفات الجزء 15 الحقيقية (مرة وحدة)
-**الأداة:** أمر بنفس صورة الـ API `dotnet Rawaq.Api.dll files migrate --from local --to s3 [--verify-only] [--reverse]`، بيقرأ الإعدادات نفسها:
+**الأداة:** أمر بنفس صورة الـ API `dotnet Rawaq.Api.dll files migrate --from local --to s3 [--verify-only] [--rows-only] [--reverse]`، بيقرأ الإعدادات نفسها:
 - بيمشي على **سطور `files.attachments`** (الحيّة والمحذوفة ناعماً) مش على المجلد بس، ولكل سطر بينقل `storage_key` و`thumbnail_key` بنفس المفتاح؛ وبعدين أي ملف بالمجلد ما إله سطر بينحسب «يتيم» وبينقل كمان (ما بنضيّع شي).
 - **التحقق:** بعد الرفع بيقرأ الملف من S3 وبيحسب sha256 وبيقارنه بعمود `sha256` (الملف الرئيسي)، والمصغّرة بـ sha256 النسخة المحلية.
 - **قابل للإعادة:** ملف موجود بـ S3 بنفس الحجم والبصمة بيتخطّى؛ فالتشغيلة التانية بتنقل الفرق بس.
 - **التقرير:** عدد المنقول/المتخطّى/الناقص/المختلف، و**exit code غير صفر** إذا في أي ملف ناقص أو مختلف أو سطر ملفه مش موجود محلياً. ما في حذف من المصدر أبداً.
 - `--reverse` بينقل من S3 للمحلي (للرجوع)، و`--verify-only` بيفحص بدون كتابة.
+- `--rows-only` (بيتضمّن `--verify-only`، للفحص الأخير بعد التحويل): بيفحص ملف كل سطر (الرئيسي والمصغّرة) بالهدف؛ الملف اليتيم بالمصدر اللي مش موجود بالهدف بيطلع سطر `info` مش فشل (MinIO بينظّفه بعد التحويل)، واليتيم الموجود بالهدف ببصمة مختلفة بيضل فشل.
 
 **خطوات النقل (بالإنتاج):**
 1. **نسخة احتياطية قبل أي شي:** dump القاعدة (الجزء 26) + أرشيف `tar` للـ volume `apifiles` على الـ remote الخارجي، والتأكد إنو الأرشيف بينفتح.
@@ -81,7 +82,7 @@
 3. **نافذة صيانة قصيرة** (دقايق، برّا الدوام): وقف حاوية الـ API (nginx بيرجّع 502 للـ `/api` والموقع العام المولّد شغّال) ← تشغيل الأداة مرة تانية (الفرق) ← `--verify-only` لازم يطلع نظيف.
 4. **التحويل:** `Files__Provider=s3` وتشغيل الـ API؛ فحص يدوي: فتح مرفق قديم ومصغّرته ورفع واحد جديد.
 5. **الرجوع (إذا لزم):** وقف الـ API ← `--reverse` (بينقل اللي انرفع بعد التحويل) ← `Files__Provider=local` ← تشغيل.
-6. **الـ volume `apifiles` بيضل مركّب للقراءة بس 30 يوم** بعد التحويل، وبعدين بينشال **يدوياً** بعد ما تنجح نسخة احتياطية للـ bucket وفحص `--verify-only` أخير.
+6. **الـ volume `apifiles` بيضل مركّب للقراءة بس 30 يوم** بعد التحويل، وبعدين بينشال **يدوياً** بعد ما تنجح نسخة احتياطية للـ bucket وفحص `--verify-only --rows-only` أخير.
 
 ## 3. الصلاحيات
 ما في موديول جديد.
@@ -119,14 +120,14 @@
 | `GET /products/{id}/media` | مسجّل | — | `{ items: MediaResponse[] }` الحيّة بالترتيب (غلاف أول) |
 | `POST /products/{id}/media` | `catalog.edit` | `multipart`: `kind`، `file`، `color?`، `altAr?`، `altEn?`، `tintMaterial?`، `isCover?` | 201 + `Location` + `ETag` + `MediaResponse` (R1–R10) |
 | `PATCH /products/{id}/media/{mediaId}` | `catalog.edit` + `If-Match` | `{ color?, altAr?, altEn?, isCover?, tintMaterial? }` (الحقل الغايب ما بيتغيّر، `null` بيفضّي) | `MediaResponse` + `ETag` |
-| `PUT /products/{id}/media/order` | `catalog.edit` + `If-Match` (المنتج) | `{ ids: uuid[] }` | `{ items }` + `ETag` المنتج (R8) |
+| `PUT /products/{id}/media/order` | `catalog.edit` (بدون `If-Match`) | `{ ids: uuid[] }` | `{ items }` بالترتيب الجديد؛ `version` المنتج ما بيتغيّر (R8، §2.1) |
 | `DELETE /products/{id}/media/{mediaId}` | `catalog.edit` + `If-Match` | — | 204 (R7، R11) |
 | `GET /products/{id}/media/{mediaId}/{variant}` | مسجّل | `variant` ∈ `480.webp`، `960.webp`، `1600.webp`، `1600.jpg`، `model.glb` | الملف (R13) |
 | `GET /public/media/{id}/{hash8}/{variant}` | مجهول، `public-read` | نفسها | الملف (R12) |
-| `GET /public/products` (03) | — | — | كل عنصر بيزيد `media: { cover: PublicPhoto \| null, hasModel }` |
-| `GET /public/products/{idOrSlug}` (03) | — | — | بيزيد `media: { photos: PublicPhoto[], model: PublicModel \| null }` (R14) |
+| `GET /public/products` (03) | — | — | كل عنصر بيزيد `media: { cover: PublicPhoto \| null, hasModel, photoCount }` (العدّ والغلاف بعد R14) |
+| `GET /public/products/{idOrSlug}` (03) | — | — | بيزيد `media: { cover: PublicPhoto \| null, photos: PublicPhoto[], model: PublicModel \| null }` (R14) |
 | `GET /products` (03) | — | — | كل عنصر بيزيد `media: { cover: PublicPhoto \| null, hasModel, photoCount }` |
-| `GET /products/{id}` (03) | — | — | بيزيد `media: { photos: PublicPhoto[], model: PublicModel \| null }` بنفس شكل العام (الواجهة بتبدّل القائمة العامة بقائمة الإدارة لما يكون في توكن، `products.facade.ts`)؛ للمنتج المعطّل الروابط العامة بترجع 404، والإدارة بتعرض من رابط الإدارة |
+| `GET /products/{id}` (03) | — | — | بيزيد `media: { cover: PublicPhoto \| null, photos: PublicPhoto[], model: PublicModel \| null }` بنفس شكل العام، بس بكل الوسائط الحيّة بدون R14 (الواجهة بتبدّل القائمة العامة بقائمة الإدارة لما يكون في توكن، `products.facade.ts`)؛ للمنتج المعطّل الروابط العامة بترجع 404، والإدارة بتعرض من رابط الإدارة |
 | `GET /public/products/{slug}/cover.jpg` | مجهول، `public-read` | — | R12b |
 
 - `MediaResponse` = `{ id, kind, color?, isCover, sortOrder, altAr?, altEn?, tintMaterial?, originalName, size, width?, height?, triangles?, textureCount?, colorOnProduct, createdAt, uploadedByName?, version }`.
@@ -197,7 +198,7 @@
 5. **S28.5** GLB صحيح ← 201 مع `triangles`؛ GLB فيه `buffers[0].uri = "https://…"` ← 400 `Media.ModelInvalid` (`reason: external-uri`)؛ `data:` URI ← نفس الشي؛ glTF نصّي ← `Media.TypeNotAllowed`؛ extension مش بالقائمة ← `ModelInvalid` (R9).
 6. **S28.6** رفع مجسّم تاني ← 201 والقديم صار محذوف ناعم؛ `tintMaterial = "leaf"` والمادة مش موجودة ← 400 (R4، R9).
 7. **S28.7** تعيين صورة تانية غلاف ← الأولى ما عادت غلاف؛ حذف الغلاف ← أول صورة بالترتيب صارت الغلاف (R7).
-8. **S28.8** `PUT …/media/order` بمعرّف ناقص أو زيادة أو مكرر ← 400 `Media.OrderMismatch`؛ بالصحيح ← 200 و`version` المنتج تغيّر (R8).
+8. **S28.8** `PUT …/media/order` بمعرّف ناقص أو زيادة أو مكرر ← 400 `Media.OrderMismatch`؛ بالصحيح ← 200 و`{ items }` بالترتيب الجديد، و`version` المنتج **ما تغيّر** (R8، §2.1).
 9. **S28.9** `GET /public/media/{id}/{hash8}/960.webp` بدون توكن ← 200 بالرؤوس (immutable، nosniff، CSP sandbox، CORP)؛ `hash8` غلط ← 404؛ مع `If-None-Match` ← 304 (R12).
 10. **S28.10** تعطيل المنتج ← الرابط العام 404، ورابط الإدارة بمستخدم مسجّل ← 200؛ وسيط محذوف ← الاتنين 404 (R12، R13).
 11. **S28.11** `GET /public/products/{slug}` ← `media.photos` بالترتيب والغلاف أول، و`model`؛ شيل لون من المنتج ← صوره اختفت من الرد العام وبتضل بـ `GET /products/{id}/media` مع `colorOnProduct:false` (R14).
@@ -213,3 +214,41 @@
 21. **S28.21** `GET /public/products/{slug}/cover.jpg` ← JPEG الغلاف بـ `max-age=3600`؛ تغيير الغلاف ← نفس الرابط بيرجّع الجديد (ETag جديد)؛ منتج بدون غلاف ← 404 (R12b).
 22. **S28.22** رفع صورة بعد `GET /products/{id}` ← `version` المنتج ما تغيّر، و`PUT /products/{id}` بنفس الـ ETag ← 200 (§2.1).
 23. **S28.23** أداة النقل (محلي ← MinIO Testcontainers): 3 مرفقات (صورة + مصغّرة، PDF، توقيع) + ملف يتيم ← كلهم بـ S3 بنفس المفاتيح والبصمات، exit 0؛ تشغيلة تانية ← كلهم «متخطّى»؛ تخريب ملف بـ S3 ← `--verify-only` بيرجّع exit غير صفر وبيسمّي المفتاح؛ سطر ملفه ناقص محلياً ← exit غير صفر؛ `--reverse` بيرجّع ملف انرفع على S3 بس للمحلي؛ المصدر ما انمسح منه شي (§2.6).
+
+## 13. انحرافات أثناء التنفيذ
+- **الترتيب (R8):** بدون `If-Match` و`version` المنتج ما بيتغيّر (القرار 11 و§2.1 ربحوا على سطر §5 ونص S28.8 القديمين، وانصلحوا فوق)؛ الرد `{ items }` بدون `ETag`، وبقفل لكل منتج حتى طلبين ترتيب ما يتداخلوا.
+- **خطأ جديد `Media.CoverConflict` (409):** طلبين بيغيّروا الغلاف بنفس اللحظة (والـ 23505 من فهرس الغلاف الفريد بيتحوّل لنفس الـ 409)؛ الكود مع الباقي بـ `ProductMediaErrors`.
+- **تغيير الغلاف بحفظتين بنفس المعاملة (`CoverSave`):** الفهرس الفريد بينفحص سطر سطر وEF بيرتّب التحديثات بالمفتاح، فالسطر اللي بيترك الغلاف بينحفظ أول وبعدين اللي بياخده.
+- **`isCover:false` مسموح:** المنتج ممكن يضل بلا غلاف (`cover: null`) والموقع بيرجع للرسمة؛ الترقية التلقائية (R7) بس عند حذف الغلاف.
+- **أشكال `media` (§5):** التفصيل `{ cover, photos, model }` (انضاف `cover`) والقائمتين `{ cover, hasModel, photoCount }` (العامة كمان، والعدّ بعد R14)؛ ردود `POST`/`PUT /products` بتحمل `media` كمان.
+- **R14 على `cover.jpg`:** غلاف لونه انشال من المنتج ← 404 متل القراءة العامة. بالمقابل رابط الصورة القديم بالبصمة بيضل شغّال (مقبول حسب §6).
+- **حذف الوسيط بيفضّي لونه:** المحذوف ناعماً ما بينعرض والاسترجاع خارج النطاق، فالـ FK (RESTRICT) بيحمي السطور الحيّة بس وحذف اللون بيعطي `Lookup.InUse` مش خطأ FK؛ اللون القديم بسجل التدقيق.
+- **الأعمدة:** `varchar(n)` بأطوال الحدود (متل باقي الجداول) بدل `text`، والنسخة `xmin`؛ ما في فهرس `product_id` لحاله (فهرس القراءة الجزئي بيبدأ فيه).
+- **كاش Redis بعد النشر:** قيمة قديمة `media: null` ممكن تضل لحد ساعة؛ الواجهة بتعامل `null` كأنو ما في وسائط (`catalog.mapper.ts`)، فما في ضرر.
+- **سباق العدّ (R4):** حد الـ 12 صورة بينفحص بدون قفل، فرفعين بنفس اللحظة ممكن يزيدوا واحد (متل 15). اسم الملف بينظّف بقاعدة 15 R8 نفسها (`UploadedFileName` مشترك).
+- **فحص GLB (R9):** JSON بمفاتيح مكرّرة مرفوض (`AllowDuplicateProperties=false`)؛ نوع صورة الـ texture بينفحص من بايتاتها (GIF/BMP معلنة PNG مرفوضة)؛ الـ accessors والـ bufferViews بتنقرا مرة وحدة (وقت خطّي على ملف عدائي).
+- **فك الصورة بحد 1600:** JPEG الكبير بيفكّه الكودك مصغّر بدل الفك الكامل (نفس الناتج بذاكرة أقل بكتير)؛ `TooSmall` (< 800) دقيق لأن الأصغر من 1600 ما بيتصغّر، وفحص أبعاد الـ texture قبل الاتجاه (الحد 4096 على الضلعين).
+- **صورة MinIO:** `cgr.dev/chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990` (2026-12-15)، نفس الـ digest بالـ compose وبالاختبارات (`MinioImages`).
+- **حاوية `minio-init` بصورة السيرفر** (`entrypoint: sh /ops/init.sh`) مش `minio-client`: صورة الـ client ما فيها shell، و`mc ilm import` بيقرا القواعد من stdin.
+- **سياسة `rawaq-api`:** فيها `Deny s3:DeleteObjectVersion` صريح فوق الصلاحيات الأربعة (التاريخ ما بينمسح إلا بالـ lifecycle)؛ `rawaq-backup`: `GetObject` و`ListBucket` بس. بالإنتاج ولا port منشور والـ console مطفي.
+- **تنزيل مرفقات 15 من S3** كان بيضيّع `Content-Length` (الـ stream ما بيقبل seek)؛ انصلح (الطول من stream التخزين)، والـ ETag/304 والـ stream صاروا مساعد واحد للمرفقات والوسائط والـ JSON العام.
+- **`CatalogMediaSweeper`** `BackgroundService` يومياً 03:30 الكويت (00:30 UTC) بقفل advisory، بيشتغل بس مع `Events:ProcessorEnabled`؛ مفتاح مش بشكل `catalog/{productId}/{mediaId}/…` بيتسجّل وما بينمسح.
+- **أداة النقل `--rows-only`** (§2.6) انضافت بعد المراجعة: `--verify-only` الكامل بعد التحويل بيفشل على يتامى المحلي اللي MinIO نظّفها. الخطوة 3 بتضل `--verify-only`، والخطوة 6 `--verify-only --rows-only`.
+- **سطر ملفه ناقص محلياً بس موجود بالهدف ببصمة مطابقة** = سليم (وإلا فحص ما بعد التحويل دايماً بيفشل). معروف: `--rows-only` مع `--reverse` لسا بينقبل وكان لازم يترفض، فما تستعمله للرجوع.
+- **nginx (rawaq-web):** `location ^~ /api/v1/public/media/` كاش يوم (404 دقيقة، `max_size=2g`، `inactive=7d`) مع `proxy_ignore_headers Set-Cookie Cache-Control Expires`: nginx بيحتفظ يوم والمتصفح بياخد `immutable` متل ما هو.
+- **إصلاح `.glb` بـ nginx:** الـ regex `\.glb$` على المستوى الأعلى كان بياخد `…/media/{mediaId}/model.glb` من الـ API وبيرجّع 404 من القرص؛ صار جوّا `location /`. وانضاف `wasm` لخريطة الكاش (فكّاك Draco تحت `/three/draco/`).
+- **رفع الوسائط بـ nginx:** `client_max_body_size 27m` على `^/api/v1/products/{id}/media$` بس؛ تعديل `nginx.conf` بفرع rawaq-web.
+- **الـ compose:** `FILES_PROVIDER` (افتراضي `s3`) و`APIFILES_MODE` (افتراضي `ro`) للنقل والرجوع (RUNBOOK §11)؛ خطوات النقل بتسحب rawaq-web كمان (`git -C ../rawaq-web pull`) حتى `nginx.conf` الجديد ينزل مع التحويل.
+- **النسخ الاحتياطي (`ops/backup/files.sh`):** `rclone sync` (مش `mc mirror` تبع القرار 3) للـ remote الخارجي عبر طبقة `rclone crypt` بـ `BACKUP_ENCRYPTION_PASSPHRASE` (بدونها الرفع بيترفض)، أو `/backups/files/` بدون remote.
+- **حمايات `files.sh`:** bucket فاضي والنسخة فيها ملفات ← رفض بدون لمس النسخة؛ اللي انشال بينتقل لـ `deleted/<date>` (`--backup-dir`) بحد 10% من النسخة (أقل شي 100) بالتشغيلة، وبيروح بعد 30 يوم؛ الاسترجاع (RUNBOOK §4) بيوقف حاوية النسخ أول.
+- **حدود معروفة بالنسخ:** الحماية بتمسك الـ bucket الفاضي تماماً بس، والحد بيرجع يمشي الليلة الجاية؛ على B2 الملفات اللي بتنشال بتضل نسخ مخفية لحد ما lifecycle الـ bucket أو `--b2-hard-delete` يشيلها.
+- **ما انبنى: بيانات التطوير التجريبية (§7، `Seed:Demo`)** — كانت اختيارية؛ ما في وسائط بالـ seed، والمنتجات بتضل بالرسمة والمجسّم المولّد لحد ما ينرفع شي.
+- **تفاصيل كود مقبولة:** `MediaVariants` بملف لحاله (نوع واحد بالملف)؛ المقاسات 480/960/1600 ثوابت خاصة و`MinPhotoSide`؛ `GET /products/{id}/media` انبنى مع التعديل وبتعيد القراءة استعماله؛
+  `S3FileStore.CreateClient` مشترك بين الـ DI وأداة النقل؛ `init.sh` بيعمل المستخدم وبيربط السياسة بسطرين منفصلين؛ `MediaSummary`/`MediaDetail`/`PublicProductListItem` records.
+- **الواجهة — العارض:** بيلائم المجسّم بالارتفاع بس (بتضل نسبه)؛ كل طلبات المحمّل محصورة بنفس الأصل (الملف وفكّاك Draco، وMeshopt من حزمة three)؛ الـ skeleton بيضل لحد أول مجسّم، وزر فتح الباب
+  مخفي معه (قطعة وحدة)، واللون الأصلي بيرجع قبل إعادة التلوين، ومحاكاة التركيب بتضل على المولّد؛ مسار Draco ما انفحص بملف Draco حقيقي.
+- **الواجهة — النافذة:** معاينة الـ GLB بالعارض الموجود (عارض واحد بالشاشة) مع مدخل `[colors]` زيادة؛ تعديل `catalog.page.ts/scss` وأيقونتين؛ `MediaItem` فيه `productId`/`createdAt`/`uploadedByName` و`postForm` صار مُصدَّر.
+- **الواجهة — الموقع:** `get()` المجهول بمستودع المنتجات صار يقرا التفصيل العام (كان 401 للزوّار)؛ ممكن تبيّن الرسمة المولّدة لحظة قبل الصور على شبكة بطيئة.
+- **الاختبارات:** محوّل S3 وسياسات MinIO انفحصوا على MinIO حقيقي (بيسكّر ملاحظة 15 §12)؛ `GlbBuilder` من اختبارات الدومين مربوط لمشروع التكامل (`Compile Include … Link`) بدل نسخه.
+- **اختبارات قلقة من قبل (مش من هالجزء):** `S18_17` (Messaging، بيعتمد على ترتيب الاختبارات: المرسل 20 بالدورة) و`S26.8` بعدّة النسخ الاحتياطي (بيفشل على HEAD قبل هالجزء كمان).
+- **طريقة البناء:** الوكلاء الفرعيين بنموذج الجلسة (بدون اختيار نموذج) والـ commits بدون توقيع AI؛ للسرعة (طلب المالك) كل مهمة شغّلت اختباراتها والمساحات اللي لمستها بس، والمجموعة الكاملة مرة بالآخر، والواجهة انبنت بالتوازي مع الباك (ملفات المهام بـ rawaq-api، ومراجعة الواجهة من شجرة rawaq-web).
