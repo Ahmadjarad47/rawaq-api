@@ -5,6 +5,8 @@
 # the host name the web container's nginx.conf proxies to.
 # Part 26: the backup container (ops/backup, no published port), a volume for the backups and one for the API's warning log, Docker log
 # rotation on every service, and the optional Sentry / off-site settings, all read from .env (see .env.example; no secret lives in this file).
+# Part 28: MinIO with no published port at all (the console is off too), its six keys required from .env (compose refuses to start without them),
+# the API on the bucket with the old attachments volume read-only, and the backup copying the bucket after the dump.
 x-logging: &logging
   driver: json-file
   options: { max-size: "20m", max-file: "5" }
@@ -20,6 +22,24 @@ services:
     # Production: set SEQ_FIRSTRUN_ADMINPASSWORD before the first start, keep the port closed to the public, and set Retention to 30 days in Seq.
     environment:
       SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_FIRSTRUN_ADMINPASSWORD:-}
+    logging: *logging
+
+  minio:
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env (see .env.example)}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env (see .env.example)}
+    # Nothing published: the API and the backup reach it inside the compose network only.
+    ports: !reset []
+    logging: *logging
+
+  minio-init:
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env (see .env.example)}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env (see .env.example)}
+      MINIO_API_KEY: ${MINIO_API_KEY:?set MINIO_API_KEY in .env (see .env.example)}
+      MINIO_API_SECRET: ${MINIO_API_SECRET:?set MINIO_API_SECRET in .env (see .env.example)}
+      MINIO_BACKUP_KEY: ${MINIO_BACKUP_KEY:?set MINIO_BACKUP_KEY in .env (see .env.example)}
+      MINIO_BACKUP_SECRET: ${MINIO_BACKUP_SECRET:?set MINIO_BACKUP_SECRET in .env (see .env.example)}
     logging: *logging
 
   web:
@@ -42,9 +62,12 @@ services:
       Sentry__Environment: ${SENTRY_ENVIRONMENT:-production}
       Ops__BackupStaleHours: ${OPS_BACKUP_STALE_HOURS:-26}
       Ops__RestoreTestStaleDays: ${OPS_RESTORE_TEST_STALE_DAYS:-8}
+      Files__S3__AccessKey: ${MINIO_API_KEY:?set MINIO_API_KEY in .env (see .env.example)}
+      Files__S3__SecretKey: ${MINIO_API_SECRET:?set MINIO_API_SECRET in .env (see .env.example)}
     # The warning-and-above log (rotated daily, 14 files, 50 MB each) is the fallback when Seq is down.
-    # Part 15: the attachments volume (back it up with the database: the rows point at these files).
-    volumes: [apilogs:/app/logs, apifiles:/app/data/files]
+    # Part 15 / 28: the old attachments volume, read-only for the 30 days after the move to MinIO (the way back reads it), then removed by hand
+    # (docs/RUNBOOK.md, section 11). APIFILES_MODE=rw only for that way back.
+    volumes: [apilogs:/app/logs, "apifiles:/app/data/files:${APIFILES_MODE:-ro}"]
     # The browser only talks to the web container, so the API port is not published (the proxy trust above is only safe that way).
     ports: !reset []
     logging: *logging
@@ -78,6 +101,13 @@ services:
       RCLONE_CONFIG_B2_TYPE: ${RCLONE_CONFIG_B2_TYPE:-}
       RCLONE_CONFIG_B2_ACCOUNT: ${RCLONE_CONFIG_B2_ACCOUNT:-}
       RCLONE_CONFIG_B2_KEY: ${RCLONE_CONFIG_B2_KEY:-}
+      # Part 28: after the dump, files.sh copies the bucket rawaq-files from this remote with the read-only rawaq-backup user (get and list only)
+      # to $BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/files/ (encrypted), or to /backups/files/ when there is no off-site remote.
+      RCLONE_CONFIG_MINIO_TYPE: s3
+      RCLONE_CONFIG_MINIO_PROVIDER: Minio
+      RCLONE_CONFIG_MINIO_ENDPOINT: http://minio:9000
+      RCLONE_CONFIG_MINIO_ACCESS_KEY_ID: ${MINIO_BACKUP_KEY:?set MINIO_BACKUP_KEY in .env (see .env.example)}
+      RCLONE_CONFIG_MINIO_SECRET_ACCESS_KEY: ${MINIO_BACKUP_SECRET:?set MINIO_BACKUP_SECRET in .env (see .env.example)}
     volumes: [backups:/backups]
     depends_on:
       postgres: { condition: service_healthy }

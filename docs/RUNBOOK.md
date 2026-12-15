@@ -1,6 +1,6 @@
 # دليل التشغيل (Runbook): شو منعمل وقت المصيبة
 
-> الجزء 26 ([المواصفة](modules/26-backups-monitoring.md)). كل الأوامر من مجلد المستودع على السيرفر.
+> الجزء 26 ([المواصفة](modules/26-backups-monitoring.md))، والجزء 28 لملفات MinIO ([المواصفة](modules/28-product-media.md)). كل الأوامر من مجلد المستودع على السيرفر.
 > اختصار الأمر المتكرر: `DC="docker compose -f docker-compose.yml -f docker-compose.full.yml"`
 
 **أهداف الاسترجاع:** RPO = 24 ساعة (أكتر شي منخسر يوم شغل)، RTO = ساعة.
@@ -11,6 +11,7 @@
 | نسخة `pg_dump` | كل يوم 03:00 توقيت الكويت | volume `backups` ← `daily/` ثم `weekly/` (الجمعة) و`monthly/` (يوم 1) |
 | اختبار استرجاع | كل سبت 04:30 | سطر `restore_test` بالجدول، وبيرجّع آخر نسخة بقاعدة مؤقتة جوّا الحاوية |
 | رفع خارجي مشفّر (اختياري) | بعد كل نسخة | `BACKUP_OFFSITE_REMOTE` ليس فاضي |
+| نسخة ملفات الـ bucket `rawaq-files` (الجزء 28: المرفقات وصور المنتجات ومجسّماتها) | بعد كل نسخة (`files.sh`) | `rclone sync` بمستخدم القراءة `MINIO_BACKUP_KEY`: مشفّرة على `$BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/files/`، أو بدون remote خارجي على `/backups/files/` |
 | حالة النسخ | بأي وقت | `GET /api/v1/ops/backups` (صلاحية `setup.view`) وبطاقة «النسخ الاحتياطي» بصفحة الإعدادات |
 
 الاحتفاظ: 7 يومي، 4 أسبوعي، 6 شهري. آخر نسخة ناجحة ما بتنمسح أبداً.
@@ -49,7 +50,7 @@ $DC exec postgres psql -U rawaq -d rawaq_restore_20261211      # استعلم و
 ## 4) «السيرفر راح كله»
 1. سيرفر جديد + Docker.
 2. استنسخ المستودعين (`rawaq-api` و`rawaq-web`) جنب بعض.
-3. `.env` من مدير كلمات السر (فيه `BACKUP_ENCRYPTION_PASSPHRASE` وإعدادات rclone).
+3. `.env` من مدير كلمات السر (فيه `BACKUP_ENCRYPTION_PASSPHRASE` وإعدادات rclone ومفاتيح MinIO الستة).
 4. شغّل القاعدة والـ backup فقط: `$DC up -d postgres backup`.
 5. حمّل آخر نسخة من الطرف التاني (الملف المشفّر `.dump.gpg` ومعه `.sha256`) لجوّا الـ volume:
    ```bash
@@ -61,7 +62,14 @@ $DC exec postgres psql -U rawaq -d rawaq_restore_20261211      # استعلم و
    $DC exec backup restore.sh /backups/restore-from-offsite/rawaq-20261210-0300.dump.gpg --target rawaq --yes-overwrite-production
    ```
    حتى بدون الحاوية: `gpg --decrypt rawaq-X.dump.gpg > rawaq-X.dump` على أي جهاز عليه gpg، ثم `pg_restore`.
-7. شغّل الباقي: `$DC up -d --build`، افحص `/health/ready`.
+7. الملفات (الجزء 28): MinIO فاضي، فرجّع نسخة الـ bucket المشفّرة من الطرف التاني (بنفس الكلمة)، وبعدين ارفعها بمستخدم الـ root:
+   ```bash
+   $DC up -d minio minio-init
+   $DC exec backup bash -c 'export RCLONE_CONFIG_FILESCRYPT_TYPE=crypt RCLONE_CONFIG_FILESCRYPT_REMOTE="$BACKUP_OFFSITE_REMOTE:${BACKUP_OFFSITE_PATH%/}/files" RCLONE_CONFIG_FILESCRYPT_PASSWORD="$(printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | rclone obscure -)"; rclone copy filescrypt: /backups/files-restore/'
+   $DC run --rm --no-deps -v rawaq-api_backups:/backups:ro --entrypoint sh minio-init -c 'mc alias set rawaq "$MINIO_URL" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" && mc mirror /backups/files-restore rawaq/rawaq-files'
+   ```
+   (السيرفر نفسه سليم والملفات بس انمسحت؟ الـ versioning بيرجّعها 30 يوم؛ وبدون remote خارجي النسخة بـ `/backups/files/`: استعمل الأمر الأخير على هالمجلد.)
+8. شغّل الباقي: `$DC up -d --build`، افحص `/health/ready`.
 
 ## 5) تمرين استرجاع يدوي كل 3 شهور
 غير التلقائي: استرجاع كامل على جهاز تاني بخطوات 4 فوق، وسجّل الوقت اللي أخده. **الهدف: أقل من ساعة.**
@@ -98,4 +106,78 @@ $DC exec backup restore-test.sh                # اختبار استرجاع ه�
 - حاوية `backup` بتنعرّف بـ `docker-compose.full.yml` بس، مش بـ `docker-compose.yml` تبع التطوير؛ بدون الحاوية جدول `ops.backup_runs` فاضي و`status` بـ `/ops/backups` بيطلع `stale`.
 
 ## 10) ما بيتنسخ
-Redis (الكاش بيرجع يتعبّى والتيار مؤقت)، وسجلات Seq، والملفات المرفوعة (بينضاف مع الجزء 15: `rclone sync` لمجلد الملفات بنفس الحاوية).
+Redis (الكاش بيرجع يتعبّى والتيار مؤقت)، وسجلات Seq. الملفات المرفوعة صارت بتنتسخ من الجزء 28 (شوف «نظرة سريعة»)، والـ versioning بالـ bucket بيحفظ أي ملف انمسح أو انكتب فوقه 30 يوم.
+
+## 11) نقل ملفات الجزء 15 إلى MinIO
+> مرة وحدة، لما ينزل الجزء 28 على السيرفر ([المواصفة §2.6](modules/28-product-media.md)). الـ volume `apifiles` فيه **ملفات زبائن حقيقية** (صور، مستندات، تواقيع).
+> **الأداة:** `files migrate` بصورة الـ API نفسها وإعداداتها (`$DC run --rm --no-deps api files migrate …`). بتمشي على سطور `files.attachments` (والمحذوفة ناعماً) وبعدين على أي ملف يتيم بالمجلد،
+> وبتقرا كل ملف من MinIO بعد الرفع وبتقارن الـ sha256. **ما بتمسح شي من المصدر أبداً**، والتشغيلة التانية بتنقل الفرق بس. بتطبع سطر لكل مشكلة وبعدين الملخص
+> (`copied … skipped … missing … mismatched … orphans …: OK`). **exit 0** = تمام، **2** = في ملف ناقص أو مختلف (المفتاح بالسطر): وقّف وافحص قبل ما تكمّل.
+>
+> **قبل ما تبلّش:** بـ `.env` القيم الستة `MINIO_ROOT_USER`…`MINIO_BACKUP_SECRET` (كل وحدة `openssl rand -hex 20`، ومحفوظة بمدير كلمات السر)، و`FILES_PROVIDER` و`APIFILES_MODE` فاضيين.
+> اسم الـ volume تحت `rawaq-api_apifiles` (اسم المجلد + `_apifiles`)؛ تأكد بـ `docker volume ls | grep apifiles`.
+
+**1. نسخة احتياطية قبل أي شي** (الـ API شغّال عادي): dump القاعدة، وبعدين أرشيف `tar` للـ volume، مشفّر على الـ remote الخارجي، وبيتفتح من هناك للتأكد:
+```bash
+$DC exec backup backup.sh                      # لازم يطلع «backup ok: rawaq-….dump»
+$DC run --rm --no-deps -v rawaq-api_apifiles:/apifiles:ro --entrypoint bash backup -c '
+set -euo pipefail
+f=/backups/apifiles-$(date +%Y%m%d-%H%M).tar.gz
+tar czf "$f" -C /apifiles .
+echo "archive: $f, $(tar tzf "$f" | wc -l) entries"
+printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o "$f.gpg" "$f"
+rclone copy "$f.gpg" "$BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/apifiles/"
+rclone cat "$BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/apifiles/${f##*/}.gpg" > /tmp/check.gpg
+printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --decrypt /tmp/check.gpg | tar tz | wc -l | xargs echo "off-site copy opens, entries:"'
+```
+لازم يطلع نفس عدد الـ entries بالسطرين. بدون remote خارجي: الأرشيف بيضل بـ `/backups/` (السطور الأربعة الأخيرة بتفشل)، فانسخه لبرّا السيرفر بإيدك
+(`docker cp rawaq-backup:/backups/apifiles-….tar.gz .` ثم `scp`) وافتحه هناك بـ `tar tzf`.
+
+**2. نقل أول والنظام شغّال** (بدون توقف؛ الـ API الشغّال لسا على المحلي لأنو ما رح ينعاد إنشاؤه هون):
+```bash
+git pull                                      # كود الجزء 28 بالمستودعين
+$DC build api                                 # الصورة الجديدة بس؛ الحاوية الشغّالة ما بتتغيّر
+$DC up -d minio minio-init                    # MinIO والتجهيز (bucket خاص بـ versioning، مستخدم الـ API ومستخدم النسخ)
+$DC ps -a minio minio-init                    # minio: healthy، minio-init: Exited (0)
+$DC run --rm --no-deps api files migrate      # النسخ الأول، لازم exit 0
+```
+
+**3. نافذة صيانة قصيرة** (دقايق، برّا الدوام). nginx بيرجّع 502 لـ `/api`، والموقع العام المولّد بيضل شغّال:
+```bash
+$DC stop api
+$DC run --rm --no-deps api files migrate                  # الفرق بس (اللي انرفع من الخطوة 2)؛ الباقي skipped
+$DC run --rm --no-deps api files migrate --verify-only    # لازم «missing 0, mismatched 0 … : OK» وexit 0
+echo "exit $?"
+```
+إذا الفحص طلّع أي سطر أو exit 2: لا تكمّل. `$DC start api` (لسا على المحلي) وافحص المفتاح اللي انطبع.
+
+**4. التحويل:** `Files__Provider` صار `s3` افتراضياً، والـ volume بيتركّب للقراءة بس:
+```bash
+$DC up -d --build                             # الـ API على MinIO، الواجهة بكاش الصور، والـ backup بنسخ الـ bucket
+$DC ps                                        # api وminio: healthy، minio-init: Exited (0)
+$DC exec backup files.sh                      # «files copy ok: bucket rawaq-files -> …»
+```
+فحص يدوي من الإدارة: افتح طلب عليه مرفقات قديمة ← افتح صورة قديمة ومصغّرتها ومستند PDF؛ وارفع صورة جديدة وافتحها. كلهم لازم يفتحوا.
+
+**5. الرجوع (إذا لزم):** اللي انرفع على MinIO بعد التحويل بيرجع للمحلي، والـ volume بيرجع للكتابة:
+```bash
+$DC stop api
+# بـ .env:  FILES_PROVIDER=local  و  APIFILES_MODE=rw
+$DC run --rm --no-deps api files migrate --reverse                 # لازم exit 0
+$DC run --rm --no-deps api files migrate --reverse --verify-only   # لازم exit 0
+$DC up -d api
+```
+بعد ما ينحلّ السبب، ارجع للتحويل بنفس الخطوتين 3 و4 (فضّي `FILES_PROVIDER` و`APIFILES_MODE` بـ `.env` قبل الخطوة 4).
+
+**6. بعد 30 يوم من التحويل:** الـ volume `apifiles` بيضل مركّب للقراءة بس هالمدة (للرجوع)، وبعدين بينشال **بإيدك** بعد نسخة ناجحة للـ bucket وفحص أخير:
+```bash
+$DC exec backup backup.sh                     # «backup ok» و«files copy ok»
+$DC run --rm --no-deps api files migrate --verify-only --rows-only   # لازم exit 0
+```
+`--rows-only` بيفحص ملفات السطور بس: سطور `info … (orphan)` طبيعية ومش فشل (ملفات يتيمة بالمحلي نظّفها MinIO بعد التحويل). إذا exit 0:
+```bash
+$DC rm -sf api                                # حتى ينفك الـ volume (دقيقة توقف)
+docker volume rm rawaq-api_apifiles
+$DC up -d api                                 # بيتركّب volume فاضي للقراءة بس، ما بيضر
+```
+الأرشيف المشفّر من الخطوة 1 بيضل على الـ remote الخارجي.

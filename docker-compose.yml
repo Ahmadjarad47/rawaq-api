@@ -1,7 +1,7 @@
-# Local development stack: PostgreSQL, Redis, Seq and the API itself.
+# Local development stack: PostgreSQL, Redis, Seq, MinIO and the API itself.
 #   docker compose up -d --build   -> API on http://localhost:5055 (/health, /docs)
 #   docker compose up -d postgres redis seq   -> dependencies only, then `dotnet run` the API (also port 5055)
-# Credentials here are for local development; production uses environment variables.
+# Credentials here are for local development; production uses environment variables (docker-compose.full.yml requires the MinIO ones from .env).
 services:
   postgres:
     image: postgres:17
@@ -40,6 +40,46 @@ services:
     ports: ["127.0.0.1:5341:5341", "127.0.0.1:8081:80"]
     volumes: [seqdata:/data]
 
+  # Part 28 (spec 28 section 2.4): the S3 store of the attachments (part 15) and the product photos and models. Port 9000 is never published:
+  # the API and the backup reach it as http://minio:9000 on the compose network. The console is on 127.0.0.1:9001 here only (off in the full stack).
+  # Chainguard's build from source, pinned by digest (the MinIO project no longer publishes images). The key fallbacks are for this machine only.
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
+    container_name: rawaq-minio
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-rawaq-dev-root}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-rawaq-dev-root-secret}
+    ports: ["127.0.0.1:9001:9001"]
+    volumes: [miniodata:/data]
+    healthcheck:
+      # The image has bash but no curl, wget or grep: a raw HTTP request over /dev/tcp, and its status line read by bash itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.0\r\nHost: x\r\n\r\n' >&3 && read -r status <&3 && [[ $$status == *' 200 '* ]]"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  # One-shot set-up with the root keys (ops/minio/init.sh, safe to run again): the private, versioned bucket rawaq-files with its 30-day lifecycle,
+  # and the least-privilege users (MINIO_API_KEY for the API, MINIO_BACKUP_KEY read-only for the backup). The script needs a shell, which the
+  # minio-client image does not have, so it runs in the server image (it ships mc too).
+  minio-init:
+    image: cgr.dev/chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
+    container_name: rawaq-minio-init
+    entrypoint: ["sh", "/ops/init.sh"]
+    environment:
+      MINIO_URL: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-rawaq-dev-root}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-rawaq-dev-root-secret}
+      MINIO_API_KEY: ${MINIO_API_KEY:-rawaq-api}
+      MINIO_API_SECRET: ${MINIO_API_SECRET:-rawaq-dev-api-secret}
+      MINIO_BACKUP_KEY: ${MINIO_BACKUP_KEY:-rawaq-backup}
+      MINIO_BACKUP_SECRET: ${MINIO_BACKUP_SECRET:-rawaq-dev-backup-secret}
+    volumes: ["./ops/minio:/ops:ro"]
+    depends_on:
+      minio: { condition: service_healthy }
+    restart: "no"
+
   api:
     build: .
     image: rawaq-api:dev
@@ -53,13 +93,21 @@ services:
       OpenApi__Enabled: "true"
       # Part 11: the assistant is off until a key is given (export ANTHROPIC_API_KEY before docker compose up). Never commit a key.
       Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
-    # Part 15: the attachments (photos, documents, signatures) survive a rebuild.
+      # Part 28: the files (attachments, product photos and models) live in the bucket rawaq-files, reached with the least-privilege API user.
+      # FILES_PROVIDER=local is only for the move of the part 15 files and its way back (docs/RUNBOOK.md, section 11).
+      Files__Provider: ${FILES_PROVIDER:-s3}
+      Files__S3__ServiceUrl: http://minio:9000
+      Files__S3__Bucket: rawaq-files
+      Files__S3__AccessKey: ${MINIO_API_KEY:-rawaq-api}
+      Files__S3__SecretKey: ${MINIO_API_SECRET:-rawaq-dev-api-secret}
+    # Part 15: the attachments of the local store (Files:Local:Root), kept for `files migrate` (part 28) and its --reverse.
     volumes: [apifiles:/app/data/files]
     ports: ["5055:8080"]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       seq: { condition: service_started }
+      minio-init: { condition: service_completed_successfully }
     healthcheck:
       # The runtime image has bash but no curl: a raw HTTP request over /dev/tcp.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.0\r\nHost: x\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
@@ -72,5 +120,6 @@ services:
 volumes:
   pgdata:
   apifiles:
+  miniodata:
   redisdata:
   seqdata:
