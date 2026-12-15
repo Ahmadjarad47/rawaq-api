@@ -127,16 +127,25 @@ Redis (الكاش بيرجع يتعبّى والتيار مؤقت)، وسجلا�
 $DC exec backup backup.sh                      # لازم يطلع «backup ok: rawaq-….dump»
 $DC run --rm --no-deps -v rawaq-api_apifiles:/apifiles:ro --entrypoint bash backup -c '
 set -euo pipefail
+[ -n "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ] || { echo "set BACKUP_ENCRYPTION_PASSPHRASE"; exit 1; }
 f=/backups/apifiles-$(date +%Y%m%d-%H%M).tar.gz
 tar czf "$f" -C /apifiles .
-echo "archive: $f, $(tar tzf "$f" | wc -l) entries"
+n=$(tar tzf "$f" | wc -l | tr -d " ")
+echo "archive: $f, $n entries"
 printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o "$f.gpg" "$f"
 rclone copy "$f.gpg" "$BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/apifiles/"
 rclone cat "$BACKUP_OFFSITE_REMOTE:$BACKUP_OFFSITE_PATH/apifiles/${f##*/}.gpg" > /tmp/check.gpg
-printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --decrypt /tmp/check.gpg | tar tz | wc -l | xargs echo "off-site copy opens, entries:"'
+m=$(printf %s "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --decrypt /tmp/check.gpg | tar tz | wc -l | tr -d " ")
+rm -f /tmp/check.gpg
+[ "$m" = "$n" ] || { echo "off-site copy has $m entries, the archive $n: keep $f and check"; exit 1; }
+rm -f "$f"
+echo "off-site copy opens, $m entries; plaintext $f removed (the encrypted $f.gpg stays)"'
 ```
-لازم يطلع نفس عدد الـ entries بالسطرين. بدون remote خارجي: الأرشيف بيضل بـ `/backups/` (السطور الأربعة الأخيرة بتفشل)، فانسخه لبرّا السيرفر بإيدك
-(`docker cp rawaq-backup:/backups/apifiles-….tar.gz .` ثم `scp`) وافتحه هناك بـ `tar tzf`.
+لازم يطلع السطر الأخير «off-site copy opens». السكربت بيوقف من أول سطر إذا `BACKUP_ENCRYPTION_PASSPHRASE` فاضي، وما بيمسح الأرشيف المكشوف (`.tar.gz`، **ملفات زبائن بدون تشفير**)
+إلا بعد ما النسخة الخارجية تنفتح بنفس عدد الـ entries.
+**بدون remote خارجي:** السكربت بيوقف عند `rclone` والأرشيفين بيضلوا بـ `/backups/`. انسخ **المشفّر** لبرّا السيرفر (`docker cp rawaq-backup:/backups/apifiles-….tar.gz.gpg .`
+ثم `scp`، وامسح النسخة اللي انعملت بمجلدك)، وافتحه هناك (`gpg --decrypt … | tar tz | wc -l`، نفس العدد). بعدها امسح النسختين المحليتين من السيرفر:
+`$DC exec backup rm -f /backups/apifiles-….tar.gz /backups/apifiles-….tar.gz.gpg`.
 
 **2. نقل أول والنظام شغّال** (بدون توقف؛ الـ API الشغّال لسا على المحلي لأنو ما رح ينعاد إنشاؤه هون):
 ```bash
@@ -156,6 +165,17 @@ $DC run --rm --no-deps api files migrate --verify-only    # لازم «missing 0
 echo "exit $?"
 ```
 إذا الفحص طلّع أي سطر أو exit 2: لا تكمّل. `$DC start api` (لسا على المحلي) وافحص المفتاح اللي انطبع.
+
+**حالة معروفة: `missing … (attachment <id>): not in the source nor in the target` لسطر محذوف ناعماً.** افحص السطر:
+```bash
+$DC exec postgres psql -U rawaq -d rawaq -c "SELECT id, deleted_at, storage_key FROM files.attachments WHERE id = '<id>'"
+```
+- `deleted_at` فاضي (مرفق حيّ): **ملف زبون ناقص**. دوّر عليه بنسخة أقدم للـ volume أو للسيرفر القديم، ورجّعه للـ volume بنفس المفتاح، وبعدين أعد الخطوة 3.
+  ما لقيته بأي مكان: وقّف وارجع للمالك قبل أي حذف.
+- `deleted_at` أقدم من 30 يوم: تنظيف المرفقات (R17) شال الملف وحفظ السطر فشل؛ تنظيف الليلة الجاية بيشيل السطر. شغّله هلق: `$DC start api`، ومن الإدارة
+  المهام اليومية ← «تنظيف المرفقات المحذوفة» ← تشغيل (أو `POST /api/v1/daily-tasks/files-cleanup/run`)، وبعدين أعد الخطوة 3 من أولها.
+- `deleted_at` أحدث من 30 يوم والملف مش بالـ volume ولا بأي نسخة أقدم: الملف ضايع من قبل النقل وما حدا بيشوفه (المرفق محذوف). سجّل الـ id والمفتاح،
+  واحذف السطر بإيدك (سجل التدقيق بيضل): `DELETE FROM files.attachments WHERE id = '<id>' AND deleted_at IS NOT NULL;`، وأعد الخطوة 3 لحد ما يطلع exit 0.
 
 **4. التحويل:** `Files__Provider` صار `s3` افتراضياً، والـ volume بيتركّب للقراءة بس. الواجهة بتنبنى من `../rawaq-web` اللي سحبته بالخطوة 2
 (تأكد: `git -C ../rawaq-web log -1 --oneline` لازم يكون كود الجزء 28، وإلا الواجهة بتطلع بالـ nginx القديم):
@@ -188,3 +208,16 @@ docker volume rm rawaq-api_apifiles
 $DC up -d api                                 # بيتركّب volume فاضي للقراءة بس، ما بيضر
 ```
 الأرشيف المشفّر من الخطوة 1 بيضل على الـ remote الخارجي.
+
+## 12) تحديث صورة MinIO (الـ digest المثبّت)
+الصورة مثبّتة بـ digest بمكانين لازم يضلوا متطابقين: `docker-compose.yml` (`minio` و`minio-init`) و`tests/Rawaq.IntegrationTests/Infrastructure/MinioImages.cs`.
+لما بدك تحدّث (إصلاح أمني أو كل كم شهر)، على جهاز التطوير:
+```bash
+docker pull cgr.dev/chainguard/minio:latest
+docker inspect --format '{{index .RepoDigests 0}}' cgr.dev/chainguard/minio:latest   # cgr.dev/chainguard/minio@sha256:…
+```
+1. حط الـ digest الجديد مكان القديم بـ `docker-compose.yml` (السطرين) وبـ `MinioImages.Server`، وحدّث التاريخ بتعليق `MinioImages` وسطر «صورة MinIO» بالمواصفة 28 §13.
+2. شغّل اختبارات MinIO على الصورة الجديدة (`init.sh` مرتين، السياسات، الـ versioning، والقائمة بصفحات):
+   `dotnet test tests/Rawaq.IntegrationTests --filter "FullyQualifiedName~S3FileStoreTests|FullyQualifiedName~FileStoreHealthTests"`. لازم كلهم ينجحوا، وإلا لا تحدّث.
+3. commit، وعلى السيرفر: `git pull` ثم `$DC up -d minio minio-init` (بيسحب الصورة الجديدة وبيعيد التجهيز، البيانات بالـ volume ما بتتأثر)،
+   و`$DC ps -a minio minio-init api` (minio: healthy، minio-init: Exited (0)، api: healthy)، و`curl -fsS http://localhost:8080/health/ready` لازم 200 (فيه فحص `files`).
