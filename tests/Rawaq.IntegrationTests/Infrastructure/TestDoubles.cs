@@ -126,3 +126,35 @@ public class TruncatedListingS3 : System.Reflection.DispatchProxy
         }
     }
 }
+
+/// <summary>
+/// Wraps a real file store and holds every write whose key <paramref name="gated"/> picks until <paramref name="parties"/> such writes are waiting (or ten seconds passed), then lets
+/// them all go: requests that write those files are past their reads together, so their saves race for real.
+/// </summary>
+public sealed class BarrierFileStore(IFileStore inner, int parties, Func<string, bool> gated) : IFileStore
+{
+    private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private int _waiting;
+
+    public async Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
+    {
+        if (gated(key))
+        {
+            if (Interlocked.Increment(ref _waiting) >= parties)
+            {
+                _all.TrySetResult();
+            }
+
+            await Task.WhenAny(_all.Task, Task.Delay(TimeSpan.FromSeconds(10), cancellationToken));
+        }
+
+        await inner.SaveAsync(key, content, contentType, cancellationToken);
+    }
+
+    public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) => inner.OpenReadAsync(key, cancellationToken);
+
+    public Task<IReadOnlyList<StoredObject>> ListAsync(string prefix, CancellationToken cancellationToken) => inner.ListAsync(prefix, cancellationToken);
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken) => inner.DeleteAsync(key, cancellationToken);
+}

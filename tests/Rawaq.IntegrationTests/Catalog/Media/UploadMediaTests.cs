@@ -8,8 +8,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Rawaq.Application.Abstractions.Data;
+using Rawaq.Application.Abstractions.Files;
 using Rawaq.Domain.Catalog.Media;
 using Rawaq.Domain.Common;
+using Rawaq.Infrastructure.Files;
 using Rawaq.Infrastructure.Persistence;
 using Rawaq.IntegrationTests.Files;
 using Rawaq.IntegrationTests.Identity;
@@ -144,6 +146,46 @@ public sealed class UploadMediaTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, model.StatusCode);
         Assert.Equal(HttpStatusCode.Created, again.StatusCode);
         Assert.Equal(12, await factory.CountAsync($"SELECT count(*) FROM catalog.product_media WHERE product_id = '{productId}' AND kind = 'photo' AND deleted_at IS NULL"));
+    }
+
+    [Fact]
+    public async Task Two_models_uploaded_at_the_same_moment_leave_one_model_and_the_other_gets_409_limit_1()
+    {
+        // Both uploads are held at their model.glb write until both got there: each read "no live model", so the one-live-model index decides (R4, M4).
+        var root = Path.Combine(Path.GetTempPath(), "rawaq-model-race-" + Guid.NewGuid().ToString("N"));
+        var store = new BarrierFileStore(new LocalFileStore(root), parties: 2, gated: key => key.EndsWith("/model.glb", StringComparison.Ordinal));
+        try
+        {
+            await using var host = factory.CreateHost(configure: b => b.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IFileStore>();
+                services.AddSingleton<IFileStore>(store);
+            }));
+            using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail, host: host);
+            var productId = await NewProductAsync(owner);
+
+            var responses = await Task.WhenAll(
+                MediaApi.UploadAsync(owner, productId, MediaApi.Glb(), kind: "model", name: "first.glb"),
+                MediaApi.UploadAsync(owner, productId, MediaApi.Glb(), kind: "model", name: "second.glb"));
+
+            Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order());
+            var problem = await IdentityApi.JsonAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict));
+            Assert.Equal("Media.LimitReached", problem.GetProperty("code").GetString());
+            Assert.Equal(1, problem.GetProperty("limit").GetInt32());
+            var winner = MediaApi.IdOf(await IdentityApi.JsonAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Created)));
+            Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM catalog.product_media WHERE product_id = '{productId}' AND kind = 'model' AND deleted_at IS NULL"));
+            // R10: the loser's file went with its row.
+            Assert.Equal(
+                [ProductMediaKeys.For(productId, winner, MediaVariant.Model)],
+                (await store.ListAsync($"catalog/{productId:N}/", CancellationToken.None)).Select(o => o.Key));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [Fact]

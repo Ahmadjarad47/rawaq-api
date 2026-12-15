@@ -31,5 +31,5 @@ internal sealed class UploadProductMediaEndpoint : IEndpoint
             .WithSummary("رفع صورة موديل أو مجسّم 3D (multipart/form-data، catalog.edit): kind = photo|model، file، color?، altAr?، altEn?، tintMaterial?، isCover?")
             .WithDescription("201 + Location + ETag. النوع من أول بايتات الملف: photo = JPEG/PNG/WebP (حتى 15MB، أطول ضلع 800px على الأقل) تُعاد ترميزاً إلى WebP 480/960/1600 وJPEG 1600 بلا EXIF؛ "
                 + "model = GLB فقط (حتى 25MB) يُفحص بلا تنفيذ ويُحفظ كما هو، ورفع مجسّم جديد يحذف القديم. اللون للصور فقط ومن ألوان المنتج الحالية؛ أول صورة تصير الغلاف، وisCover يأخذ الغلاف من القديمة. "
-                + "لا يغيّر نسخة المنتج. 400 Media.Invalid/TypeNotAllowed/TooLarge/Empty/Unreadable/TooSmall/ModelInvalid، 404 Product.NotFound، 409 Media.LimitReached (12 صورة)، 422 Media.ColorNotOnProduct.");
+                + "لا يغيّر نسخة المنتج. 400 Media.Invalid/TypeNotAllowed/TooLarge/Empty/Unreadable/TooSmall/ModelInvalid، 404 Product.NotFound، 409 Media.LimitReached (12 صورة، أو مجسّمين بنفس اللحظة: الحد 1)، 422 Media.ColorNotOnProduct.");
 }
