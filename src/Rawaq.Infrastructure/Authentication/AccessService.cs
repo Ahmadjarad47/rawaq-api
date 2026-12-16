@@ -53,7 +53,19 @@ public sealed partial class AccessService(
 
     public async Task BumpGenerationAsync(CancellationToken cancellationToken)
     {
-        await redis.GetDatabase().StringIncrementAsync(GenerationCounterKey);
+        try
+        {
+            await redis.GetDatabase().StringIncrementAsync(GenerationCounterKey);
+        }
+        catch (Exception ex) when (ex is RedisException or TimeoutException)
+        {
+            // The counter could not move, so the old entries would stay reachable for up to 10 minutes: drop every one of them
+            // by their shared tag instead (memory cache of this instance at least, and the backplane when it is reachable).
+            LogGenerationBumpFailed(logger, ex);
+            await cache.RemoveByTagAsync("perm", cancellationToken);
+            return;
+        }
+
         await cache.RemoveAsync(GenerationCacheKey, cancellationToken);
     }
 
@@ -84,4 +96,7 @@ public sealed partial class AccessService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The permission generation counter is unavailable; using generation 0")]
     private static partial void LogGenerationUnavailable(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The permission generation bump failed; evicting every cached access entry by tag instead")]
+    private static partial void LogGenerationBumpFailed(ILogger logger, Exception exception);
 }

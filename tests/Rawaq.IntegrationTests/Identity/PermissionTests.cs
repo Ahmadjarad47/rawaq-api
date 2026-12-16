@@ -1,9 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Rawaq.Application.Abstractions.Authentication;
+using Rawaq.Application.Abstractions.Caching;
+using Rawaq.Infrastructure.Authentication;
 using Rawaq.IntegrationTests.Infrastructure;
+using StackExchange.Redis;
 
 namespace Rawaq.IntegrationTests.Identity;
 
@@ -94,6 +100,40 @@ public sealed class PermissionTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("Auth.Forbidden", await IdentityApi.CodeAsync(after));
         Assert.True(await access.GetGenerationAsync(CancellationToken.None) > before);
         Assert.DoesNotContain("quotes.view", await PermissionsOfAsync(noura));
+    }
+
+    [Fact]
+    public async Task S01_9_when_the_generation_bump_fails_after_a_role_edit_the_cached_permissions_are_still_dropped()
+    {
+        await using var host = factory.CreateHost(configure: b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IAccessService>();
+            services.AddSingleton<IAccessService>(sp => new AccessService(
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                sp.GetRequiredService<ICacheService>(),
+                FailingIncrementRedis.Wrap(sp.GetRequiredService<IConnectionMultiplexer>()),
+                sp.GetRequiredService<ILogger<AccessService>>()));
+        }));
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail, host: host);
+        using var noura = await factory.SignedInClientAsync("noura@rawaq.example", host: host);
+        Assert.Equal(HttpStatusCode.OK, (await noura.GetAsync("/api/v1/probe/quotes")).StatusCode);
+        var generation = await host.Services.GetRequiredService<IAccessService>().GetGenerationAsync(CancellationToken.None);
+
+        var salesId = await IdentityApi.RoleIdAsync(factory, "sales");
+        var sales = await IdentityApi.JsonAsync(await owner.GetAsync($"/api/v1/roles/{salesId}"));
+        var etag = await IdentityApi.EtagAsync(owner, $"/api/v1/roles/{salesId}");
+        var update = await IdentityApi.SendAsync(owner, HttpMethod.Put, $"/api/v1/roles/{salesId}", etag, new
+        {
+            name = sales.GetProperty("name").GetString(),
+            nameEn = sales.GetProperty("nameEn").GetString(),
+            description = sales.GetProperty("description").GetString(),
+            color = sales.GetProperty("color").GetString(),
+            permissions = sales.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!).Where(p => p != "quotes.view").ToArray(),
+        });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        Assert.Equal(generation, await host.Services.GetRequiredService<IAccessService>().GetGenerationAsync(CancellationToken.None));
+        Assert.Equal(HttpStatusCode.Forbidden, (await noura.GetAsync("/api/v1/probe/quotes")).StatusCode);
     }
 
     [Fact]

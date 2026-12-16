@@ -182,3 +182,37 @@ public sealed class TestClientIpStartupFilter : Microsoft.AspNetCore.Hosting.ISt
         next(app);
     };
 }
+
+/// <summary>
+/// A Redis connection (<see cref="StackExchange.Redis.IConnectionMultiplexer"/>) that forwards everything to the real one except <c>INCR</c>, which fails as if Redis were
+/// down at that moment. Made with <see cref="Wrap"/>, so it cannot be sealed.
+/// </summary>
+public class FailingIncrementRedis : System.Reflection.DispatchProxy
+{
+    private object _inner = null!;
+
+    public static StackExchange.Redis.IConnectionMultiplexer Wrap(StackExchange.Redis.IConnectionMultiplexer inner)
+    {
+        var proxy = Create<StackExchange.Redis.IConnectionMultiplexer, FailingIncrementRedis>();
+        ((FailingIncrementRedis)(object)proxy)._inner = inner;
+        return proxy;
+    }
+
+    protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+    {
+        if (targetMethod!.Name == nameof(StackExchange.Redis.IDatabase.StringIncrementAsync))
+        {
+            throw new StackExchange.Redis.RedisException("INCR failed (test).");
+        }
+
+        var result = targetMethod.Invoke(_inner, args);
+        if (result is StackExchange.Redis.IDatabase database && targetMethod.Name == nameof(StackExchange.Redis.IConnectionMultiplexer.GetDatabase))
+        {
+            var proxy = Create<StackExchange.Redis.IDatabase, FailingIncrementRedis>();
+            ((FailingIncrementRedis)(object)proxy)._inner = database;
+            return proxy;
+        }
+
+        return result;
+    }
+}
