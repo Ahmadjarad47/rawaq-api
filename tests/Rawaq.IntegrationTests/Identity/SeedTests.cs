@@ -20,7 +20,7 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
     [InlineData("manager", 103)]
     [InlineData("sales", 19)]
     [InlineData("factory", 22)]
-    [InlineData("accountant", 21)]
+    [InlineData("accountant", 23)]
     [InlineData("installer", 7)]
     [InlineData("viewer", 16)]
     [InlineData("technician", 4)]

@@ -30,6 +30,9 @@ public static class SeedRoleCatalog
                 .. Grant(["dashboard", "orders", "customers", "quotes"], ["view"]),
                 "orders.export",
                 "customers.export",
+                // The item pickers of vouchers and purchase orders read the stock items and the bills of materials.
+                "stock.view",
+                "bom.view",
             ]),
         new("installer", "فني تركيب", "Installer", "جداول التسليم والتركيب وفحوصات الموقع", "#c8493d", false,
             [.. Grant(["delivery"], ["view", "edit"]), .. Grant(["dashboard", "orders", "contacts"], ["view"]), "quality.view", "quality.create"]),
