@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -30,12 +31,25 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
 
         var cookie = login.Response.Headers.GetValues("Set-Cookie").Single(v => v.StartsWith("rawaq_rt=", StringComparison.Ordinal)).ToLowerInvariant();
         Assert.Contains("httponly", cookie, StringComparison.Ordinal);
-        Assert.Contains("secure", cookie, StringComparison.Ordinal);
+        Assert.DoesNotContain("secure", cookie, StringComparison.Ordinal);
         Assert.Contains("samesite=strict", cookie, StringComparison.Ordinal);
         Assert.Contains("path=/api/v1/auth", cookie, StringComparison.Ordinal);
         Assert.Contains("max-age=604800", cookie, StringComparison.Ordinal);
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM identity.sessions"));
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM identity.refresh_tokens"));
+    }
+
+    [Fact]
+    public async Task The_refresh_cookie_is_secure_over_https_and_plain_over_http_so_a_site_without_tls_keeps_its_session()
+    {
+        using var https = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+
+        var login = await IdentityApi.LoginAsync(https, IdentityApi.OwnerEmail);
+
+        Assert.Equal(HttpStatusCode.OK, login.Response.StatusCode);
+        var cookie = login.Response.Headers.GetValues("Set-Cookie").Single(v => v.StartsWith("rawaq_rt=", StringComparison.Ordinal)).ToLowerInvariant();
+        Assert.Contains("secure", cookie, StringComparison.Ordinal);
+        Assert.Contains("httponly", cookie, StringComparison.Ordinal);
     }
 
     [Fact]
