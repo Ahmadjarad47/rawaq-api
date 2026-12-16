@@ -1,6 +1,6 @@
 #!/bin/bash
 # The nightly backup (spec 26 section 2.1, rules R1-R4): pg_dump -Fc into daily/, a .sha256 and a .manifest.json beside it,
-# then prune.sh and offsite.sh. A failure leaves nothing half written and is recorded in ops.backup_runs and logs/runs.jsonl.
+# then prune.sh, offsite.sh and files.sh (the files bucket, spec 28). A failure leaves nothing half written and is recorded in ops.backup_runs and logs/runs.jsonl.
 set -uo pipefail
 SCRIPT=backup
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
@@ -89,7 +89,10 @@ if do_backup; then
     if [ -n "${BACKUP_OFFSITE_REMOTE:-}" ]; then
         "$HERE/offsite.sh" || offsite_ok=1
     fi
-    if [ "$offsite_ok" -eq 0 ]; then
+    # Spec 28: the files bucket, after the off-site dumps (so a failed copy is the latest offsite row, not hidden behind a good one).
+    files_ok=0
+    "$HERE/files.sh" || files_ok=1
+    if [ "$offsite_ok" -eq 0 ] && [ "$files_ok" -eq 0 ]; then
         hc_ping "${BACKUP_HEALTHCHECK_URL:-}"
     fi
     exit 0

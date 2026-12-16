@@ -1,5 +1,6 @@
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
+using Rawaq.Application.Features.Catalog.Media.Common;
 using Rawaq.Application.Features.Catalog.Products.Common;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Common;
@@ -36,6 +37,6 @@ internal sealed class CreateProductCommandHandler(IApplicationDbContext db, IUni
 
         db.Products.Add(created.Value);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return created.Value.ToResponse();
+        return created.Value.ToResponse(MediaDetail.Empty);
     }
 }

@@ -79,6 +79,7 @@ public static class DependencyInjection
             .AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"])
             .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
             .AddCheck<OutboxLagHealthCheck>("outbox", tags: ["ready"])
+            .AddCheck<FileStoreHealthCheck>("files", tags: ["ready"])
             .AddCheck<BackupHealthCheck>("backup", tags: ["ops"]);
 
         return services;
@@ -152,11 +153,13 @@ public static class DependencyInjection
         services.AddScoped<MasterDataSeeder>();
     }
 
-    /// <summary>Part 03: the ChangeMap (topics products, cost-profiles, boms) and the idempotent seeder.</summary>
+    /// <summary>Part 03: the ChangeMap (topics products, cost-profiles, boms) and the idempotent seeder. Part 28: the daily media sweeper (R16).</summary>
     private static void AddCatalog(IServiceCollection services)
     {
         services.AddSingleton<IChangeMap, CatalogChangeMap>();
         services.AddScoped<CatalogSeeder>();
+        services.AddSingleton<CatalogMediaSweeper>();
+        services.AddHostedService(sp => sp.GetRequiredService<CatalogMediaSweeper>());
     }
 
     /// <summary>
@@ -283,7 +286,10 @@ public static class DependencyInjection
         services.AddScoped<MarginWatchSeeder>();
     }
 
-    /// <summary>Part 15: the ChangeMap (topic files), the image processor (SkiaSharp) and the file store: the local folder by default, an S3-compatible bucket when Files:Provider is s3.</summary>
+    /// <summary>
+    /// Part 15: the ChangeMap (topic files), the image processor (SkiaSharp) and the file store: the local folder by default, an S3-compatible bucket when Files:Provider is s3.
+    /// Part 28: the same store is the readiness probe (<see cref="Rawaq.Infrastructure.Files.IFileStoreProbe"/>, the health check <c>files</c>).
+    /// </summary>
     private static void AddFiles(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IChangeMap, Rawaq.Infrastructure.Files.FilesChangeMap>();
@@ -292,22 +298,16 @@ public static class DependencyInjection
         if (string.Equals(options.Provider, "s3", StringComparison.OrdinalIgnoreCase))
         {
             var s3 = options.S3;
-            var config = new Amazon.S3.AmazonS3Config { ForcePathStyle = s3.ForcePathStyle, AuthenticationRegion = s3.Region };
-            if (!string.IsNullOrWhiteSpace(s3.ServiceUrl))
-            {
-                config.ServiceURL = s3.ServiceUrl;
-            }
-            else
-            {
-                config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(s3.Region);
-            }
-
-            services.AddSingleton<Amazon.S3.IAmazonS3>(_ => new Amazon.S3.AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(s3.AccessKey, s3.SecretKey), config));
-            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => new Rawaq.Infrastructure.Files.S3FileStore(sp.GetRequiredService<Amazon.S3.IAmazonS3>(), s3.Bucket));
+            services.AddSingleton<Amazon.S3.IAmazonS3>(_ => Rawaq.Infrastructure.Files.S3FileStore.CreateClient(s3));
+            services.AddSingleton(sp => new Rawaq.Infrastructure.Files.S3FileStore(sp.GetRequiredService<Amazon.S3.IAmazonS3>(), s3.Bucket));
+            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.S3FileStore>());
+            services.AddSingleton<Rawaq.Infrastructure.Files.IFileStoreProbe>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.S3FileStore>());
         }
         else
         {
-            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(_ => new Rawaq.Infrastructure.Files.LocalFileStore(options.Local.Root));
+            services.AddSingleton(_ => new Rawaq.Infrastructure.Files.LocalFileStore(options.Local.Root));
+            services.AddSingleton<Rawaq.Application.Abstractions.Files.IFileStore>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.LocalFileStore>());
+            services.AddSingleton<Rawaq.Infrastructure.Files.IFileStoreProbe>(sp => sp.GetRequiredService<Rawaq.Infrastructure.Files.LocalFileStore>());
         }
     }
 

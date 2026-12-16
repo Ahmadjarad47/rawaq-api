@@ -5,13 +5,14 @@ using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Common.Pagination;
+using Rawaq.Application.Features.Catalog.Media.Common;
 using Rawaq.Application.Features.Catalog.Products.Common;
 using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Common;
 
 namespace Rawaq.Application.Features.Catalog.Products.Queries.GetProducts;
 
-internal sealed class GetProductsQueryHandler(IApplicationDbContext db, ICacheService cache)
+internal sealed class GetProductsQueryHandler(IApplicationDbContext db, ICacheService cache, ProductMediaReader media)
     : IQueryHandler<GetProductsQuery, PagedList<ProductListItem>>
 {
     public async ValueTask<Result<PagedList<ProductListItem>>> Handle(GetProductsQuery query, CancellationToken cancellationToken)
@@ -19,25 +20,32 @@ internal sealed class GetProductsQueryHandler(IApplicationDbContext db, ICacheSe
         var request = new PageRequest(query.Page, query.PageSize);
         var filter = query.Filter;
 
-        Task<PagedList<ProductListItem>> Load(CancellationToken token) => PagedList<ProductListItem>.CreateAsync(
-            Sorted(Filtered(db.Products.AsNoTracking(), filter), filter.Sort).Select(p => new ProductListItem(
-                p.Id,
-                p.Slug,
-                p.Type,
-                p.Family,
-                p.Name,
-                p.NameEn,
-                p.Width,
-                p.Height,
-                p.Price,
-                p.Active,
-                p.Colors.OrderBy(c => c.SortOrder).Select(c => c.Color).ToList(),
-                p.Description,
-                db.Boms.Any(b => b.Id == p.Id),
-                db.CostProfiles.Any(c => c.Id == p.Id),
-                p.Version)),
-            request,
-            token);
+        // The page, then the media of all its products in one query (part 28).
+        async Task<PagedList<ProductListItem>> Load(CancellationToken token)
+        {
+            var page = await PagedList<ProductListItem>.CreateAsync(
+                Sorted(Filtered(db.Products.AsNoTracking(), filter), filter.Sort).Select(p => new ProductListItem(
+                    p.Id,
+                    p.Slug,
+                    p.Type,
+                    p.Family,
+                    p.Name,
+                    p.NameEn,
+                    p.Width,
+                    p.Height,
+                    p.Price,
+                    p.Active,
+                    p.Colors.OrderBy(c => c.SortOrder).Select(c => c.Color).ToList(),
+                    p.Description,
+                    db.Boms.Any(b => b.Id == p.Id),
+                    db.CostProfiles.Any(c => c.Id == p.Id),
+                    p.Version,
+                    MediaSummary.None)),
+                request,
+                token);
+            var summaries = await media.SummariesAsync([.. page.Items.Select(i => i.Id)], publicOnly: false, token);
+            return page with { Items = [.. page.Items.Select(i => i with { Media = summaries[i.Id] })] };
+        }
 
         // Free-text search has a low hit rate: it is never cached.
         if (!string.IsNullOrWhiteSpace(filter.Q))

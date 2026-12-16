@@ -1,0 +1,156 @@
+### الجزء 28: صور موديلات الأبواب ومجسّم 3D (Product media): الرفع، القائمة، التعديل، الترتيب، الملفات (الإدارة والعام)، صورة المشاركة، الحذف
+### يشتغل مباشرة من VS Code (REST Client) أو Rider أو Visual Studio. المنفذ 5055. شغّلها بالترتيب من فوق لتحت على منتج ما إله وسائط.
+### الصلاحيات: القراءة بالإدارة لأي مستخدم مسجّل (حتى للمنتج المعطّل)؛ الرفع والتعديل والترتيب والحذف catalog.edit؛ الملفات العامة وصورة المشاركة مجهول (public-read).
+### الصورة: JPEG/PNG/WebP حتى 15MB وأطول ضلع ≥ 800px، بتنعاد ترميزاً (WebP 480/960/1600 + JPEG 1600 بلا EXIF). المجسّم: GLB بس حتى 25MB. 12 صورة ومجسّم واحد لكل منتج.
+### الملفات المرفوعة هون من مستودع الواجهة جنب هالمستودع (../rawaq-web، متل docker-compose.full.yml): render عائلة (WebP 900×1500) ومجسّم GLB. أي ملف بنفس الشروط بيمشي.
+### التعديل والحذف بـ If-Match على نسخة الوسيط (مش المنتج)، وأي تغيير بالغلاف أو الترتيب بيغيّر نسخة الوسائط اللي انلمست؛ تغيير الوسائط ما بيغيّر نسخة المنتج.
+
+@host = http://localhost:5055
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026" }
+
+@token = {{login.response.body.$.accessToken}}
+
+### 0) أول منتج فعّال بالقائمة، وتفاصيله (ألوانه والـ slug)
+# @name products
+GET {{api}}/products?pageSize=1&active=true
+Authorization: Bearer {{token}}
+
+@productId = {{products.response.body.$.items[0].id}}
+
+###
+# @name product
+GET {{api}}/products/{{productId}}
+Authorization: Bearer {{token}}
+
+@slug = {{product.response.body.$.slug}}
+@color = {{product.response.body.$.colors[0]}}
+
+### 1) رفع صورة (multipart/form-data، catalog.edit): kind = photo، file، color? (من ألوان المنتج)، altAr?، altEn?، isCover? (true بياخد الغلاف من القديمة)
+### 201 + Location + ETag + MediaResponse. أول صورة لمنتج ما إله غلاف بتصير الغلاف. 400 Media.TypeNotAllowed/TooLarge/Empty/Unreadable/TooSmall/Invalid،
+### 404 Product.NotFound، 409 Media.LimitReached (12)، 422 Media.ColorNotOnProduct
+# @name photo
+POST {{api}}/products/{{productId}}/media
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=RawaqBoundary
+
+--RawaqBoundary
+Content-Disposition: form-data; name="kind"
+
+photo
+--RawaqBoundary
+Content-Disposition: form-data; name="color"
+
+{{color}}
+--RawaqBoundary
+Content-Disposition: form-data; name="altAr"
+
+باب فخم من الأمام
+--RawaqBoundary
+Content-Disposition: form-data; name="altEn"
+
+Luxury door, front view
+--RawaqBoundary
+Content-Disposition: form-data; name="file"; filename="luxury.webp"
+Content-Type: image/webp
+
+< ../../../rawaq-web/public/renders/family/luxury.webp
+--RawaqBoundary--
+
+@photoId = {{photo.response.body.$.id}}
+
+### 2) رفع مجسّم (kind = model، GLB بس؛ tintMaterial? = اسم مادة موجودة بالملف، بتتلوّن حسب اللون المختار). مجسّم جديد بيحذف القديم ناعماً
+### 201 مع triangles وtextureCount. 400 Media.ModelInvalid (reason: external-uri، extension، triangles، tint-material…)، Media.TypeNotAllowed لـ glTF النصّي،
+### Media.Invalid للون أو الغلاف على مجسّم
+# @name model
+POST {{api}}/products/{{productId}}/media
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=RawaqBoundary
+
+--RawaqBoundary
+Content-Disposition: form-data; name="kind"
+
+model
+--RawaqBoundary
+Content-Disposition: form-data; name="tintMaterial"
+
+White woven cotton
+--RawaqBoundary
+Content-Disposition: form-data; name="file"; filename="door.glb"
+Content-Type: model/gltf-binary
+
+< ../../../rawaq-web/public/models/gulf-character.glb
+--RawaqBoundary--
+
+@modelId = {{model.response.body.$.id}}
+
+### 3) القائمة للإدارة: { items } الحيّة، الغلاف أول ثم بالترتيب؛ كل عنصر فيه version (للـ If-Match) وcolorOnProduct
+GET {{api}}/products/{{productId}}/media
+Authorization: Bearer {{token}}
+
+### 4) تعديل (catalog.edit + If-Match بنسخة الوسيط): { color?, altAr?, altEn?, isCover?, tintMaterial? }؛ الحقل الغايب ما بيتغيّر وnull بيفضّيه.
+### هون: الصورة بتصير «لكل الألوان». 428 بدون If-Match، 412 بنسخة قديمة، 409 Media.CoverConflict، 422 Media.ColorNotOnProduct
+# @name patched
+PATCH {{api}}/products/{{productId}}/media/{{photoId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{photo.response.headers.ETag}}
+
+{ "color": null, "altEn": "Luxury door" }
+
+### 5) الترتيب (catalog.edit، بدون If-Match): { ids } بكل المعرّفات الحيّة بالترتيب الجديد. ناقص أو زيادة أو مكرر: 400 Media.OrderMismatch
+### الرد { items } بالترتيب الجديد (الغلاف أول)
+PUT {{api}}/products/{{productId}}/media/order
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ids": ["{{modelId}}", "{{photoId}}"] }
+
+### 6) ملف للإدارة (مسجّل، حتى للمنتج المعطّل): variant = 480.webp | 960.webp | 1600.webp | 1600.jpg | model.glb
+### private, max-age=3600 + ETag/304؛ nosniff وCSP sandbox وCORP same-origin. مقاس مش من نوع الوسيط: 404 Media.NotFound
+GET {{api}}/products/{{productId}}/media/{{photoId}}/960.webp
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/products/{{productId}}/media/{{modelId}}/model.glb
+Authorization: Bearer {{token}}
+
+### 7) القراءة العامة للمنتج (03): media.photos (الغلاف أول؛ بس الصور اللي بلا لون أو لونها من ألوان المنتج الحالية) وmedia.model
+# @name publicOne
+GET {{api}}/public/products/{{slug}}
+
+### 8) الملف العام (مجهول): /public/media/{id}/{hash8}/{variant} من الرد فوق. public, max-age=31536000, immutable + ETag/304
+### بصمة غلط أو منتج معطّل أو وسيط محذوف: 404 Media.NotFound (نفس الرد لكل الحالات)
+# @name publicPhoto
+GET {{host}}{{publicOne.response.body.$.media.photos[0].src.jpg}}
+
+### نفس الطلب مع If-None-Match: 304 بدون جسم
+GET {{host}}{{publicOne.response.body.$.media.photos[0].src.jpg}}
+If-None-Match: {{publicPhoto.response.headers.ETag}}
+
+### المجسّم العام: model/gltf-binary مع Content-Disposition: inline; filename="model.glb"
+GET {{host}}{{publicOne.response.body.$.media.model.src}}
+
+### 9) صورة المشاركة الثابتة (og:image وschema.org، مجهول): JPEG 1600 للغلاف الحالي، public, max-age=3600 + ETag/304. ما في غلاف أو المنتج معطّل: 404
+GET {{api}}/public/products/{{slug}}/cover.jpg
+
+### 10) حذف (catalog.edit + If-Match بنسخة الوسيط): 204، حذف ناعم (الملفات بينظّفها الكنس اليومي بعد 30 يوم). حذف الغلاف بيخلّي أول صورة بالترتيب غلاف.
+### الترتيب (5) غيّر نسخة الاتنين، فالنسخ من قائمة جديدة: الغلاف (الصورة) أول، بعده المجسّم
+# @name current
+GET {{api}}/products/{{productId}}/media
+Authorization: Bearer {{token}}
+
+###
+DELETE {{api}}/products/{{productId}}/media/{{photoId}}
+Authorization: Bearer {{token}}
+If-Match: "{{current.response.body.$.items[0].version}}"
+
+###
+DELETE {{api}}/products/{{productId}}/media/{{modelId}}
+Authorization: Bearer {{token}}
+If-Match: "{{current.response.body.$.items[1].version}}"

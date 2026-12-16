@@ -38,9 +38,10 @@ internal sealed class GetAttachmentContentQueryHandler(IApplicationDbContext db,
             return AttachmentErrors.NotFound;
         }
 
+        var length = content.KnownLength();
         var tag = a.Sha256[..32];
         return query.Thumbnail
-            ? new AttachmentContent(content, AttachmentLimits.Jpeg, content.CanSeek ? content.Length : -1, "t-" + tag, a.OriginalName[..a.OriginalName.LastIndexOf('.')] + ".thumb.jpg")
-            : new AttachmentContent(content, a.ContentType, a.Size, tag, a.OriginalName);
+            ? new AttachmentContent(content, AttachmentLimits.Jpeg, length, "t-" + tag, a.OriginalName[..a.OriginalName.LastIndexOf('.')] + ".thumb.jpg")
+            : new AttachmentContent(content, a.ContentType, length, tag, a.OriginalName);
     }
 }

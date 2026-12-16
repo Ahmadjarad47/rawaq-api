@@ -2,7 +2,9 @@ using Rawaq.Infrastructure.Files;
 
 namespace Rawaq.IntegrationTests.Files;
 
-/// <summary>S15.22: the local store writes under its root by the key, reads and deletes, and refuses a key that would leave the root. No database.</summary>
+/// <summary>
+/// S15.22: the local store writes under its root by the key, reads and deletes, and refuses a key that would leave the root. Spec 28 R16: its listing, as the sweep relies on it. No database.
+/// </summary>
 public sealed class LocalFileStoreTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "rawaq-store-" + Guid.NewGuid().ToString("N"));
@@ -34,6 +36,35 @@ public sealed class LocalFileStoreTests : IDisposable
         await store.DeleteAsync(key, CancellationToken.None);
         await store.DeleteAsync(key, CancellationToken.None);
         Assert.Null(await store.OpenReadAsync(key, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Listing_leaves_out_a_write_in_progress()
+    {
+        var store = new LocalFileStore(_root);
+        await store.SaveAsync("catalog/a/1/480.webp", new byte[] { 1 }, "image/webp", CancellationToken.None);
+
+        // What a save leaves while it writes: the key's path plus a random part and .tmp, moved in place once complete.
+        await File.WriteAllBytesAsync(store.PathOf("catalog/a/1/960.webp") + "." + Guid.NewGuid().ToString("N") + ".tmp", [1, 2]);
+
+        var listed = await store.ListAsync("catalog/", CancellationToken.None);
+
+        Assert.Equal(["catalog/a/1/480.webp"], listed.Select(o => o.Key));
+        Assert.Equal(1, listed[0].Size);
+    }
+
+    [Fact]
+    public async Task Listing_a_prefix_that_ends_inside_a_name_matches_only_keys_that_start_with_it()
+    {
+        var store = new LocalFileStore(_root);
+        foreach (var key in new[] { "catalog/a/1/480.webp", "catalog/a/12/480.webp", "catalog/a/2/480.webp", "catalog/a1/480.webp", "catalog/b/1/480.webp" })
+        {
+            await store.SaveAsync(key, new byte[] { 1 }, "image/webp", CancellationToken.None);
+        }
+
+        var listed = await store.ListAsync("catalog/a/1", CancellationToken.None);
+
+        Assert.Equal(["catalog/a/1/480.webp", "catalog/a/12/480.webp"], listed.Select(o => o.Key).Order(StringComparer.Ordinal));
     }
 
     [Theory]

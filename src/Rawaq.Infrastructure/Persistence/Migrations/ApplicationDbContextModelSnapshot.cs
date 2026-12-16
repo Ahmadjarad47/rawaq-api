@@ -1008,6 +1008,170 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Media.ProductMedia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AltAr")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("alt_ar");
+
+                    b.Property<string>("AltEn")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("alt_en");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("color");
+
+                    b.Property<string>("ColorKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("door-color")
+                        .HasColumnName("color_kind");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<bool>("IsCover")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_cover");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("original_name");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<short>("SortOrder")
+                        .HasColumnType("smallint")
+                        .HasColumnName("sort_order");
+
+                    b.Property<int?>("TextureCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("texture_count");
+
+                    b.Property<string>("TintMaterial")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tint_material");
+
+                    b.Property<int?>("Triangles")
+                        .HasColumnType("integer")
+                        .HasColumnName("triangles");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_media");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_product_media_deleted")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("ColorKind", "Color")
+                        .HasDatabaseName("ix_product_media_color_kind_color");
+
+                    b.HasIndex(new[] { "ProductId", "SortOrder" }, "ix_product_media_product")
+                        .HasDatabaseName("ix_product_media_product")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.HasIndex(new[] { "ProductId" }, "ux_product_media_cover")
+                        .IsUnique()
+                        .HasDatabaseName("ux_product_media_cover")
+                        .HasFilter("is_cover AND deleted_at IS NULL");
+
+                    b.HasIndex(new[] { "ProductId" }, "ux_product_media_model")
+                        .IsUnique()
+                        .HasDatabaseName("ux_product_media_model")
+                        .HasFilter("kind = 'model' AND deleted_at IS NULL");
+
+                    b.ToTable("product_media", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_product_media_alt", "(alt_ar IS NULL OR char_length(alt_ar) <= 150) AND (alt_en IS NULL OR char_length(alt_en) <= 150)");
+
+                            t.HasCheckConstraint("ck_product_media_color", "kind = 'photo' OR color IS NULL");
+
+                            t.HasCheckConstraint("ck_product_media_color_kind", "color_kind = 'door-color'");
+
+                            t.HasCheckConstraint("ck_product_media_cover", "kind = 'photo' OR NOT is_cover");
+
+                            t.HasCheckConstraint("ck_product_media_hash", "hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_product_media_kind", "kind IN ('photo','model')");
+
+                            t.HasCheckConstraint("ck_product_media_original_name", "char_length(original_name) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_product_media_size", "size > 0");
+
+                            t.HasCheckConstraint("ck_product_media_sort_order", "sort_order BETWEEN 0 AND 99");
+
+                            t.HasCheckConstraint("ck_product_media_tint_material", "tint_material IS NULL OR (kind = 'model' AND char_length(tint_material) BETWEEN 1 AND 64)");
+                        });
+                });
+
             modelBuilder.Entity("Rawaq.Domain.Catalog.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5932,6 +6096,23 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_cost_profiles_products_product_id");
+                });
+
+            modelBuilder.Entity("Rawaq.Domain.Catalog.Media.ProductMedia", b =>
+                {
+                    b.HasOne("Rawaq.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_media_products_product_id");
+
+                    b.HasOne("Rawaq.Domain.MasterData.Lookup", null)
+                        .WithMany()
+                        .HasForeignKey("ColorKind", "Color")
+                        .HasPrincipalKey("Kind", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_product_media_lookups_color_kind_color");
                 });
 
             modelBuilder.Entity("Rawaq.Domain.Catalog.Product", b =>

@@ -8,3 +8,6 @@ Caddyfile*  text eol=lf
 # Part 26: the backup container is built on Linux from these files.
 ops/backup/Dockerfile text eol=lf
 ops/backup/crontab text eol=lf
+
+# Part 28: the MinIO init script and its policies are read inside a Linux container.
+ops/minio/* text eol=lf

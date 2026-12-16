@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Rawaq.Application.Common.Exceptions;
+using Rawaq.Domain.Catalog.Media;
 using Rawaq.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,15 @@ public sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    /// <summary>The partial unique index of one live cover per product (<c>ProductMediaConfiguration</c>).</summary>
+    private const string ProductMediaCoverIndex = "ux_product_media_cover";
+
+    /// <summary>The partial unique index of one live model per product (<c>ProductMediaConfiguration</c>).</summary>
+    private const string ProductMediaModelIndex = "ux_product_media_model";
+
+    /// <summary>Spec 28 R4: what a second model racing the first for an empty slot gets (the one-live-model index refused it).</summary>
+    private static readonly Error ModelLimit = ProductMediaErrors.LimitReached(1);
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         ProblemDetails problem = exception switch
@@ -35,6 +45,22 @@ public sealed partial class GlobalExceptionHandler(
                 Status = StatusCodes.Status412PreconditionFailed,
                 Detail = Error.StaleVersion.Description,
                 Extensions = { ["code"] = Error.StaleVersion.Code },
+            },
+
+            // Spec 28 R7: two requests made different photos of one product the cover at the same moment (the one-live-cover index refused the second).
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ProductMediaCoverIndex } } => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Detail = ProductMediaErrors.CoverConflict.Description,
+                Extensions = { ["code"] = ProductMediaErrors.CoverConflict.Code },
+            },
+
+            // Spec 28 R4: two models uploaded to one product at the same moment, neither seeing the other (the one-live-model index refused the second): the limit of one.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ProductMediaModelIndex } } => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Detail = ModelLimit.Description,
+                Extensions = { ["code"] = ModelLimit.Code, ["limit"] = 1 },
             },
 
             // Handlers check uniqueness first; this only catches two requests racing for the same code.

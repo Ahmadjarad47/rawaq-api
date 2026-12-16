@@ -51,7 +51,7 @@ internal sealed class AttachmentService(IApplicationDbContext db, IUnitOfWork un
             return AttachmentErrors.TooLarge(maxBytes);
         }
 
-        var bytes = await ReadAsync(upload.Content, maxBytes, cancellationToken);
+        var bytes = await UploadReader.ReadAsync(upload.Content, maxBytes, cancellationToken);
         if (bytes is null)
         {
             return AttachmentErrors.TooLarge(maxBytes);
@@ -144,26 +144,5 @@ internal sealed class AttachmentService(IApplicationDbContext db, IUnitOfWork un
         }
 
         return (image.Content, image.ContentType, image.Width, image.Height, image.Thumbnail);
-    }
-
-    /// <summary>The whole content, or null when it is longer than <paramref name="max"/> (read at most one byte past it).</summary>
-    private static async Task<byte[]?> ReadAsync(Stream content, long max, CancellationToken ct)
-    {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        long total = 0;
-        int read;
-        while ((read = await content.ReadAsync(chunk, ct)) > 0)
-        {
-            total += read;
-            if (total > max)
-            {
-                return null;
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        return buffer.ToArray();
     }
 }

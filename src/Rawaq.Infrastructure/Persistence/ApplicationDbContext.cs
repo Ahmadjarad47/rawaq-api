@@ -4,6 +4,7 @@ using Rawaq.Domain.Analytics;
 using Rawaq.Domain.Assistant;
 using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Catalog;
+using Rawaq.Domain.Catalog.Media;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Inventory;
 using Rawaq.Domain.Messaging;
@@ -62,6 +63,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CostProfile> CostProfiles => Set<CostProfile>();
 
     public DbSet<Bom> Boms => Set<Bom>();
+
+    public DbSet<ProductMedia> ProductMedia => Set<ProductMedia>();
 
     public DbSet<Quote> Quotes => Set<Quote>();
 

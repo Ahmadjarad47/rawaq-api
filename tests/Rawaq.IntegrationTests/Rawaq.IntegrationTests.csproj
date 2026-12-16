@@ -29,6 +29,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Part 28: the GLB test builder of the domain tests, shared rather than copied. -->
+    <Compile Include="..\Rawaq.Domain.UnitTests\Catalog\GlbBuilder.cs" Link="Catalog\Media\GlbBuilder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Rawaq.Api\Rawaq.Api.csproj" />
   </ItemGroup>
 </Project>

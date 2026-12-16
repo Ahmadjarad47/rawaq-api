@@ -1,5 +1,6 @@
 using Rawaq.Application.Abstractions.Events;
 using Rawaq.Domain.Catalog;
+using Rawaq.Domain.Catalog.Media;
 
 namespace Rawaq.Infrastructure.Catalog;
 
@@ -17,5 +18,8 @@ public sealed class CatalogChangeMap : ChangeMap
         Map<Product>("products", e => e.Id, _ => ["public-catalog", "reports", "cost-profiles", "boms", "eta"]);
         Map<CostProfile>("cost-profiles", e => e.Id, _ => ["reports", "profit"]);
         Map<Bom>("boms", e => e.Id, _ => ["cost-profiles", "eta"]);
+
+        // Part 28 (section 6): a media change is a change of its product (topic and id), but it never touches the product row or its version (section 2.1).
+        Map<ProductMedia>("products", m => m.ProductId, _ => ["public-catalog"]);
     }
 }

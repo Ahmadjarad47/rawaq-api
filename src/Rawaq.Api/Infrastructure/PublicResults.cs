@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using Microsoft.Net.Http.Headers;
 using Rawaq.Domain.Common;
 
 namespace Rawaq.Api.Infrastructure;
@@ -33,9 +32,7 @@ public static class PublicResults
         http.Response.Headers.ETag = etag;
         http.Response.Headers.CacheControl = cacheControl;
 
-        if (http.Request.Headers.IfNoneMatch.ToString() is { Length: > 0 } header
-            && EntityTagHeaderValue.TryParseList(header.Split(','), out var tags)
-            && tags.Any(t => t.Tag == etag || t.Tag == "*"))
+        if (http.Request.IfNoneMatchHits(etag))
         {
             return Results.StatusCode(StatusCodes.Status304NotModified);
         }
