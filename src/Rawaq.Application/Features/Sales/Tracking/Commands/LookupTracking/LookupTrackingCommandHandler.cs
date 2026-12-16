@@ -44,7 +44,7 @@ internal sealed class LookupTrackingCommandHandler(IApplicationDbContext db) : I
         return token is null ? TrackingErrors.NotFound : new TrackingLookupResponse(token);
     }
 
-    /// <summary>Quote tracking: the key of a quote typed by its number with the phone it was sent with. A converted quote answers with its order's key (the same one unless the office made a new link).</summary>
+    /// <summary>Quote tracking: the key of a quote typed by its number with the phone it was sent with. A converted quote answers with its order's key (the same one unless the office made a new link), only while the phone is the order customer's.</summary>
     private async Task<string?> QuoteTokenAsync(string quoteNo, List<string> candidates, CancellationToken cancellationToken)
     {
         var quote = await db.Quotes.AsNoTracking()
@@ -61,6 +61,11 @@ internal sealed class LookupTrackingCommandHandler(IApplicationDbContext db) : I
             return quote.TrackingToken;
         }
 
-        return await db.Orders.AsNoTracking().Where(o => o.Id == quote.OrderId).Select(o => o.TrackingToken).FirstOrDefaultAsync(cancellationToken);
+        // The order may have moved to another customer since: like the order-number lookup, the phone must be its customer's now.
+        return await (from o in db.Orders.AsNoTracking()
+                      where o.Id == quote.OrderId
+                      join c in db.Customers.AsNoTracking() on o.CustomerId equals c.Id
+                      where candidates.Contains(EF.Property<string>(c, "PhoneDigits"))
+                      select o.TrackingToken).FirstOrDefaultAsync(cancellationToken);
     }
 }

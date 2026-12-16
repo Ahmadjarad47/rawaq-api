@@ -224,10 +224,34 @@ public sealed class QuoteFollowUpTests
             [new QuoteLineDraft(Guid.NewGuid(), "باب", "Door", "WPVC", "plain", "white", 90, 210, 1, 64m, [])], Now).Value;
         quote.Convert(Guid.NewGuid(), Now);
 
-        quote.ReleaseOrder(Now);
+        quote.ReleaseOrder(Now, quote.TrackingToken);
 
         Assert.Equal(QuoteStatus.Contacted, quote.Status);
         Assert.Null(quote.FollowUpAt);
         Assert.True(quote.IsOpen);
+    }
+
+    [Fact]
+    public void A_released_quote_takes_the_orders_current_tracking_key_so_a_regenerated_or_revoked_link_does_not_come_back()
+    {
+        Quote NewConverted()
+        {
+            var made = Quote.Create(
+                "Q-0004", new QuoteDraft("زبون", "+965 9955 1234", null, null, null, QuoteSource.Configurator, null),
+                [new QuoteLineDraft(Guid.NewGuid(), "باب", "Door", "WPVC", "plain", "white", 90, 210, 1, 64m, [])], Now).Value;
+            made.Convert(Guid.NewGuid(), Now);
+            return made;
+        }
+
+        var regenerated = NewConverted();
+        var original = regenerated.TrackingToken;
+        var fresh = Order.NewTrackingToken();
+        regenerated.ReleaseOrder(Now, fresh);
+        Assert.Equal(fresh, regenerated.TrackingToken);
+        Assert.NotEqual(original, regenerated.TrackingToken);
+
+        var revoked = NewConverted();
+        revoked.ReleaseOrder(Now, null);
+        Assert.Null(revoked.TrackingToken);
     }
 }

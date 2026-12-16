@@ -44,7 +44,7 @@ internal sealed class DeleteOrderCommandHandler(
 
         // An order that came from a quote lets that quote go back to contacted in the same save.
         var quote = await db.Quotes.FirstOrDefaultAsync(q => q.OrderId == order.Id, cancellationToken);
-        quote?.ReleaseOrder(clock.UtcNow);
+        quote?.ReleaseOrder(clock.UtcNow, order.TrackingToken);
 
         db.Orders.Remove(order);
         await db.TouchProjectAsync(order.ProjectId, clock.UtcNow, cancellationToken);
