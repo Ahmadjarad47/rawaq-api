@@ -27,9 +27,20 @@ public static partial class TrackingRules
         return OrderNoShape().IsMatch(no) ? no : null;
     }
 
+    /// <summary>Part 27 addendum: a quote number as typed (<c>Q-0002</c>, <c>q 0002</c>, <c>Q0002</c>), cleaned to <c>Q-NNNN</c> (four digits or more). Null when it is not one.</summary>
+    public static string? NormalizeQuoteNo(string? typed)
+    {
+        var no = string.Concat((typed ?? string.Empty).Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
+        var match = QuoteNoShape().Match(no);
+        return match.Success ? "Q-" + match.Groups[1].Value : null;
+    }
+
     /// <summary>Part 27 R10: a phone the lookup can match has at least eight digits.</summary>
     public static bool IsLookupPhone(string? phone) => (phone ?? string.Empty).Count(char.IsAsciiDigit) >= MinPhoneDigits;
 
     [GeneratedRegex(@"^ORD-\d{4}-\d{5,}$")]
     private static partial Regex OrderNoShape();
+
+    [GeneratedRegex(@"^Q-?(\d{4,})$")]
+    private static partial Regex QuoteNoShape();
 }

@@ -5700,6 +5700,12 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("total");
 
+                    b.Property<string>("TrackingToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("tracking_token")
+                        .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -5741,6 +5747,11 @@ namespace Rawaq.Infrastructure.Persistence.Migrations
                     b.HasIndex("SurveyId")
                         .HasDatabaseName("ix_quotes_survey")
                         .HasFilter("survey_id IS NOT NULL");
+
+                    b.HasIndex("TrackingToken")
+                        .IsUnique()
+                        .HasDatabaseName("ux_quotes_tracking_token")
+                        .HasFilter("tracking_token IS NOT NULL");
 
                     b.HasIndex("ValidUntil")
                         .HasDatabaseName("ix_quotes_valid_until")

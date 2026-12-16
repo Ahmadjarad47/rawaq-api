@@ -101,6 +101,12 @@ internal sealed class ConvertQuoteCommandHandler(
             return order.Error;
         }
 
+        // Quote tracking: the order keeps the link the customer got when the request was sent.
+        if (quote.TrackingToken is { } trackingToken)
+        {
+            order.Value.AdoptTrackingToken(trackingToken);
+        }
+
         var wasExpired = quote.IsExpired(today);
         if (quote.Convert(order.Value.Id, now) is { IsFailure: true } refused)
         {

@@ -79,6 +79,18 @@ public sealed class TrackingTests
     public void The_lookup_cleans_the_order_number(string? typed, string? expected) => Assert.Equal(expected, TrackingRules.NormalizeOrderNo(typed));
 
     [Theory]
+    [InlineData("Q-0002", "Q-0002")]
+    [InlineData("q-0002", "Q-0002")]
+    [InlineData(" Q 0002 ", "Q-0002")]
+    [InlineData("Q0002", "Q-0002")]
+    [InlineData("Q-12345", "Q-12345")]
+    [InlineData("Q-002", null)]
+    [InlineData("ORD-2026-00042", null)]
+    [InlineData("0002", null)]
+    [InlineData(null, null)]
+    public void The_lookup_cleans_the_quote_number(string? typed, string? expected) => Assert.Equal(expected, TrackingRules.NormalizeQuoteNo(typed));
+
+    [Theory]
     [InlineData("أحمد محمد العلي", "أحمد")]
     [InlineData("  شركة   الخليج ", "شركة")]
     [InlineData("", "")]

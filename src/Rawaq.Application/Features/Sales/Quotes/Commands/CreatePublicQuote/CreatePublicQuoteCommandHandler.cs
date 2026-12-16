@@ -4,6 +4,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Sales.Quotes.Common;
+using Rawaq.Application.Features.Sales.Tracking.Common;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Crm;
 using Rawaq.Domain.Sales;
@@ -17,6 +18,7 @@ internal sealed partial class CreatePublicQuoteCommandHandler(
     IApplicationDbContext db,
     IActivityLog activity,
     IClock clock,
+    TrackingMessenger tracking,
     ILogger<CreatePublicQuoteCommandHandler> logger) : ICommandHandler<CreatePublicQuoteCommand, PublicQuoteResponse>
 {
     private const decimal ClientTotalTolerance = 0.0005m;
@@ -54,6 +56,9 @@ internal sealed partial class CreatePublicQuoteCommandHandler(
 
         db.Quotes.Add(quote);
         activity.Write(ActivityKind.Quote, ActivityTexts.QuoteReceived(quote.No, quote.CustomerName), new ActivitySubject("quotes", quote.Id, quote.No));
+
+        // Part 27 addendum: the customer gets the reference number and the tracking link (e-mail when possible), in the same save.
+        await tracking.QueueQuoteReceivedAsync(quote, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return quote.ToPublicResponse();
     }
