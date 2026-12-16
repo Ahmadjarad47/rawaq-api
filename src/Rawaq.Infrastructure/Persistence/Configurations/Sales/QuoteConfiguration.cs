@@ -48,6 +48,7 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         builder.Property(q => q.LostReason).HasMaxLength(LookupCode.MaxLength);
         builder.Property(q => q.LostNote).HasMaxLength(Quote.NoteMaxLength);
         builder.Property(q => q.RemindersSent).HasDefaultValue((short)0);
+        builder.Property(q => q.TrackingToken).HasMaxLength(32).ExcludeFromAudit();
 
         builder.Property<string>("PhoneDigits").HasColumnName("phone_digits")
             .HasComputedColumnSql("regexp_replace(phone, '[^0-9]', '', 'g')", stored: true)
@@ -69,5 +70,6 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         builder.HasIndex(q => q.SurveyId).HasFilter("survey_id IS NOT NULL").HasDatabaseName("ix_quotes_survey");
         builder.HasIndex(q => q.FollowUpAt).HasFilter("status IN ('new','contacted')").HasDatabaseName("ix_quotes_follow_up");
         builder.HasIndex(q => q.ValidUntil).HasFilter("status IN ('new','contacted')").HasDatabaseName("ix_quotes_valid_until");
+        builder.HasIndex(q => q.TrackingToken).IsUnique().HasFilter("tracking_token IS NOT NULL").HasDatabaseName("ux_quotes_tracking_token");
     }
 }

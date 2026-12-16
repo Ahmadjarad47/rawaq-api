@@ -244,7 +244,21 @@ public sealed class PublicQuoteTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("quotes", change.Json.GetProperty("topic").GetString());
         Assert.Equal("created", change.Json.GetProperty("action").GetString());
         Assert.Equal(quote.GetProperty("id").GetString(), change.Json.GetProperty("id").GetString());
-        await Assert.ThrowsAsync<TimeoutException>(() => otherStream.NextOfTypeAsync("change", TimeSpan.FromMilliseconds(800)));
+
+        // Part 27 addendum: the "request received" message is a `messages` change, which customers.view may see; the quote itself stays hidden.
+        var otherTopics = new List<string>();
+        try
+        {
+            while (true)
+            {
+                otherTopics.Add((await otherStream.NextOfTypeAsync("change", TimeSpan.FromMilliseconds(800))).Json.GetProperty("topic").GetString()!);
+            }
+        }
+        catch (TimeoutException)
+        {
+        }
+
+        Assert.DoesNotContain("quotes", otherTopics);
     }
 
     [Fact]

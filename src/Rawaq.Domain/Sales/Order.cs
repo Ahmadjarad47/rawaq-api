@@ -406,6 +406,9 @@ public sealed class Order : AuditableEntity
     /// <summary>Part 27: a fresh tracking token (a random GUID without dashes).</summary>
     public static string NewTrackingToken() => Guid.NewGuid().ToString("N");
 
+    /// <summary>Quote tracking: an order made from a quote keeps the quote's tracking key, so the customer's link goes on to the order. Only for an order not saved yet.</summary>
+    public void AdoptTrackingToken(string token) => TrackingToken = token;
+
     /// <summary>Part 27 R19: a new tracking link; the old one stops at once. The root is touched so the version, the audit and the events follow.</summary>
     public void RegenerateTracking(DateTimeOffset at, Guid? by)
     {

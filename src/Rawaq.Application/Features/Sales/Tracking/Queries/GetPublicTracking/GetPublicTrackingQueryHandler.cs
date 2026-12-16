@@ -32,7 +32,9 @@ internal sealed class GetPublicTrackingQueryHandler(IApplicationDbContext db, IC
             .FirstOrDefaultAsync(cancellationToken);
         if (order is null)
         {
-            return TrackingErrors.NotFound;
+            // Quote tracking: a request sales has not turned into an order yet has its own page.
+            var quotePage = await QuoteTrackingPage.FindAsync(db, token, cancellationToken);
+            return quotePage is null ? TrackingErrors.NotFound : quotePage;
         }
 
         var orderId = order.Id;

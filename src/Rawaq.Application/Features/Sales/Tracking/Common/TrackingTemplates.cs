@@ -11,6 +11,9 @@ internal sealed class TrackingTemplates : IMessageTemplateSource
     public const string Installation = "tracking-installation";
     public const string Installed = "tracking-installed";
 
+    /// <summary>Part 27 addendum: the message a customer gets when a quote request arrives from the site (the reference number and the tracking link); e-mail when possible.</summary>
+    public const string QuoteReceived = "tracking-quote-received";
+
     /// <summary>Every tracking template starts with this (the order page lists the tracking messages by it).</summary>
     public const string Prefix = "tracking-";
 
@@ -51,5 +54,13 @@ internal sealed class TrackingTemplates : IMessageTemplateSource
                 "أهلاً {customerName}، تمّ تركيب أبواب طلبك {orderNo}. الضمان وطلب الصيانة من هنا: {link}. شكراً لثقتك بـ {companyName}.",
                 "Hello {customerName}, the doors of your order {orderNo} are installed. Warranty and service requests here: {link}. Thank you for choosing {companyName}."),
             ["customerName", "orderNo", "link", "companyName"]),
+        new(
+            QuoteReceived, 27,
+            new LocalizedText("استلام طلب من الموقع", "Request received"),
+            new LocalizedText(
+                "أهلاً {customerName}، استلمنا طلبك رقم {quoteNo} في {companyName}. سيتواصل معك فريق المبيعات لتأكيد العرض، وتقدر تتابع طلبك خطوة بخطوة من هنا: {link}",
+                "Hello {customerName}, we received your request {quoteNo} at {companyName}. Our sales team will contact you to confirm the offer, and you can follow your order step by step here: {link}"),
+            ["customerName", "quoteNo", "link", "companyName"],
+            new LocalizedText("استلمنا طلبك {quoteNo} — {companyName}", "We received your request {quoteNo} — {companyName}")),
     ];
 }

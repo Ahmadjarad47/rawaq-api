@@ -53,6 +53,12 @@ public sealed class Quote : AuditableEntity
 
     public Guid? OrderId { get; private set; }
 
+    /// <summary>
+    /// Quote tracking (part 27 addendum): the secret key of the public tracking page from the moment the request is sent (32 lower-case hex characters). The order made from the quote takes the same key,
+    /// so the link the customer already has goes on to the order.
+    /// </summary>
+    public string? TrackingToken { get; private set; }
+
     /// <summary>The site survey this quote came from (spec 21 R14), null for every other source.</summary>
     public Guid? SurveyId { get; private set; }
 
@@ -130,6 +136,7 @@ public sealed class Quote : AuditableEntity
             SurveyId = surveyId,
             Eta = draft.Eta,
             StatusChangedAt = now,
+            TrackingToken = Order.NewTrackingToken(),
         };
         var plan = schedule ?? QuoteSchedule.Default(now);
         quote.ValidUntil = plan.ValidUntil;

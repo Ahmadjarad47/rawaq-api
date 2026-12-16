@@ -70,5 +70,6 @@ internal static class QuoteMapping
             l.Qty,
             l.UnitPrice,
             [.. l.Accessories.OrderBy(a => a.Code, StringComparer.Ordinal).Select(a => new PublicQuoteAccessoryResponse(a.Code, a.Price))],
-            l.LineTotal))]);
+            l.LineTotal))],
+        q.TrackingToken);
 }
