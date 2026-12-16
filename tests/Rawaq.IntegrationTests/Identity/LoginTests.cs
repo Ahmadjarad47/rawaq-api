@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -148,6 +149,42 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
         var after = await IdentityApi.LoginAsync(client, "dana@rawaq.example");
         Assert.Equal(HttpStatusCode.OK, after.Response.StatusCode);
         Assert.Equal("0", await factory.ScalarAsync($"SELECT failed_logins FROM identity.users WHERE id = '{danaId}'"));
+    }
+
+    [Fact]
+    public async Task S01_3_a_stranger_who_locks_an_account_does_not_lock_out_the_real_user_on_another_client()
+    {
+        await using var host = factory.CreateHost(configure: b => b.ConfigureServices(s => s.AddTransient<IStartupFilter, TestClientIpStartupFilter>()));
+        using var client = host.CreateClient();
+        var danaId = await IdentityApi.UserIdAsync(factory, "dana@rawaq.example");
+
+        Task<HttpResponseMessage> LoginFromAsync(string ip, string password)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login") { Content = JsonContent.Create(new { email = "dana@rawaq.example", password }) };
+            request.Headers.TryAddWithoutValidation(TestClientIpStartupFilter.Header, ip);
+            return client.SendAsync(request);
+        }
+
+        for (var i = 1; i <= 5; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginFromAsync("203.0.113.66", "Wrong#Pass1")).StatusCode);
+        }
+
+        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM identity.users WHERE id = '{danaId}' AND locked_until > now()"));
+
+        // The client that failed stays locked out, even with the right password.
+        var attacker = await LoginFromAsync("203.0.113.66", ApiFactory.DemoPassword);
+        Assert.Equal(HttpStatusCode.Unauthorized, attacker.StatusCode);
+        Assert.Equal("Auth.InvalidCredentials", await IdentityApi.CodeAsync(attacker));
+
+        // Another client gets a normal check: a wrong password is still refused, and then that client is held too.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginFromAsync("198.51.100.7", "Wrong#Pass1")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginFromAsync("198.51.100.7", ApiFactory.DemoPassword)).StatusCode);
+
+        // The real user, on a client with no failures, signs in with the right password; that clears the lock.
+        var owner = await LoginFromAsync("198.51.100.8", ApiFactory.DemoPassword);
+        Assert.Equal(HttpStatusCode.OK, owner.StatusCode);
+        Assert.Equal(0, await factory.CountAsync($"SELECT count(*) FROM identity.users WHERE id = '{danaId}' AND locked_until IS NOT NULL"));
     }
 
     [Fact]
