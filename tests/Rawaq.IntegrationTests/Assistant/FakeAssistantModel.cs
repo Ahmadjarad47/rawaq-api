@@ -33,6 +33,13 @@ public sealed class FakeAssistantModel : IAssistantModel
     public void CallTools(params (string Name, object Input)[] calls) =>
         Enqueue((_, _) => Turn([new ModelTextDelta("خليني شوف.")], "خليني شوف.", calls));
 
+    /// <summary>Like <see cref="CallTools"/>, but runs <paramref name="action"/> first, while the answer is in flight (a change made mid turn).</summary>
+    public void CallToolsAfter(Func<Task> action, params (string Name, object Input)[] calls) =>
+        Enqueue((_, _) => AfterAsync(action, Turn([new ModelTextDelta("خليني شوف.")], "خليني شوف.", calls)));
+
+    /// <summary>Like <see cref="Reply"/>, but runs <paramref name="action"/> first, while the answer is in flight.</summary>
+    public void ReplyAfter(Func<Task> action, string text) => Enqueue((_, _) => AfterAsync(action, Turn([new ModelTextDelta(text)], text, null)));
+
     /// <summary>The model service fails after the first piece of text (R11).</summary>
     public void FailAfterText() => Enqueue(FailingAsync);
 
@@ -68,6 +75,15 @@ public sealed class FakeAssistantModel : IAssistantModel
             calls is null ? "end_turn" : "tool_use",
             new ModelUsage(100, 20, 60, 10),
             "fake-model");
+    }
+
+    private static async IAsyncEnumerable<ModelEvent> AfterAsync(Func<Task> action, IAsyncEnumerable<ModelEvent> turn)
+    {
+        await action();
+        await foreach (var item in turn)
+        {
+            yield return item;
+        }
     }
 
     private static async IAsyncEnumerable<ModelEvent> FailingAsync(ModelRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)

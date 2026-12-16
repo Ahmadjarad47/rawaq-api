@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Rawaq.Application.Abstractions.Assistant;
 using Rawaq.Application.Abstractions.Auditing;
+using Rawaq.Application.Abstractions.Authentication;
 using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Assistant.Conversations.Common;
@@ -52,13 +53,21 @@ internal sealed partial class AssistantTurnRunner(
         var answer = new AnswerBuilder(model.ModelName);
         StreamEvent? last = null;
         await events.WriteAsync(new StartEvent(turn.ConversationId, turn.UserMessageId, turn.AssistantMessageId), CancellationToken.None);
+
+        // R4: an answer never outlives its lock (the stale-lock window is longer than this ceiling).
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(settings.MaxTurn);
         try
         {
-            last = await LoopAsync(turn, answer, events, cancellationToken);
+            last = await LoopAsync(turn, answer, events, deadline.Token);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             answer.Status = MessageStatus.Interrupted;
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            last = answer.Fail(AssistantErrors.Upstream);
         }
         catch (AssistantModelException ex)
         {
@@ -95,7 +104,8 @@ internal sealed partial class AssistantTurnRunner(
     /// <summary>Returns the final event when the answer ended in an error, null when it completed.</summary>
     private async Task<StreamEvent?> LoopAsync(QuestionTurn turn, AnswerBuilder answer, ChannelWriter<StreamEvent> events, CancellationToken cancellationToken)
     {
-        var offered = catalog.For(turn.Access);
+        UserAccess? access = turn.Access;
+        var offered = catalog.For(access);
         var definitions = offered.Select(ToolCatalog.Definition).ToList();
         var messages = new List<ModelMessage>(turn.History);
 
@@ -151,7 +161,17 @@ internal sealed partial class AssistantTurnRunner(
                 await events.WriteAsync(new ToolEvent(use.Id, use.Name, catalog.Find(use.Name)?.Label ?? use.Name, ToolEvent.Running, null), cancellationToken);
             }
 
-            var results = await Task.WhenAll(toolUses.Select(use => ExecuteAsync(use, turn, offered, cancellationToken)));
+            // The rights may have changed since the question was accepted (suspended, a permission removed): read them again before any tool reads
+            // data. The offered definitions stay as they are (the history names those tools); a withdrawn tool is answered as not allowed.
+            access = await CurrentAccessAsync(turn.UserId, cancellationToken);
+            if (access is not { CanSignIn: true })
+            {
+                return answer.Fail(AssistantErrors.SignedOut);
+            }
+
+            offered = catalog.For(access);
+            var current = access;
+            var results = await Task.WhenAll(toolUses.Select(use => ExecuteAsync(use, turn.Today, current, offered, cancellationToken)));
             foreach (var (use, outcome, ms) in results)
             {
                 var status = outcome.Denied ? ToolEvent.Denied : outcome.IsError ? ToolEvent.Failed : ToolEvent.Done;
@@ -169,7 +189,7 @@ internal sealed partial class AssistantTurnRunner(
     }
 
     private async Task<(ToolUseBlock Use, ToolOutcome Outcome, int Ms)> ExecuteAsync(
-        ToolUseBlock use, QuestionTurn turn, IReadOnlyList<IAssistantTool> offered, CancellationToken cancellationToken)
+        ToolUseBlock use, DateOnly today, UserAccess access, IReadOnlyList<IAssistantTool> offered, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
         var tool = catalog.Find(use.Name);
@@ -181,13 +201,13 @@ internal sealed partial class AssistantTurnRunner(
         // Defence in depth (section 3): a tool that was not offered is refused even if the model names it.
         if (!offered.Contains(tool))
         {
-            return (use, ToolOutcome.NotAllowed(tool.Permissions.First(p => !turn.Access.Has(p))), 0);
+            return (use, ToolOutcome.NotAllowed(tool.Permissions.First(p => !access.Has(p))), 0);
         }
 
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            var context = new AssistantToolContext(turn.Today, turn.Access, scope.ServiceProvider.GetRequiredService<ISender>());
+            var context = new AssistantToolContext(today, access, scope.ServiceProvider.GetRequiredService<ISender>());
             var outcome = await tool.ExecuteAsync(use.Input, context, cancellationToken);
             return (use, outcome, (int)watch.ElapsedMilliseconds);
         }
@@ -213,16 +233,17 @@ internal sealed partial class AssistantTurnRunner(
         var audit = scope.ServiceProvider.GetRequiredService<IAuditTrail>();
         var now = clock.UtcNow;
 
+        // A chat deleted meanwhile gets no answer row, but the audit row of the data the tools read is written all the same (and it keeps
+        // counting towards the daily quota, R7).
         var conversation = await db.Conversations.FirstOrDefaultAsync(c => c.Id == turn.ConversationId, CancellationToken.None);
-        if (conversation is null)
+        if (conversation is not null)
         {
-            return;
+            conversation.Finish(now);
+            db.ConversationMessages.Add(ConversationMessage.Answer(turn.AssistantMessageId, turn.ConversationId, turn.Number, answer.ToDraft(), now));
         }
 
-        conversation.Finish(now);
-        db.ConversationMessages.Add(ConversationMessage.Answer(turn.AssistantMessageId, turn.ConversationId, turn.Number, answer.ToDraft(), now));
         audit.Data(
-            "assistant.ask",
+            AssistantQuota.AskAuditAction,
             "assistant.messages",
             turn.AssistantMessageId,
             string.Create(
@@ -232,6 +253,13 @@ internal sealed partial class AssistantTurnRunner(
             turn.UserId,
             turn.UserName);
         await unitOfWork.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>The user's rights now (the access cache is evicted the moment the user, their role or their exceptions change).</summary>
+    private async Task<UserAccess?> CurrentAccessAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IAccessService>().GetAsync(userId, cancellationToken);
     }
 
     private string Cut(string content) =>

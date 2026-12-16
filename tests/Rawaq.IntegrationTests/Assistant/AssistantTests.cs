@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Rawaq.Application.Abstractions.Caching;
 using Rawaq.Application.Abstractions.Assistant;
 using Rawaq.Application.Features.Assistant.Questions.Common;
 using Rawaq.Infrastructure.Seeding;
@@ -464,6 +466,119 @@ public sealed class AssistantTests(ApiFactory factory) : IAsyncLifetime
         delete.Headers.TryAddWithoutValidation("If-Match", renamed.Headers.ETag!.Tag);
         Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(delete)).StatusCode);
         Assert.Equal(0, await factory.CountAsync($"SELECT count(*) FROM assistant.messages WHERE conversation_id = '{id}'"));
+    }
+
+    /// <summary>Takes a permission away from the probe user's role and evicts their cached rights, as a real role or exception change does.</summary>
+    private async Task RemovePermissionAsync(WebApplicationFactory<Program> host, Guid userId, string permission)
+    {
+        await factory.ExecuteAsync($"DELETE FROM identity.role_permissions WHERE perm = '{permission}' AND role_id = (SELECT role_id FROM identity.users WHERE id = '{userId}')");
+        await host.Services.GetRequiredService<ICacheService>().RemoveByTagAsync($"users:{userId}");
+    }
+
+    [Fact]
+    public async Task R7_deleting_a_chat_does_not_give_its_questions_back_to_the_daily_quota()
+    {
+        var host = Host(("Assistant:DailyQuestionsPerUser", "1"));
+        var (_, client) = User(factory, host);
+        var first = await NewConversationAsync(client);
+        await AskAsync(client, IdOf(first), "أول سؤال");
+        var etag = (await client.GetAsync($"{Base}/conversations/{IdOf(first)}")).Headers.ETag!.Tag;
+        var delete = new HttpRequestMessage(HttpMethod.Delete, $"{Base}/conversations/{IdOf(first)}");
+        delete.Headers.TryAddWithoutValidation("If-Match", etag);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(delete)).StatusCode);
+
+        var second = await NewConversationAsync(client);
+        var over = await PostQuestionAsync(client, IdOf(second), "تاني سؤال");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, over.StatusCode);
+        Assert.Equal("Assistant.DailyLimit", await CodeOf(over));
+        Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>($"{Base}/status")).GetProperty("limits").GetProperty("usedToday").GetInt32());
+    }
+
+    [Fact]
+    public async Task R4_a_chat_deleted_while_its_answer_runs_still_gets_the_audit_row_and_a_lock_is_not_stale_after_five_minutes()
+    {
+        var host = Host();
+        var (userId, client) = User(factory, host, "dashboard.view");
+        var conversation = await NewConversationAsync(client);
+        var id = IdOf(conversation);
+        _model.CallTools(("get_dashboard_snapshot", new { }));
+        _model.ReplyAfter(() => factory.ExecuteAsync($"DELETE FROM assistant.conversations WHERE id = '{id}'"), "تمام.");
+
+        await AskAsync(client, id, "شو الوضع؟");
+
+        Assert.Contains("get_dashboard_snapshot", await factory.ScalarAsync($"SELECT details FROM public.audit_log WHERE action = 'assistant.ask' AND actor_id = '{userId}'"), StringComparison.Ordinal);
+
+        // The default ceiling of one answer is 10 minutes, so a 6-minute-old lock still belongs to a running answer.
+        var busy = await NewConversationAsync(client);
+        await factory.ExecuteAsync($"UPDATE assistant.conversations SET in_flight_since = now() - interval '6 minutes' WHERE id = '{IdOf(busy)}'");
+        var etag = (await client.GetAsync($"{Base}/conversations/{IdOf(busy)}")).Headers.ETag!.Tag;
+        var delete = new HttpRequestMessage(HttpMethod.Delete, $"{Base}/conversations/{IdOf(busy)}");
+        delete.Headers.TryAddWithoutValidation("If-Match", etag);
+        var refused = await client.SendAsync(delete);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("Assistant.Busy", await CodeOf(refused));
+    }
+
+    [Fact]
+    public async Task A_permission_removed_while_an_answer_runs_applies_to_the_tool_calls_that_follow()
+    {
+        var host = Host();
+        var (userId, client) = User(factory, host, "dashboard.view");
+        var conversation = await NewConversationAsync(client);
+        _model.CallToolsAfter(() => RemovePermissionAsync(host, userId, "dashboard.view"), ("get_dashboard_snapshot", new { }));
+        _model.Reply("ما فيني.");
+
+        var events = await AskAsync(client, IdOf(conversation), "شو الوضع؟");
+
+        Assert.Equal("denied", events.Last(e => e.Name == "tool").Data.GetProperty("status").GetString());
+        var result = Assert.Single(ToolResults(_model.RequestList[1]));
+        Assert.True(result.IsError);
+        Assert.Contains("dashboard.view", result.Content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_user_suspended_while_an_answer_runs_gets_no_more_tool_calls()
+    {
+        var host = Host();
+        var (userId, client) = User(factory, host, "dashboard.view");
+        var conversation = await NewConversationAsync(client);
+        _model.CallToolsAfter(
+            async () =>
+            {
+                await factory.ExecuteAsync($"UPDATE identity.users SET status = 'suspended' WHERE id = '{userId}'");
+                await host.Services.GetRequiredService<ICacheService>().RemoveByTagAsync($"users:{userId}");
+            },
+            ("get_dashboard_snapshot", new { }));
+
+        var events = await AskAsync(client, IdOf(conversation), "شو الوضع؟");
+
+        Assert.Equal("error", events[^1].Name);
+        Assert.DoesNotContain(events, e => e.Name == "tool" && e.Data.GetProperty("status").GetString() == "done");
+        Assert.Single(_model.RequestList);
+    }
+
+    [Fact]
+    public async Task A_stored_tool_result_is_not_replayed_once_the_user_lost_its_permission()
+    {
+        await factory.ResetOrdersAsync();
+        var host = Host();
+        var (userId, client) = User(factory, host, "dashboard.view");
+        var conversation = await NewConversationAsync(client);
+        _model.CallTools(("get_dashboard_snapshot", new { }));
+        _model.Reply("أول جواب.");
+        await AskAsync(client, IdOf(conversation), "أول سؤال");
+        var stored = Assert.Single(ToolResults(_model.RequestList[1]));
+        Assert.NotEqual(ToolCatalog.WithdrawnResult, stored.Content);
+
+        await RemovePermissionAsync(host, userId, "dashboard.view");
+        _model.Reply("تاني جواب.");
+        await AskAsync(client, IdOf(conversation), "تاني سؤال");
+
+        var replayed = Assert.Single(_model.RequestList[2].Messages.SelectMany(m => m.Content.OfType<ToolResultBlock>()));
+        Assert.Equal(stored.ToolUseId, replayed.ToolUseId);
+        Assert.Equal(ToolCatalog.WithdrawnResult, replayed.Content);
+        Assert.True(replayed.IsError);
     }
 
     [Fact]
