@@ -16,7 +16,8 @@ namespace Rawaq.Infrastructure.Seeding;
 /// surveys, <c>SRV-year-00001..00004</c>: a draft with an opening outside the size limits, a submitted one ready to convert (6 openings, 4 of them identical), a big submitted one with 14 different groups (to try the
 /// split into two quotes) and a converted one with its quote. Needs the catalog, customers, sales and operations seeds first.
 /// </summary>
-public sealed class SurveySeeder(ApplicationDbContext db, IDbLocks locks, IClock clock, IConfiguration configuration, IHostEnvironment environment)
+public sealed class SurveySeeder(
+    ApplicationDbContext db, IDbLocks locks, INumberAllocator numbers, IClock clock, IConfiguration configuration, IHostEnvironment environment)
 {
     private const string SeedLock = "surveys:seed";
 
@@ -126,7 +127,7 @@ public sealed class SurveySeeder(ApplicationDbContext db, IDbLocks locks, IClock
             convertedProduct.Id, convertedProduct.Name, convertedProduct.NameEn, convertedProduct.Type, convertedProduct.Family, line2.Color!, 90, 210, 1,
             QuotePricing.ScaledUnitPrice(convertedProduct.Price, 90, 210, convertedProduct.Width, convertedProduct.Height), []);
         var quote = Quote.Create(
-            "Q-0003", new QuoteDraft(converted.ContactName, converted.Phone, null, converted.City, "من القياس " + converted.No, QuoteSource.Survey, null), [quoteLine, quoteLine2], now.AddDays(-4), converted.Id).Value;
+            await FreeQuoteNoAsync(cancellationToken), new QuoteDraft(converted.ContactName, converted.Phone, null, converted.City, "من القياس " + converted.No, QuoteSource.Survey, null), [quoteLine, quoteLine2], now.AddDays(-4), converted.Id).Value;
         Require(converted.Submit(new Rawaq.Domain.MasterData.SizeLimits(30, 1000, 30, 1000), now.AddDays(-5)), "survey 4");
         Require(converted.MarkConverted(now.AddDays(-4)), "survey 4 convert");
 
@@ -141,6 +142,21 @@ public sealed class SurveySeeder(ApplicationDbContext db, IDbLocks locks, IClock
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO numbering.counters (scope, year, value) VALUES ('quote', 0, 3) ON CONFLICT (scope, year) DO UPDATE SET value = GREATEST(numbering.counters.value, 3)",
             cancellationToken);
+    }
+
+    /// <summary>
+    /// <c>Q-0003</c> on a fresh database (what the other demo quotes leave free). A database that already holds quotes (the surveys table was emptied, or real
+    /// quotes were made first) gets the next free number of the quote sequence instead, so a re-seed never collides with <c>ix_quotes_no</c>.
+    /// </summary>
+    private async Task<string> FreeQuoteNoAsync(CancellationToken cancellationToken)
+    {
+        var no = Quote.FormatNo(3);
+        while (await db.Quotes.AnyAsync(q => q.No == no, cancellationToken))
+        {
+            no = Quote.FormatNo(await numbers.NextAsync("quote", 0, cancellationToken));
+        }
+
+        return no;
     }
 
     private static void Require(Result result, string what)

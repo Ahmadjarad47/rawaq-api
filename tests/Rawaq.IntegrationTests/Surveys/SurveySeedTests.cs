@@ -44,6 +44,22 @@ public sealed class SurveySeedTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(SurveysApi.No(5), await NextNumberAsync(owner));
     }
 
+    [Fact]
+    public async Task The_seed_runs_on_a_database_whose_surveys_were_emptied_but_whose_quote_Q_0003_stayed()
+    {
+        await factory.Services.SeedSurveysAsync();
+        await factory.ExecuteAsync("DELETE FROM operations.surveys;");
+        Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM sales.quotes WHERE no = 'Q-0003'"));
+
+        await factory.Services.SeedSurveysAsync();
+
+        Assert.Equal(4, await factory.CountAsync("SELECT count(*) FROM operations.surveys"));
+        Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM sales.quotes WHERE no = 'Q-0003'"));
+        var seeded = await factory.ScalarAsync($"SELECT q.no FROM sales.quotes q JOIN operations.surveys s ON s.id = q.survey_id WHERE s.no = '{SurveysApi.No(4)}'");
+        Assert.NotEqual("Q-0003", seeded);
+        Assert.StartsWith("Q-", seeded, StringComparison.Ordinal);
+    }
+
     private static async Task<string> NextNumberAsync(HttpClient owner)
     {
         var survey = await SurveysApi.CreateOkAsync(owner, SurveysApi.Body());
