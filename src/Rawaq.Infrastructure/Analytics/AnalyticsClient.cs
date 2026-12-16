@@ -11,9 +11,10 @@ public sealed class AnalyticsClient : IDisposable
 {
     private readonly Action<AnalyticsClient> _onDispose;
 
-    public AnalyticsClient(Guid userId, int buffer, Action<AnalyticsClient> onDispose)
+    public AnalyticsClient(Guid userId, Guid? sessionId, int buffer, Action<AnalyticsClient> onDispose)
     {
         UserId = userId;
+        SessionId = sessionId;
         _onDispose = onDispose;
         Channel = System.Threading.Channels.Channel.CreateBounded<AnalyticsFrame>(new BoundedChannelOptions(buffer)
         {
@@ -23,6 +24,9 @@ public sealed class AnalyticsClient : IDisposable
     }
 
     public Guid UserId { get; }
+
+    /// <summary>The session the stream was opened under (a revoked session closes it).</summary>
+    public Guid? SessionId { get; }
 
     public DateTimeOffset ConnectedAt { get; } = DateTimeOffset.UtcNow;
 

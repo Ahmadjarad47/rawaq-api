@@ -311,6 +311,30 @@ public sealed class AnalyticsStreamTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Revoking_a_session_closes_its_open_analytics_stream_and_leaves_other_users_streams_open()
+    {
+        using var owner = await OwnerAsync();
+        using var fahad = await factory.SignedInClientAsync("fahad@rawaq.example");
+        var sessionId = (await IdentityApi.JsonAsync(await fahad.GetAsync("/api/v1/auth/me"))).GetProperty("sessionId").GetGuid();
+        await using var victim = await ConnectAsync(fahad);
+        await using var bystander = await ConnectAsync(owner);
+        await SnapshotAsync(victim);
+        await SnapshotAsync(bystander);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/v1/sessions/{sessionId}")).StatusCode);
+        await factory.DrainOutboxAsync();
+
+        await Assert.ThrowsAsync<EndOfStreamException>(async () =>
+        {
+            while (true)
+            {
+                await victim.NextAsync(TimeSpan.FromSeconds(5));
+            }
+        });
+        Assert.Equal("pulse", (await bystander.NextOfTypeAsync("pulse", TimeSpan.FromSeconds(5))).Event);
+    }
+
+    [Fact]
     public async Task R17_a_fourth_stream_of_one_user_closes_the_oldest()
     {
         using var owner = await OwnerAsync();

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Rawaq.Application.Abstractions.Authentication;
 using Rawaq.Application.Abstractions.Events;
+using Rawaq.Infrastructure.Analytics;
 using Rawaq.Infrastructure.Caching;
 using Rawaq.Infrastructure.Outbox;
 using StackExchange.Redis;
@@ -17,6 +18,7 @@ public sealed partial class EventStreamBroker(
     EventStreamConnection streamConnection,
     IConnectionMultiplexer redis,
     IPermissionResolver permissions,
+    AnalyticsBroker analytics,
     IOptions<EventsOptions> options,
     ILogger<EventStreamBroker> logger) : BackgroundService
 {
@@ -191,6 +193,12 @@ public sealed partial class EventStreamBroker(
 
     private async Task DispatchAsync(List<StreamEvent> events, CancellationToken cancellationToken)
     {
+        // A revoked session also ends that user's live analytics streams on this instance, whether or not it has an event stream.
+        foreach (var revoked in events.Where(e => e.Type == OutboxTypes.SessionRevoked && e.TargetUserId is not null))
+        {
+            analytics.CloseSessions(revoked.TargetUserId!.Value, sessionId => RevokesSession(revoked, sessionId));
+        }
+
         ClientSubscription[] clients;
         lock (_gate)
         {
@@ -220,7 +228,7 @@ public sealed partial class EventStreamBroker(
                 }
 
                 client.Channel.Writer.TryWrite(streamEvent);
-                if (streamEvent.Type == OutboxTypes.SessionRevoked && RevokesSession(streamEvent, client))
+                if (streamEvent.Type == OutboxTypes.SessionRevoked && RevokesSession(streamEvent, client.SessionId))
                 {
                     // Close after the revocation notice has been written; the reader drains it first.
                     client.Channel.Writer.TryComplete();
@@ -229,7 +237,7 @@ public sealed partial class EventStreamBroker(
         }
     }
 
-    private static bool RevokesSession(StreamEvent streamEvent, ClientSubscription client)
+    private static bool RevokesSession(StreamEvent streamEvent, Guid? sessionId)
     {
         if (streamEvent.Data is null)
         {
@@ -241,7 +249,7 @@ public sealed partial class EventStreamBroker(
             using var document = System.Text.Json.JsonDocument.Parse(streamEvent.Data);
             return !document.RootElement.TryGetProperty("sessionId", out var session)
                 || session.ValueKind == System.Text.Json.JsonValueKind.Null
-                || (Guid.TryParse(session.GetString(), out var id) && id == client.SessionId);
+                || (Guid.TryParse(session.GetString(), out var id) && id == sessionId);
         }
         catch (System.Text.Json.JsonException)
         {

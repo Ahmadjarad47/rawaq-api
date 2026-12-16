@@ -30,7 +30,7 @@ internal sealed class OpenStreamEndpoint : IEndpoint
                     return IdentityErrors.Forbidden.ToProblem();
                 }
 
-                var client = broker.Subscribe(redeemed.Value.UserId);
+                var client = broker.Subscribe(redeemed.Value.UserId, redeemed.Value.SessionId);
                 if (client is null)
                 {
                     return Results.Problem(

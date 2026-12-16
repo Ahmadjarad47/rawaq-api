@@ -115,6 +115,35 @@ public sealed class SessionTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task S01_7_a_stream_ticket_issued_before_the_session_was_revoked_or_the_user_suspended_opens_no_stream()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        using var fahad = await factory.SignedInClientAsync("fahad@rawaq.example");
+        var sessionId = (await IdentityApi.JsonAsync(await fahad.GetAsync("/api/v1/auth/me"))).GetProperty("sessionId").GetGuid();
+        var events = await SseClient.TicketAsync(fahad);
+        var analytics = await SseClient.TicketAsync(fahad, "analytics");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/v1/sessions/{sessionId}")).StatusCode);
+
+        using var anonymous = factory.CreateBareClient();
+        foreach (var url in new[] { $"/api/v1/events/stream?ticket={events}", $"/api/v1/analytics/stream?ticket={analytics}" })
+        {
+            using var response = await anonymous.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.Equal("Sse.TicketInvalid", await IdentityApi.CodeAsync(response));
+        }
+
+        // A suspended account: its session row is revoked too, and the account check refuses on its own.
+        using var noura = await factory.SignedInClientAsync("noura@rawaq.example");
+        var ticket = await SseClient.TicketAsync(noura);
+        var nouraId = await IdentityApi.UserIdAsync(factory, "noura@rawaq.example");
+        var etag = await IdentityApi.EtagAsync(owner, $"/api/v1/users/{nouraId}");
+        Assert.Equal(HttpStatusCode.OK, (await IdentityApi.SendAsync(owner, HttpMethod.Post, $"/api/v1/users/{nouraId}/suspend", etag, new { reason = "x" })).StatusCode);
+        using var suspended = await anonymous.GetAsync($"/api/v1/events/stream?ticket={ticket}", HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.Unauthorized, suspended.StatusCode);
+    }
+
+    [Fact]
     public async Task S01_10_suspending_a_user_ends_their_next_request_and_closes_only_their_event_stream_with_session_revoked()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
