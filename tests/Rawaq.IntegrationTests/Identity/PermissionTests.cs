@@ -158,6 +158,43 @@ public sealed class PermissionTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task S01_13_lifting_a_deny_with_inherit_is_checked_against_the_callers_own_permissions_and_refused_on_yourself()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        var fahadId = await IdentityApi.UserIdAsync(factory, "fahad@rawaq.example");
+        var mariamId = await IdentityApi.UserIdAsync(factory, "mariam@rawaq.example");
+        await IdentityApi.SetOverrideAsync(owner, fahadId, "users.approve", "allow");
+        await IdentityApi.SetOverrideAsync(owner, fahadId, "accounting.approve", "deny");
+        await IdentityApi.SetOverrideAsync(owner, mariamId, "accounting.approve", "deny");
+        using var fahad = await factory.SignedInClientAsync("fahad@rawaq.example");
+
+        // R11: lifting the accountant's deny would hand her accounting.approve, which the manager no longer holds.
+        var etag = await IdentityApi.EtagAsync(fahad, $"/api/v1/users/{mariamId}");
+        var other = await IdentityApi.SendAsync(fahad, HttpMethod.Put, $"/api/v1/users/{mariamId}/permission-overrides", etag, new { perm = "accounting.approve", state = "inherit" });
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+        var problem = await IdentityApi.JsonAsync(other);
+        Assert.Equal("Identity.BeyondOwnPermissions", problem.GetProperty("code").GetString());
+        Assert.Equal("accounting.approve", problem.GetProperty("permissions")[0].GetString());
+
+        // R10: the manager cannot lift the owner's deny on his own account, with inherit or allow.
+        foreach (var state in new[] { "inherit", "allow" })
+        {
+            etag = await IdentityApi.EtagAsync(fahad, $"/api/v1/users/{fahadId}");
+            var self = await IdentityApi.SendAsync(fahad, HttpMethod.Put, $"/api/v1/users/{fahadId}/permission-overrides", etag, new { perm = "accounting.approve", state });
+            Assert.False(self.IsSuccessStatusCode);
+        }
+
+        Assert.DoesNotContain("accounting.approve", await PermissionsOfAsync(fahad));
+        Assert.Equal(2, await factory.CountAsync(
+            $"SELECT count(*) FROM identity.user_permission_overrides WHERE perm = 'accounting.approve' AND NOT allow AND user_id IN ('{fahadId}', '{mariamId}')"));
+
+        // Narrowing yourself is still fine.
+        etag = await IdentityApi.EtagAsync(fahad, $"/api/v1/users/{fahadId}");
+        var narrow = await IdentityApi.SendAsync(fahad, HttpMethod.Put, $"/api/v1/users/{fahadId}/permission-overrides", etag, new { perm = "orders.delete", state = "deny" });
+        Assert.True(narrow.IsSuccessStatusCode);
+    }
+
+    [Fact]
     public async Task S01_13_changing_a_role_needs_users_approve_on_top_of_users_edit()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
