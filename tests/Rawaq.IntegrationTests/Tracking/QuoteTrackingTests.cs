@@ -89,4 +89,46 @@ public sealed class QuoteTrackingTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, hit.StatusCode);
         Assert.Equal(token, (await IdentityApi.JsonAsync(hit)).GetProperty("token").GetString());
     }
+
+    private async Task<(string No, string Token, Guid OrderId)> SendAndConvertAsync(HttpClient owner)
+    {
+        var created = await SendQuoteAsync();
+        var no = created.GetProperty("no").GetString()!;
+        var quote = await SalesApi.QuoteByNoAsync(owner, no);
+        var converted = await IdentityApi.SendAsync(owner, HttpMethod.Post, $"/api/v1/quotes/{SalesApi.IdOf(quote)}/convert", SalesApi.Etag(quote));
+        Assert.Equal(HttpStatusCode.OK, converted.StatusCode);
+        return (no, created.GetProperty("trackingToken").GetString()!, (await IdentityApi.JsonAsync(converted)).GetProperty("orderId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Deleting_the_order_after_its_link_was_regenerated_does_not_bring_the_old_link_back_on_the_quote()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        var (no, old, orderId) = await SendAndConvertAsync(owner);
+        var order = await OrdersApi.GetAsync(owner, orderId);
+        Assert.Equal(HttpStatusCode.OK, (await TrackingApi.ActionAsync(owner, orderId, "regenerate", OrdersApi.Etag(order))).StatusCode);
+        var fresh = await TrackingApi.TokenOfAsync(factory, orderId);
+
+        order = await OrdersApi.GetAsync(owner, orderId);
+        var delete = await IdentityApi.SendAsync(owner, HttpMethod.Delete, $"/api/v1/orders/{orderId}", OrdersApi.Etag(order));
+        Assert.True(delete.IsSuccessStatusCode);
+
+        using var visitor = factory.CreateBareClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await TrackingApi.PublicAsync(visitor, old)).StatusCode);
+        Assert.Equal(fresh, await factory.ScalarAsync($"SELECT tracking_token FROM sales.quotes WHERE no = '{no}'"));
+        var hit = await TrackingApi.LookupAsync(visitor, no, Phone);
+        Assert.Equal(fresh, (await IdentityApi.JsonAsync(hit)).GetProperty("token").GetString());
+    }
+
+    [Fact]
+    public async Task The_quote_number_lookup_needs_the_phone_of_the_orders_customer_now_not_the_phone_the_quote_was_sent_with()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        var (no, _, orderId) = await SendAndConvertAsync(owner);
+        await factory.ExecuteAsync(
+            $"UPDATE sales.orders SET customer_id = (SELECT c.id FROM crm.customers c WHERE c.id <> (SELECT customer_id FROM sales.orders WHERE id = '{orderId}') AND c.phone_digits NOT LIKE '%99334455' LIMIT 1) WHERE id = '{orderId}'");
+
+        using var visitor = factory.CreateBareClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await TrackingApi.LookupAsync(visitor, no, Phone)).StatusCode);
+    }
 }

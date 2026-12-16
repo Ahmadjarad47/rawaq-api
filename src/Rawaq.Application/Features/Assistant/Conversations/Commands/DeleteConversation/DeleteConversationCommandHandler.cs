@@ -26,7 +26,7 @@ internal sealed class DeleteConversationCommandHandler(IApplicationDbContext db,
             return Error.StaleVersion;
         }
 
-        if (conversation.InFlightSince is { } since && clock.UtcNow - since < TimeSpan.FromMinutes(settings.StaleLockMinutes))
+        if (conversation.InFlightSince is { } since && clock.UtcNow - since < settings.StaleLock)
         {
             return AssistantErrors.Busy;
         }

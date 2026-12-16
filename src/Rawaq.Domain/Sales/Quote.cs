@@ -332,10 +332,12 @@ public sealed class Quote : AuditableEntity
 
     /// <summary>
     /// Spec 06 R15: the order this quote became was deleted, so the quote goes back to <c>contacted</c> with no order (the database check keeps
-    /// <c>converted</c> and the order together).
+    /// <c>converted</c> and the order together). The quote takes the order's tracking key as it is now (<paramref name="orderTrackingToken"/>):
+    /// a link the office regenerated or switched off on the order stays dead instead of coming back with the quote.
     /// </summary>
-    public void ReleaseOrder(DateTimeOffset now)
+    public void ReleaseOrder(DateTimeOffset now, string? orderTrackingToken)
     {
+        TrackingToken = orderTrackingToken;
         OrderId = null;
         FollowUpAt = null;
         Status = QuoteStatus.Contacted;

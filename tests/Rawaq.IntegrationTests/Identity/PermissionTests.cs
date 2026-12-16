@@ -1,9 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Rawaq.Application.Abstractions.Authentication;
+using Rawaq.Application.Abstractions.Caching;
+using Rawaq.Infrastructure.Authentication;
 using Rawaq.IntegrationTests.Infrastructure;
+using StackExchange.Redis;
 
 namespace Rawaq.IntegrationTests.Identity;
 
@@ -97,6 +103,40 @@ public sealed class PermissionTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task S01_9_when_the_generation_bump_fails_after_a_role_edit_the_cached_permissions_are_still_dropped()
+    {
+        await using var host = factory.CreateHost(configure: b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IAccessService>();
+            services.AddSingleton<IAccessService>(sp => new AccessService(
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                sp.GetRequiredService<ICacheService>(),
+                FailingIncrementRedis.Wrap(sp.GetRequiredService<IConnectionMultiplexer>()),
+                sp.GetRequiredService<ILogger<AccessService>>()));
+        }));
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail, host: host);
+        using var noura = await factory.SignedInClientAsync("noura@rawaq.example", host: host);
+        Assert.Equal(HttpStatusCode.OK, (await noura.GetAsync("/api/v1/probe/quotes")).StatusCode);
+        var generation = await host.Services.GetRequiredService<IAccessService>().GetGenerationAsync(CancellationToken.None);
+
+        var salesId = await IdentityApi.RoleIdAsync(factory, "sales");
+        var sales = await IdentityApi.JsonAsync(await owner.GetAsync($"/api/v1/roles/{salesId}"));
+        var etag = await IdentityApi.EtagAsync(owner, $"/api/v1/roles/{salesId}");
+        var update = await IdentityApi.SendAsync(owner, HttpMethod.Put, $"/api/v1/roles/{salesId}", etag, new
+        {
+            name = sales.GetProperty("name").GetString(),
+            nameEn = sales.GetProperty("nameEn").GetString(),
+            description = sales.GetProperty("description").GetString(),
+            color = sales.GetProperty("color").GetString(),
+            permissions = sales.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!).Where(p => p != "quotes.view").ToArray(),
+        });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        Assert.Equal(generation, await host.Services.GetRequiredService<IAccessService>().GetGenerationAsync(CancellationToken.None));
+        Assert.Equal(HttpStatusCode.Forbidden, (await noura.GetAsync("/api/v1/probe/quotes")).StatusCode);
+    }
+
+    [Fact]
     public async Task S01_9_a_users_own_change_evicts_only_that_user_and_suspension_is_a_401_at_once()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
@@ -155,6 +195,43 @@ public sealed class PermissionTests(ApiFactory factory) : IAsyncLifetime
         var create = await fahad.PostAsJsonAsync("/api/v1/users", new { name = "جديد", email = "new1@rawaq.example", roleId = ownerRole, invite = false });
         Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
         Assert.Equal("Identity.BeyondOwnPermissions", await IdentityApi.CodeAsync(create));
+    }
+
+    [Fact]
+    public async Task S01_13_lifting_a_deny_with_inherit_is_checked_against_the_callers_own_permissions_and_refused_on_yourself()
+    {
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        var fahadId = await IdentityApi.UserIdAsync(factory, "fahad@rawaq.example");
+        var mariamId = await IdentityApi.UserIdAsync(factory, "mariam@rawaq.example");
+        await IdentityApi.SetOverrideAsync(owner, fahadId, "users.approve", "allow");
+        await IdentityApi.SetOverrideAsync(owner, fahadId, "accounting.approve", "deny");
+        await IdentityApi.SetOverrideAsync(owner, mariamId, "accounting.approve", "deny");
+        using var fahad = await factory.SignedInClientAsync("fahad@rawaq.example");
+
+        // R11: lifting the accountant's deny would hand her accounting.approve, which the manager no longer holds.
+        var etag = await IdentityApi.EtagAsync(fahad, $"/api/v1/users/{mariamId}");
+        var other = await IdentityApi.SendAsync(fahad, HttpMethod.Put, $"/api/v1/users/{mariamId}/permission-overrides", etag, new { perm = "accounting.approve", state = "inherit" });
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+        var problem = await IdentityApi.JsonAsync(other);
+        Assert.Equal("Identity.BeyondOwnPermissions", problem.GetProperty("code").GetString());
+        Assert.Equal("accounting.approve", problem.GetProperty("permissions")[0].GetString());
+
+        // R10: the manager cannot lift the owner's deny on his own account, with inherit or allow.
+        foreach (var state in new[] { "inherit", "allow" })
+        {
+            etag = await IdentityApi.EtagAsync(fahad, $"/api/v1/users/{fahadId}");
+            var self = await IdentityApi.SendAsync(fahad, HttpMethod.Put, $"/api/v1/users/{fahadId}/permission-overrides", etag, new { perm = "accounting.approve", state });
+            Assert.False(self.IsSuccessStatusCode);
+        }
+
+        Assert.DoesNotContain("accounting.approve", await PermissionsOfAsync(fahad));
+        Assert.Equal(2, await factory.CountAsync(
+            $"SELECT count(*) FROM identity.user_permission_overrides WHERE perm = 'accounting.approve' AND NOT allow AND user_id IN ('{fahadId}', '{mariamId}')"));
+
+        // Narrowing yourself is still fine.
+        etag = await IdentityApi.EtagAsync(fahad, $"/api/v1/users/{fahadId}");
+        var narrow = await IdentityApi.SendAsync(fahad, HttpMethod.Put, $"/api/v1/users/{fahadId}/permission-overrides", etag, new { perm = "orders.delete", state = "deny" });
+        Assert.True(narrow.IsSuccessStatusCode);
     }
 
     [Fact]

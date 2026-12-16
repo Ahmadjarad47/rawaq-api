@@ -19,4 +19,28 @@ public sealed class ToolCatalog(IEnumerable<IAssistantTool> tools)
     public IAssistantTool? Find(string name) => _all.FirstOrDefault(t => t.Name == name);
 
     public static ModelToolDefinition Definition(IAssistantTool tool) => new(tool.Name, tool.Description, tool.InputSchema);
+
+    /// <summary>
+    /// The stored turns to replay, with the raw result of every tool call the user may no longer make (a permission removed since) replaced by a short
+    /// error: the model is not handed data the user can no longer read. The rest stays exactly as stored.
+    /// </summary>
+    public List<ModelMessage> WithoutWithdrawnResults(IEnumerable<ModelMessage> history, UserAccess access)
+    {
+        var turns = history.ToList();
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var use in turns.SelectMany(m => m.Content.OfType<ToolUseBlock>()))
+        {
+            names.TryAdd(use.Id, use.Name);
+        }
+
+        bool Withdrawn(ToolResultBlock result) =>
+            names.TryGetValue(result.ToolUseId, out var name) && (Find(name) is not { } tool || !tool.Permissions.All(access.Has));
+
+        return [.. turns.Select(m => m.Content.Any(b => b is ToolResultBlock r && Withdrawn(r))
+            ? m with { Content = [.. m.Content.Select(b => b is ToolResultBlock r && Withdrawn(r) ? r with { Content = WithdrawnResult, IsError = true } : b)] }
+            : m)];
+    }
+
+    /// <summary>What replaces a replayed tool result the user no longer has the permission for.</summary>
+    public const string WithdrawnResult = "هالنتيجة ما عادت متاحة: صلاحيات المستخدم تغيّرت. لا تعتمد عليها ولا تعيد أرقامها.";
 }

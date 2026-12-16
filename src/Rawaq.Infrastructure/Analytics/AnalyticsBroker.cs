@@ -44,7 +44,7 @@ public sealed partial class AnalyticsBroker(
     }
 
     /// <summary>Registers a client; null when this instance is full. The oldest streams of the same user beyond the limit are closed.</summary>
-    public AnalyticsClient? Subscribe(Guid userId)
+    public AnalyticsClient? Subscribe(Guid userId, Guid? sessionId)
     {
         var settings = options.Value;
         lock (_gate)
@@ -60,9 +60,24 @@ public sealed partial class AnalyticsBroker(
                 own[i].Channel.Writer.TryComplete();
             }
 
-            var client = new AnalyticsClient(userId, settings.ClientBuffer, Remove);
+            var client = new AnalyticsClient(userId, sessionId, settings.ClientBuffer, Remove);
             _clients.Add(client);
             return client;
+        }
+    }
+
+    /// <summary>
+    /// Closes the streams of <paramref name="userId"/> whose session <paramref name="revokes"/> matches (a session-revoked event, as
+    /// the event stream does): the reader ends and the client must sign in again to get a new ticket.
+    /// </summary>
+    public void CloseSessions(Guid userId, Func<Guid?, bool> revokes)
+    {
+        lock (_gate)
+        {
+            foreach (var client in _clients.Where(c => c.UserId == userId && revokes(c.SessionId)))
+            {
+                client.Channel.Writer.TryComplete();
+            }
         }
     }
 

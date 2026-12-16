@@ -2,6 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Rawaq.Application.Abstractions.Files;
+using Rawaq.Infrastructure.Files;
 using Rawaq.IntegrationTests.Aftersales;
 using Rawaq.IntegrationTests.Identity;
 using Rawaq.IntegrationTests.Infrastructure;
@@ -63,6 +67,45 @@ public sealed class PublicPhotoTests(ApiFactory factory) : IAsyncLifetime
             Assert.Equal("public", p.GetProperty("source").GetString());
             Assert.Equal(JsonValueKind.Null, p.GetProperty("uploadedBy").ValueKind);
         });
+    }
+
+    [Fact]
+    public async Task S15_15_two_photos_sent_at_the_same_moment_never_pass_the_limit_together()
+    {
+        var (owner, token) = await DoorAsync();
+        using var _ = owner;
+        using var visitor = factory.CreateBareClient();
+        Assert.Equal(HttpStatusCode.Created, (await AftersalesApi.PublicRequestAsync(visitor, token)).StatusCode);
+        await FilesApi.SetAsync(factory, "public_photo_limit = 1");
+
+        // Without serialisation both uploads would be past their count when the store lets their writes go together.
+        var root = Path.Combine(Path.GetTempPath(), "rawaq-photo-race-" + Guid.NewGuid().ToString("N"));
+        var store = new BarrierFileStore(new LocalFileStore(root), parties: 2, gated: _ => true);
+        try
+        {
+            await using var host = factory.CreateHost(configure: b => b.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IFileStore>();
+                services.AddSingleton<IFileStore>(store);
+            }));
+            using var first = factory.CreateBareClient(host);
+            using var second = factory.CreateBareClient(host);
+
+            var responses = await Task.WhenAll(
+                FilesApi.PublicUploadAsync(first, DoorPhotos(token), FilesApi.Jpeg(30, 20)),
+                FilesApi.PublicUploadAsync(second, DoorPhotos(token), FilesApi.Jpeg(20, 30)));
+
+            Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order());
+            var ticketId = Guid.Parse(await factory.ScalarAsync("SELECT id FROM aftersales.service_tickets ORDER BY created_at DESC LIMIT 1"));
+            Assert.Equal(1, (await FilesApi.ListAsync(owner, "service-ticket", ticketId)).GetArrayLength());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [Fact]

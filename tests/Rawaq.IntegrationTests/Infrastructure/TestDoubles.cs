@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Rawaq.Application.Abstractions.Files;
 using Rawaq.Infrastructure.Outbox;
@@ -157,4 +158,61 @@ public sealed class BarrierFileStore(IFileStore inner, int parties, Func<string,
     public Task<IReadOnlyList<StoredObject>> ListAsync(string prefix, CancellationToken cancellationToken) => inner.ListAsync(prefix, cancellationToken);
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken) => inner.DeleteAsync(key, cancellationToken);
+}
+
+/// <summary>
+/// The test server has no client address: this sets it from the <c>X-Test-Client-Ip</c> header, so a test can play two different
+/// clients (for example the per-client sign-in lock).
+/// </summary>
+public sealed class TestClientIpStartupFilter : Microsoft.AspNetCore.Hosting.IStartupFilter
+{
+    public const string Header = "X-Test-Client-Ip";
+
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use(async (context, nextMiddleware) =>
+        {
+            if (context.Request.Headers.TryGetValue(Header, out var value) && System.Net.IPAddress.TryParse(value.ToString(), out var ip))
+            {
+                context.Connection.RemoteIpAddress = ip;
+            }
+
+            await nextMiddleware(context);
+        });
+        next(app);
+    };
+}
+
+/// <summary>
+/// A Redis connection (<see cref="StackExchange.Redis.IConnectionMultiplexer"/>) that forwards everything to the real one except <c>INCR</c>, which fails as if Redis were
+/// down at that moment. Made with <see cref="Wrap"/>, so it cannot be sealed.
+/// </summary>
+public class FailingIncrementRedis : System.Reflection.DispatchProxy
+{
+    private object _inner = null!;
+
+    public static StackExchange.Redis.IConnectionMultiplexer Wrap(StackExchange.Redis.IConnectionMultiplexer inner)
+    {
+        var proxy = Create<StackExchange.Redis.IConnectionMultiplexer, FailingIncrementRedis>();
+        ((FailingIncrementRedis)(object)proxy)._inner = inner;
+        return proxy;
+    }
+
+    protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+    {
+        if (targetMethod!.Name == nameof(StackExchange.Redis.IDatabase.StringIncrementAsync))
+        {
+            throw new StackExchange.Redis.RedisException("INCR failed (test).");
+        }
+
+        var result = targetMethod.Invoke(_inner, args);
+        if (result is StackExchange.Redis.IDatabase database && targetMethod.Name == nameof(StackExchange.Redis.IConnectionMultiplexer.GetDatabase))
+        {
+            var proxy = Create<StackExchange.Redis.IDatabase, FailingIncrementRedis>();
+            ((FailingIncrementRedis)(object)proxy)._inner = database;
+            return proxy;
+        }
+
+        return result;
+    }
 }

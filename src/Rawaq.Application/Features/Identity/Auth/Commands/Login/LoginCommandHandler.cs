@@ -6,6 +6,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Abstractions.Time;
 using Rawaq.Application.Features.Identity.Auth.Common;
+using Rawaq.Domain.Auditing;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Identity;
 
@@ -26,6 +27,8 @@ internal sealed class LoginCommandHandler(
     IClock clock,
     IUserContext userContext) : ICommandHandler<LoginCommand, SessionResult>
 {
+    private const string FailedAction = "login.failed";
+
     public async ValueTask<Result<SessionResult>> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
         var email = EmailRules.Normalize(command.Email);
@@ -48,18 +51,20 @@ internal sealed class LoginCommandHandler(
         if (user is null)
         {
             hasher.BurnTime(command.Password);
-            audit.Security("login.failed", email, "بريد غير معروف أو حساب مؤرشف");
+            audit.Security(FailedAction, email, "بريد غير معروف أو حساب مؤرشف");
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return LoginAttempt.Fail(AuthErrors.InvalidCredentials);
         }
 
         var now = clock.UtcNow;
 
-        // A timed lock answers like any wrong password, without looking at the password (nothing leaks, nothing more is counted).
-        if (user.IsTimeLocked(now))
+        // A timed lock answers like any wrong password, without looking at the password (nothing leaks, nothing more is counted),
+        // but only to clients that failed on this account lately: the lock is keyed on (account, client), so a stranger who types
+        // five wrong passwords cannot keep the real user out. A client with no recent failure gets the normal check below.
+        if (user.IsTimeLocked(now) && await FailedLatelyFromThisClientAsync(user.Id, now, cancellationToken))
         {
             hasher.BurnTime(command.Password);
-            audit.Security("login.failed", user.Name, "الحساب مقفول مؤقتاً", user.Id, user.Name);
+            audit.Security(FailedAction, user.Name, "الحساب مقفول مؤقتاً", user.Id, user.Name);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return LoginAttempt.Fail(AuthErrors.InvalidCredentials);
         }
@@ -68,7 +73,7 @@ internal sealed class LoginCommandHandler(
         {
             var locked = user.RegisterFailedLogin(now);
             audit.Security(
-                "login.failed",
+                FailedAction,
                 user.Name,
                 $"محاولة دخول فاشلة ({user.FailedLogins}/{User.MaxFailedLogins})" + (locked ? " - تم قفل الحساب مؤقتاً" : string.Empty),
                 user.Id,
@@ -80,7 +85,7 @@ internal sealed class LoginCommandHandler(
         // R4: only someone who knows the password learns that the account is suspended or locked.
         if (user.EnsureCanSignIn() is { IsFailure: true } blocked)
         {
-            audit.Security("login.failed", user.Name, blocked.Error == AuthErrors.AccountLocked ? "الحساب مقفول" : "الحساب موقوف", user.Id, user.Name);
+            audit.Security(FailedAction, user.Name, blocked.Error == AuthErrors.AccountLocked ? "الحساب مقفول" : "الحساب موقوف", user.Id, user.Name);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return LoginAttempt.Fail(blocked.Error);
         }
@@ -98,5 +103,22 @@ internal sealed class LoginCommandHandler(
 
         var access = tokens.IssueAccessToken(user.Id, session.Id, user.Name, now);
         return LoginAttempt.Ok(new SessionResult(access.Token, access.ExpiresIn, user.ToMe(session.Id), refreshToken, stored.ExpiresAt));
+    }
+
+    /// <summary>
+    /// True when this client address has a failed sign-in on the account within the longest lock (the audit rows carry the address),
+    /// or when the address is unknown (then every client is treated as the one that failed, as before).
+    /// </summary>
+    private async Task<bool> FailedLatelyFromThisClientAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!IPAddress.TryParse(userContext.IpAddress, out var ip))
+        {
+            return true;
+        }
+
+        var since = now - User.MaxLockDuration;
+        return await db.AuditLog.AsNoTracking().AnyAsync(
+            a => a.ActorId == userId && a.At >= since && a.Action == FailedAction && a.Category == AuditLogEntry.SecurityCategory && a.Ip == ip,
+            cancellationToken);
     }
 }

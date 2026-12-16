@@ -26,7 +26,6 @@ internal sealed class SetPermissionOverrideCommandHandler(
             return cannotManage.Error;
         }
 
-
         // R11: an allow can only hand out what the caller holds.
         if (command.State == OverrideState.Allow
             && await guards.EnsureWithinOwnPermissionsAsync(PermissionMask.Of(command.Permission), cancellationToken) is { IsFailure: true } beyond)
@@ -34,9 +33,26 @@ internal sealed class SetPermissionOverrideCommandHandler(
             return beyond.Error;
         }
 
+        var before = user.Mask;
         if (user.SetOverride(command.Permission, command.State) is { IsFailure: true } refused)
         {
             return refused.Error;
+        }
+
+        // Any state can widen the effective mask (inherit or allow lifting a deny). R10: nobody widens their own account.
+        // R11: what the change adds must be held by the caller. Nothing is saved when either refuses.
+        var added = PermissionMask.Beyond(user.Mask, before);
+        if (added != UInt128.Zero)
+        {
+            if (guards.EnsureNotSelf(user.Id) is { IsFailure: true } self)
+            {
+                return self.Error;
+            }
+
+            if (await guards.EnsureWithinOwnPermissionsAsync(added, cancellationToken) is { IsFailure: true } widened)
+            {
+                return widened.Error;
+            }
         }
 
         // The exception rows are children: touching the user moves its ETag and writes the audit row.

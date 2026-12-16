@@ -18,7 +18,8 @@ internal sealed class AskQuestionCommandHandler(
     IUserContext user,
     IAccessService access,
     IAssistantModel model,
-    AssistantSettings settings) : ICommandHandler<AskQuestionCommand, QuestionTurn>
+    AssistantSettings settings,
+    ToolCatalog catalog) : ICommandHandler<AskQuestionCommand, QuestionTurn>
 {
     public async ValueTask<Result<QuestionTurn>> Handle(AskQuestionCommand command, CancellationToken cancellationToken)
     {
@@ -49,14 +50,15 @@ internal sealed class AskQuestionCommandHandler(
         var conversation = loaded.Value;
         var now = clock.UtcNow;
         var text = command.Text!.Trim();
-        var begun = conversation.Begin(text, now, settings.MaxQuestionsPerConversation, TimeSpan.FromMinutes(settings.StaleLockMinutes));
+        var begun = conversation.Begin(text, now, settings.MaxQuestionsPerConversation, settings.StaleLock);
         if (begun.IsFailure)
         {
             return begun.Error;
         }
 
         var number = begun.Value;
-        var history = await LoadHistoryAsync(conversation.Id, Conversation.UserSeq(number), cancellationToken);
+        // Stored tool results of tools the user may no longer use are not replayed to the model.
+        var history = catalog.WithoutWithdrawnResults(await LoadHistoryAsync(conversation.Id, Conversation.UserSeq(number), cancellationToken), rights);
         var question = new ModelMessage(ModelMessage.User, [new TextBlock(AssistantPrompt.Context(today, user.UserName) + "\n\n" + text)]);
         var stored = ConversationMessage.Question(conversation.Id, number, text, ModelTurnsJson.Serialize([question]), now);
         db.ConversationMessages.Add(stored);
