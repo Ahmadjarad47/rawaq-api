@@ -38,7 +38,7 @@ public sealed class TeamPerformanceRulesTests
     [InlineData(2, 3, 66.7)]
     [InlineData(4, 4, 100.0)]
     public void R4_the_percentage_has_one_decimal(int onTime, int done, double expected) =>
-        Assert.Equal((decimal)expected, TeamPerformanceRules.OnTimePct(onTime, done));
+        Assert.Equal(Math.Round((decimal)expected, 1), TeamPerformanceRules.OnTimePct(onTime, done)); // .NET 11: (decimal)33.3d is exact (33.29999...).
 
     [Fact]
     public void R4_with_nothing_done_there_is_no_percentage() => Assert.Null(TeamPerformanceRules.OnTimePct(0, 0));

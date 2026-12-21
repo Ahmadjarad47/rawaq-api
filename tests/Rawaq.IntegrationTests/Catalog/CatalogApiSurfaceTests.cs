@@ -59,7 +59,7 @@ public sealed class CatalogApiSurfaceTests(ApiFactory factory)
         using var client = factory.CreateBareClient();
 
         var response = await client.GetAsync("/openapi/v1.json");
-        var paths = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("paths");
+        var paths = JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("paths");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("الكتالوج: القراءة العامة", paths.GetProperty("/api/v1/public/products").GetProperty("get").GetProperty("tags")[0].GetString());

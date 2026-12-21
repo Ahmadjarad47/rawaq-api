@@ -75,7 +75,7 @@ public sealed class InventoryApiSurfaceTests(ApiFactory factory)
     {
         using var client = factory.CreateBareClient();
 
-        var paths = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement.GetProperty("paths");
+        var paths = JsonElement.Parse(await client.GetStringAsync("/openapi/v1.json")).GetProperty("paths");
 
         Assert.Equal("المخزون: الأصناف", paths.GetProperty("/api/v1/stock").GetProperty("get").GetProperty("tags")[0].GetString());
         Assert.Equal("المخزون: دفتر الحركات", paths.GetProperty("/api/v1/stock-moves").GetProperty("get").GetProperty("tags")[0].GetString());

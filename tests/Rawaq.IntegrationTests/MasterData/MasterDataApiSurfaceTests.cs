@@ -60,7 +60,7 @@ public sealed class MasterDataApiSurfaceTests(ApiFactory factory)
         using var client = factory.CreateBareClient();
 
         var response = await client.GetAsync("/openapi/v1.json");
-        var paths = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("paths");
+        var paths = JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("paths");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("البيانات الأساسية: القراءة العامة", paths.GetProperty("/api/v1/public/master-data").GetProperty("get").GetProperty("tags")[0].GetString());

@@ -296,7 +296,7 @@ public sealed class AnalyticsIngestTests(ApiFactory factory) : IAsyncLifetime
         var row = await factory.ScalarAsync($"SELECT row_to_json(h)::text FROM analytics.page_hits h WHERE session_id = '{session}'");
 
         Assert.DoesNotContain("203.0.113.9", row, StringComparison.Ordinal);
-        Assert.Equal(["id", "at", "day", "session_id", "page", "source", "device", "region", "step", "new_session"], JsonDocument.Parse(row).RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["id", "at", "day", "session_id", "page", "source", "device", "region", "step", "new_session"], JsonElement.Parse(row).EnumerateObject().Select(p => p.Name));
     }
 
     private sealed class FailingLiveState : IAnalyticsLiveState

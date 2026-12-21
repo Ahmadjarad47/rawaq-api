@@ -1,5 +1,5 @@
 # RAWAQ API image. Build context = repository root.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restore first (cached until a project file or package version changes).
@@ -14,7 +14,7 @@ COPY src/ src/
 RUN dotnet publish src/Rawaq.Api/Rawaq.Api.csproj -c Release --no-restore -o /app
 
 # Full (non-alpine) runtime image: it ships ICU, needed for Arabic culture (InvariantGlobalization=false).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # QuestPDF (invoice and receipt PDFs) needs fontconfig on Linux; the fonts themselves are embedded in the assembly.

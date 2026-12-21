@@ -443,7 +443,7 @@ public sealed class UserManagementTests(ApiFactory factory) : IAsyncLifetime
         Assert.NotNull(response.Headers.ETag);
         Assert.DoesNotContain("passwordHash", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("securityStamp", text, StringComparison.OrdinalIgnoreCase);
-        Assert.True(JsonDocument.Parse(text).RootElement.GetProperty("overrides").GetProperty("orders.delete").GetBoolean());
+        Assert.True(JsonElement.Parse(text).GetProperty("overrides").GetProperty("orders.delete").GetBoolean());
     }
 
     [Fact]

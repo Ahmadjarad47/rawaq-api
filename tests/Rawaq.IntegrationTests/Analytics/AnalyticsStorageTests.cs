@@ -146,7 +146,7 @@ public sealed class AnalyticsStorageTests(ApiFactory factory) : IAsyncLifetime
 
         Assert.Equal(first, second);
         Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM analytics.daily_stats WHERE day = '{key}'"));
-        var row = JsonDocument.Parse(first).RootElement;
+        var row = JsonElement.Parse(first);
         Assert.Equal(6, row.GetProperty("views").GetInt32());
         Assert.Equal(3, row.GetProperty("sessions").GetInt32());
         Assert.Equal(3, row.GetProperty("uniques").GetInt32());

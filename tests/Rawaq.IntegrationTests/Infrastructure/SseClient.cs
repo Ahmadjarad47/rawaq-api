@@ -6,7 +6,7 @@ namespace Rawaq.IntegrationTests.Infrastructure;
 /// <summary>One SSE message: <c>event</c>, <c>id</c>, <c>retry</c> and <c>data</c> lines up to the blank line.</summary>
 public sealed record SseMessage(string? Event, string? Id, string? Retry, string Data)
 {
-    public JsonElement Json => JsonDocument.Parse(Data).RootElement;
+    public JsonElement Json => JsonElement.Parse(Data);
 }
 
 /// <summary>A small EventSource: opens <c>/api/v1/events/stream</c> and reads messages with a timeout.</summary>

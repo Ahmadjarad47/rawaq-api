@@ -50,7 +50,7 @@ public sealed class AnalyticsStreamTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("retry: 3000\n\n", Encoding.UTF8.GetString(first));
         Assert.Equal("event: snapshot", frame);
         Assert.StartsWith("data: {", data, StringComparison.Ordinal);
-        var state = JsonDocument.Parse(data![6..]).RootElement;
+        var state = JsonElement.Parse(data![6..]);
 
         Assert.Equal(
             ["at", "day", "active", "activeHistory", "avgSessionSec", "bounceRate", "views", "sessions", "live", "hourlyViews", "hourlySessions", "sources", "devices", "regions", "pages", "funnel", "feed"],

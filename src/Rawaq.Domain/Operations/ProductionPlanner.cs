@@ -70,7 +70,8 @@ public static class ProductionPlanner
                         var p = station.Active ? RoundHalfUp(planned.GetValueOrDefault(date) * 10) / 10 : 0d;
                         var capacity = station.Active ? station.DoorsPerDay : 0;
                         var pct = capacity > 0 ? Math.Min(100, (int)RoundHalfUp(p / capacity * 100)) : p > 0 ? 100 : 0;
-                        return new DayLoad(date, (decimal)p, capacity, p > capacity, pct);
+                        // .NET 11 converts double to decimal exactly (0.3d -> 0.2999...), so round again on the decimal side.
+                        return new DayLoad(date, Math.Round((decimal)p, 1, MidpointRounding.AwayFromZero), capacity, p > capacity, pct);
                     }),
                 ])),
         ];
