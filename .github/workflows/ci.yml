@@ -50,22 +50,44 @@ jobs:
           name: unit-test-results
           path: TestResults
 
+  # The suite shares one database per run, so it cannot run in parallel inside one job: it is split over five, each with its own containers.
+  # Part 5 is "everything the others do not name": a new test folder always runs, with nothing to change here.
   integration:
-    name: Integration tests (PostgreSQL + Redis in Testcontainers)
+    name: Integration tests (${{ matrix.part }}/5)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    needs: build-and-unit
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            filter: FullyQualifiedName~IntegrationTests.Identity.|FullyQualifiedName~IntegrationTests.Sales.|FullyQualifiedName~IntegrationTests.Crm.
+          - part: 2
+            filter: FullyQualifiedName~IntegrationTests.Catalog.|FullyQualifiedName~IntegrationTests.Operations.|FullyQualifiedName~IntegrationTests.Inventory.
+          - part: 3
+            filter: FullyQualifiedName~IntegrationTests.Analytics.|FullyQualifiedName~IntegrationTests.Files.|FullyQualifiedName~IntegrationTests.Insights.|FullyQualifiedName~IntegrationTests.Aftersales.
+          - part: 4
+            filter: FullyQualifiedName~IntegrationTests.Surveys.|FullyQualifiedName~IntegrationTests.MasterData.|FullyQualifiedName~IntegrationTests.Foundation.|FullyQualifiedName~IntegrationTests.TeamPerformance.|FullyQualifiedName~IntegrationTests.Tracking.|FullyQualifiedName~IntegrationTests.Reviews.
+          - part: 5
+            filter: FullyQualifiedName!~IntegrationTests.Identity.&FullyQualifiedName!~IntegrationTests.Sales.&FullyQualifiedName!~IntegrationTests.Crm.&FullyQualifiedName!~IntegrationTests.Catalog.&FullyQualifiedName!~IntegrationTests.Operations.&FullyQualifiedName!~IntegrationTests.Inventory.&FullyQualifiedName!~IntegrationTests.Analytics.&FullyQualifiedName!~IntegrationTests.Files.&FullyQualifiedName!~IntegrationTests.Insights.&FullyQualifiedName!~IntegrationTests.Aftersales.&FullyQualifiedName!~IntegrationTests.Surveys.&FullyQualifiedName!~IntegrationTests.MasterData.&FullyQualifiedName!~IntegrationTests.Foundation.&FullyQualifiedName!~IntegrationTests.TeamPerformance.&FullyQualifiedName!~IntegrationTests.Tracking.&FullyQualifiedName!~IntegrationTests.Reviews.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
       - name: Integration tests
-        run: dotnet test tests/Rawaq.IntegrationTests -c Release --logger "trx;LogFileName=integration.trx" --results-directory TestResults
+        env:
+          FILTER: ${{ matrix.filter }}
+        run: dotnet test tests/Rawaq.IntegrationTests -c Release --filter "$FILTER" --logger "trx;LogFileName=integration-${{ matrix.part }}.trx" --results-directory TestResults
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: integration-test-results
+          name: integration-test-results-${{ matrix.part }}
           path: TestResults
 
   load-smoke:
