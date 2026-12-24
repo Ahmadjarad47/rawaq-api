@@ -72,7 +72,7 @@ public static class AssistantApi
                 .Where(lines => lines.Any(l => l.StartsWith("event: ", StringComparison.Ordinal)))
                 .Select(lines => new SseEvent(
                     lines.First(l => l.StartsWith("event: ", StringComparison.Ordinal))["event: ".Length..],
-                    JsonDocument.Parse(lines.First(l => l.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..]).RootElement.Clone())),
+                    JsonElement.Parse(lines.First(l => l.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..]))),
         ];
 
     public static Guid IdOf(JsonElement element) => element.GetProperty("id").GetGuid();

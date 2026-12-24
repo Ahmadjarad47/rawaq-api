@@ -80,7 +80,7 @@ public sealed class MinioFixture : IAsyncLifetime
             .WithEnvironment("MINIO_API_SECRET", ApiSecretKey)
             .WithEnvironment("MINIO_BACKUP_KEY", BackupAccessKey)
             .WithEnvironment("MINIO_BACKUP_SECRET", BackupSecretKey)
-            .WithResourceMapping(new DirectoryInfo(Path.Combine(RepositoryRoot(), "ops", "minio")), "/ops/")
+            .WithResourceMapping(DirectoryPath.Of(Path.Combine(RepositoryRoot(), "ops", "minio")), DirectoryPath.Of("/ops/"))
             .Build();
         await init.StartAsync();
         var exitCode = await init.GetExitCodeAsync();

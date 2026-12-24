@@ -68,7 +68,7 @@ public sealed class HttpBasicsTests(ApiFactory factory) : IAsyncLifetime
         var text = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        var problem = JsonDocument.Parse(text).RootElement;
+        var problem = JsonElement.Parse(text);
         Assert.Equal("General.Unexpected", problem.GetProperty("code").GetString());
         Assert.Equal("حدث خطأ غير متوقع. حاول مرة أخرى.", problem.GetProperty("detail").GetString());
         Assert.DoesNotContain("secret internal detail", text, StringComparison.Ordinal);

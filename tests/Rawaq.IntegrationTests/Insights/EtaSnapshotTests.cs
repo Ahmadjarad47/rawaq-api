@@ -39,9 +39,9 @@ public sealed class EtaSnapshotTests(ApiFactory factory) : IAsyncLifetime
             Assert.DoesNotContain(forbidden, text, StringComparison.OrdinalIgnoreCase);
         }
 
-        Assert.Equal(["today", "stock", "minStock", "openOrdersLoad", "stations", "minutesPerDoor", "workingDays", "hoursPerDay", "planning", "leadDays", "boms"], JsonDocument.Parse(text).RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["today", "stock", "minStock", "openOrdersLoad", "stations", "minutesPerDoor", "workingDays", "hoursPerDay", "planning", "leadDays", "boms"], JsonElement.Parse(text).EnumerateObject().Select(p => p.Name));
         Assert.Equal("public, max-age=30", response.Headers.CacheControl!.ToString());
-        Assert.Equal(Today(), JsonDocument.Parse(text).RootElement.GetProperty("today").GetString());
+        Assert.Equal(Today(), JsonElement.Parse(text).GetProperty("today").GetString());
     }
 
     [Fact]

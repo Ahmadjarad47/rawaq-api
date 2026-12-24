@@ -98,7 +98,7 @@ public sealed class ApiSurfaceTests(ApiFactory factory)
         var response = await client.GetAsync("/openapi/v1.json");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        var document = JsonElement.Parse(await response.Content.ReadAsStringAsync());
         var paths = document.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/auth/login", out _));
         Assert.True(paths.TryGetProperty("/api/v1/users/{id}/permission-overrides", out _));

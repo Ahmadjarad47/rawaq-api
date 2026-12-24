@@ -43,7 +43,7 @@ public sealed class AnalyticsApiSurfaceTests(ApiFactory factory)
     {
         using var client = factory.CreateBareClient();
 
-        var paths = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement.GetProperty("paths");
+        var paths = JsonElement.Parse(await client.GetStringAsync("/openapi/v1.json")).GetProperty("paths");
 
         Assert.Equal("التحليلات: استقبال الزيارات", paths.GetProperty("/api/v1/public/analytics/hits").GetProperty("post").GetProperty("tags")[0].GetString());
         Assert.Equal("التحليلات: البث الحيّ", paths.GetProperty("/api/v1/analytics/stream").GetProperty("get").GetProperty("tags")[0].GetString());

@@ -23,7 +23,7 @@ public sealed class SettingsTests(ApiFactory factory) : IAsyncLifetime
         presets = presets.Select(p => new { w = p.W, h = p.H }).ToArray(),
     };
     private static async Task<JsonElement> ProblemAsync(HttpResponseMessage response) =>
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+        JsonElement.Parse(await response.Content.ReadAsStringAsync());
 
     private static async Task<string> CodeOf(HttpResponseMessage response) => (await ProblemAsync(response)).GetProperty("code").GetString()!;
 

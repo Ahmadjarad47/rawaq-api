@@ -24,7 +24,7 @@ public sealed class OutboxTests(ApiFactory factory) : IAsyncLifetime
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
         var payload = await factory.ScalarAsync("SELECT payload::text FROM outbox.messages WHERE type = 'change'");
-        var json = JsonDocument.Parse(payload).RootElement;
+        var json = JsonElement.Parse(payload);
 
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM outbox.messages"));
         Assert.Equal("products", json.GetProperty("topic").GetString());

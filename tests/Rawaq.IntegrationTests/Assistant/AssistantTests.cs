@@ -143,7 +143,7 @@ public sealed class AssistantTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM assistant.conversations WHERE in_flight_since IS NOT NULL"));
 
         // The snapshot the model got is the dashboard's numbers, without the profit (no accounting.view).
-        var snapshot = JsonDocument.Parse(Assert.Single(ToolResults(_model.RequestList[1])).Content).RootElement;
+        var snapshot = JsonElement.Parse(Assert.Single(ToolResults(_model.RequestList[1])).Content);
         Assert.True(snapshot.TryGetProperty("statusCounts", out _));
         Assert.False(snapshot.TryGetProperty("profitAllTime", out _));
     }
@@ -166,8 +166,8 @@ public sealed class AssistantTests(ApiFactory factory) : IAsyncLifetime
         await AskAsync(client, IdOf(conversation), "قارن المبيعات");
 
         var results = ToolResults(_model.RequestList[1]);
-        var sales = JsonDocument.Parse(results[0].Content).RootElement;
-        var profit = JsonDocument.Parse(results[1].Content).RootElement;
+        var sales = JsonElement.Parse(results[0].Content);
+        var profit = JsonElement.Parse(results[1].Content);
         var monthly = await client.GetFromJsonAsync<JsonElement>($"/api/v1/insights/revenue/monthly?months=6&end={today:yyyy-MM}");
         var rows = sales.GetProperty("rows").EnumerateArray().ToList();
         Assert.Equal(6, rows.Count);

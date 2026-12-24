@@ -81,7 +81,7 @@ public sealed class OperationsApiSurfaceTests(ApiFactory factory)
     {
         using var client = factory.CreateBareClient();
 
-        var paths = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement.GetProperty("paths");
+        var paths = JsonElement.Parse(await client.GetStringAsync("/openapi/v1.json")).GetProperty("paths");
 
         Assert.Equal("الإنتاج: المحطات", paths.GetProperty("/api/v1/stations").GetProperty("get").GetProperty("tags")[0].GetString());
         Assert.Equal("الإنتاج: الحمل والطابور", paths.GetProperty("/api/v1/production/load").GetProperty("get").GetProperty("tags")[0].GetString());

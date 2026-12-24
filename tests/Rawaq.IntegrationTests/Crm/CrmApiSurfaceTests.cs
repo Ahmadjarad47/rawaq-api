@@ -49,7 +49,7 @@ public sealed class CrmApiSurfaceTests(ApiFactory factory)
     {
         using var client = factory.CreateBareClient();
 
-        var paths = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement.GetProperty("paths");
+        var paths = JsonElement.Parse(await client.GetStringAsync("/openapi/v1.json")).GetProperty("paths");
 
         Assert.Equal("العملاء", paths.GetProperty("/api/v1/customers").GetProperty("get").GetProperty("tags")[0].GetString());
         Assert.Equal("جهات الاتصال", paths.GetProperty("/api/v1/contacts").GetProperty("get").GetProperty("tags")[0].GetString());

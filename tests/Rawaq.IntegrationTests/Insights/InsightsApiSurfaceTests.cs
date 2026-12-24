@@ -62,7 +62,7 @@ public sealed class InsightsApiSurfaceTests(ApiFactory factory)
     {
         using var client = factory.CreateBareClient();
 
-        var paths = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement.GetProperty("paths");
+        var paths = JsonElement.Parse(await client.GetStringAsync("/openapi/v1.json")).GetProperty("paths");
 
         Assert.Equal("المؤشرات: اللوحة", paths.GetProperty("/api/v1/insights/dashboard").GetProperty("get").GetProperty("tags")[0].GetString());
         Assert.Equal("المؤشرات: المبيعات والتحصيل", paths.GetProperty("/api/v1/insights/revenue/monthly").GetProperty("get").GetProperty("tags")[0].GetString());

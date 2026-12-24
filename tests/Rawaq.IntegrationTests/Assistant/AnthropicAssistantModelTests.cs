@@ -87,12 +87,12 @@ public sealed class AnthropicAssistantModelTests
     private static ModelRequest Request(bool allowTools = true) => new(
         AssistantPrompt.System,
         [
-            new ModelToolDefinition("get_sales", "Sales of a period.", JsonDocument.Parse("""{"type":"object","properties":{"from":{"type":"string"}},"required":["from"],"additionalProperties":false}""").RootElement),
-            new ModelToolDefinition("get_site_traffic", "Traffic.", JsonDocument.Parse("""{"type":"object","properties":{},"required":[],"additionalProperties":false}""").RootElement),
+            new ModelToolDefinition("get_sales", "Sales of a period.", JsonElement.Parse("""{"type":"object","properties":{"from":{"type":"string"}},"required":["from"],"additionalProperties":false}""")),
+            new ModelToolDefinition("get_site_traffic", "Traffic.", JsonElement.Parse("""{"type":"object","properties":{},"required":[],"additionalProperties":false}""")),
         ],
         [
             new ModelMessage(ModelMessage.User, [new TextBlock("[context] today: 2026-12-07\n\nكم المبيعات؟")]),
-            new ModelMessage(ModelMessage.Assistant, [new ThinkingBlock(string.Empty, "sig-old"), new ToolUseBlock("toolu_0", "get_sales", JsonDocument.Parse("""{"from":"2026-11-01"}""").RootElement)]),
+            new ModelMessage(ModelMessage.Assistant, [new ThinkingBlock(string.Empty, "sig-old"), new ToolUseBlock("toolu_0", "get_sales", JsonElement.Parse("""{"from":"2026-11-01"}"""))]),
             new ModelMessage(ModelMessage.User, [new ToolResultBlock("toolu_0", """{"totals":{"sales":1}}""", false)]),
         ],
         allowTools);
@@ -106,7 +106,7 @@ public sealed class AnthropicAssistantModelTests
         {
         }
 
-        var body = JsonDocument.Parse(handler.RequestBody!).RootElement;
+        var body = JsonElement.Parse(handler.RequestBody!);
         Assert.Equal("claude-opus-5-5", body.GetProperty("model").GetString());
         Assert.True(body.GetProperty("stream").GetBoolean());
         Assert.Equal("adaptive", body.GetProperty("thinking").GetProperty("type").GetString());
@@ -140,7 +140,7 @@ public sealed class AnthropicAssistantModelTests
         {
         }
 
-        Assert.Equal("none", JsonDocument.Parse(handler.RequestBody!).RootElement.GetProperty("tool_choice").GetProperty("type").GetString());
+        Assert.Equal("none", JsonElement.Parse(handler.RequestBody!).GetProperty("tool_choice").GetProperty("type").GetString());
     }
 
     [Fact]
