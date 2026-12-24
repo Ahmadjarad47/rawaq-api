@@ -8,6 +8,9 @@ internal static class TrackingKeys
 {
     public static string Created(Guid orderId) => $"track:{orderId}:created";
 
+    /// <summary>The link sent to the e-mail a customer gave on the tracking page when we had none.</summary>
+    public static string EmailGiven(Guid orderId) => $"track:{orderId}:email-given";
+
     /// <summary>One message per stage and order (<c>track:{id}:ready</c>).</summary>
     public static string Stage(Guid orderId, string part) => $"track:{orderId}:{part}";
 

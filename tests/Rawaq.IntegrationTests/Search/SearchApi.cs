@@ -79,7 +79,7 @@ public static class SearchApi
         var unitCode = Text(await AftersalesApi.UnitAsync(owner, unitId), "code");
         var ticket = await AftersalesApi.CreateTicketOkAsync(owner, orderId, unitId);
 
-        var quote = new Dictionary<string, object?> { ["customerName"] = "خالد الزعابي", ["phone"] = "+965 6699 1122", ["source"] = "contact", ["notes"] = "عرض للبحث" };
+        var quote = new Dictionary<string, object?> { ["customerName"] = "خالد الزعابي", ["phone"] = "+965 6699 1122", ["email"] = "visitor@example.com", ["source"] = "contact", ["notes"] = "عرض للبحث" };
         var posted = await SalesApi.PostAsync(factory.CreateBareClient(), quote);
         Assert.True(posted.IsSuccessStatusCode, await posted.Content.ReadAsStringAsync());
         var quoteRow = (await SalesApi.QuotesAsync(owner, "q=66991122")).GetProperty("items")[0];

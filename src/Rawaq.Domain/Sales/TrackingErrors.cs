@@ -8,9 +8,9 @@ public static class TrackingErrors
     /// <summary>R2, R11: an unknown, malformed or switched-off link, and a lookup that matches nothing: the same answer.</summary>
     public static readonly Error NotFound = Error.NotFound("Tracking.NotFound", "لم نجد طلباً بهذه البيانات.");
 
-    /// <summary>R10. Rules: <c>orderNo</c> (ORD-YYYY-NNNNN), <c>phone</c> (8 digits or more).</summary>
+    /// <summary>R10. Rules: <c>orderNo</c> (ORD-YYYY-NNNNN), <c>phone</c> (8 digits or more), <c>email</c> (the shape, when one is given).</summary>
     public static Error LookupInvalid(IReadOnlyList<string> failedRules) =>
-        Error.Validation("Tracking.LookupInvalid", "أدخل رقم الطلب بالشكل ORD-2026-00042 ورقم الهاتف (8 أرقام على الأقل).")
+        Error.Validation("Tracking.LookupInvalid", "أدخل رقم الطلب بالشكل ORD-2026-00042 ورقم الهاتف (8 أرقام على الأقل) وبريداً إلكترونياً صحيحاً.")
             .WithExtension("failedRules", failedRules);
 
     /// <summary>R18: the link of the order is switched off.</summary>
