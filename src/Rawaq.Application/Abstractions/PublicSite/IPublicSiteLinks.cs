@@ -6,7 +6,7 @@ namespace Rawaq.Application.Abstractions.PublicSite;
 /// </summary>
 public interface IPublicSiteLinks
 {
-    /// <summary>The site address, for example <c>https://rawaqkw.com</c>.</summary>
+    /// <summary>The site address, for example <c>https://riwaqku.com</c>.</summary>
     string BaseUrl { get; }
 
     /// <summary>The public page of a door: <c>{BaseUrl}/d/{token}</c> (part 19; the QR sticker carries exactly this).</summary>
