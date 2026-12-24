@@ -82,7 +82,7 @@ jobs:
           global-json-file: global.json
       - name: Start PostgreSQL and Redis
         run: docker compose up -d --wait postgres redis
-      - name: Start the API (Development seed, raised per-IP limits: all virtual users share one IP)
+      - name: "Start the API (Development seed, raised per-IP limits: all virtual users share one IP)"
         env:
           ASPNETCORE_ENVIRONMENT: Development
           ASPNETCORE_URLS: http://localhost:5055
