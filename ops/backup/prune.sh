@@ -1,6 +1,6 @@
 #!/bin/bash
 # Retention (spec 26 section 2.1, R5): promotes the Friday backups to weekly/ and the 1st-of-the-month ones to monthly/ (hard links on the same volume,
-# so no extra room), keeps the newest 7 daily / 4 weekly / 6 monthly, never deletes the newest backup of all, drops stray .partial files and
+# so no extra room), keeps 7 days / 4 weeks / 6 months (one backup each, plus all of the newest day), never deletes the newest backup of all, drops stray .partial files and
 # ops.backup_runs rows older than 180 days. Safe to run by hand at any time.
 set -uo pipefail
 SCRIPT=prune
@@ -41,14 +41,12 @@ newest_base() {
     basename "$newest" .dump 2> /dev/null
 }
 
-# keep_newest DIR N
-keep_newest() {
-    local dir="$1" keep="$2" protected total excess dump base file
+# keep_days DIR N [all-of-newest-day]: the last backup of each of the newest N days that have one. Days, not files: every API release also takes a
+# backup, so a count of files would let one busy day push out the whole week. With the third argument the newest day keeps all of its backups.
+keep_days() {
+    local dir="$1" keep="$2" all="${3:+1}" protected dump base file
     [ "$keep" -ge 1 ] 2> /dev/null || keep=1
     protected="$(newest_base)"
-    total="$(list_dumps "$dir" | wc -l)"
-    excess=$((total - keep))
-    [ "$excess" -gt 0 ] || return 0
     while IFS= read -r dump; do
         base="$(basename "$dump" .dump)"
         if [ "$base" = "$protected" ]; then
@@ -58,13 +56,15 @@ keep_newest() {
         while IFS= read -r file; do
             unlink "$dir/$file" 2> /dev/null || true
         done < <(backup_files "$base")
-    done < <(list_dumps "$dir" | head -n "$excess")
+    done < <(list_dumps "$dir" | sort -r | awk -F/ -v keep="$keep" -v all="${all:-0}" '
+        { day = substr($NF, 7, 8); newest = (day != last); if (newest) { days++; last = day } }
+        days > keep || (!newest && !(all && days == 1))')
 }
 
 promote
-keep_newest "$BACKUP_DIR/daily" "$BACKUP_KEEP_DAILY"
-keep_newest "$BACKUP_DIR/weekly" "$BACKUP_KEEP_WEEKLY"
-keep_newest "$BACKUP_DIR/monthly" "$BACKUP_KEEP_MONTHLY"
+keep_days "$BACKUP_DIR/daily" "$BACKUP_KEEP_DAILY" all-of-newest-day
+keep_days "$BACKUP_DIR/weekly" "$BACKUP_KEEP_WEEKLY"
+keep_days "$BACKUP_DIR/monthly" "$BACKUP_KEEP_MONTHLY"
 
 # Half-written files left by a killed run (a live run holds the lock and writes for far less than a day).
 find "$BACKUP_DIR" -maxdepth 2 -name '*.partial' -mtime +1 -delete 2> /dev/null

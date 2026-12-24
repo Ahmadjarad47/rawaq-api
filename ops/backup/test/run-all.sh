@@ -108,6 +108,17 @@ for d in 20261203 20261204; do for ext in dump sha256 manifest.json; do echo x >
 prune.sh > /dev/null 2>&1; ls /work4b/daily/*.dump | xargs -n1 basename | tr "\n" " "')"
 check "R5: limits of 0 still keep the newest backup" "echo '$OUT' | grep -q 'rawaq-20261204-0300.dump'"
 
+OUT="$(b BACKUP_DIR=/work4c -- 'mkdir -p /work4c/daily /work4c/weekly /work4c/monthly /work4c/logs
+for d in 20261217-0300 20261218-0300 20261218-1500 20261219-0300 20261220-0300 20261221-0300 20261222-0300 20261223-0300 20261223-1100 20261224-0300 20261224-1136 20261224-1139 20261224-1311 20261224-1325 20261224-1437 20261224-1738 20261224-1804; do
+  for ext in dump sha256 manifest.json; do echo x > /work4c/daily/rawaq-$d.$ext; done
+done
+prune.sh > /dev/null 2>&1
+echo "old: $(ls /work4c/daily/*.dump | xargs -n1 basename | grep -v 20261224 | tr "\n" " ")"
+echo "today=$(ls /work4c/daily/rawaq-20261224-*.dump | wc -l) sidecars=$(ls /work4c/daily/*.sha256 /work4c/daily/*.json | wc -l) weekly=$(ls /work4c/weekly/*.dump | xargs -n1 basename | tr "\n" " ")"')"
+echo "$OUT" | sed 's/^/    /'
+check "a day with many releases does not push out the week: the last backup of each earlier day stays" "echo '$OUT' | grep -q 'old: rawaq-20261218-1500.dump rawaq-20261219-0300.dump rawaq-20261220-0300.dump rawaq-20261221-0300.dump rawaq-20261222-0300.dump rawaq-20261223-1100.dump $'"
+check "the newest day keeps all of its backups, the week has one" "echo '$OUT' | grep -q 'today=8 sidecars=28 weekly=rawaq-20261218-1500.dump $'"
+
 echo "== S26.5 restore-test.sh: ok, migration and counts match, restore_test ok=true"
 OUT="$(b -- 'restore-test.sh' 2>&1)"; RC=$?
 echo "$OUT" | sed 's/^/    /'
