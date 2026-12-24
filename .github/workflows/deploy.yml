@@ -1,6 +1,8 @@
 name: Deploy
 
 # After CI passes on main: build the image, push it to GHCR under the commit, then release it with no downtime (server-deploy: bin/deploy.sh).
+# Some GitHub runners cannot reach the server at all (their route to the hosting provider is dead, about 1 in 4). The release therefore checks
+# first and hands over to another machine, up to three times.
 # By hand (Run workflow): go back to the previous release.
 on:
   workflow_run:
@@ -55,25 +57,62 @@ jobs:
   release:
     name: Release (blue/green)
     needs: image
-    if: always() && (needs.image.result == 'success' || github.event_name == 'workflow_dispatch')
+    if: "!cancelled() && (needs.image.result == 'success' || github.event_name == 'workflow_dispatch')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
+    permissions: &release_permissions
       contents: read
       packages: read
-    env:
-      HOST: ${{ secrets.DEPLOY_HOST }}
-      ACTION: ${{ inputs.action }}
-    steps:
+    outputs: &outputs
+      reached: ${{ steps.reach.outputs.reached }}
+    steps: &release_steps
+      - name: Can this machine reach the server?
+        id: reach
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          for i in 1 2 3; do
+            if timeout 8 bash -c '</dev/tcp/$0/22' "$HOST" 2>/dev/null; then echo "reached=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 2
+          done
+          echo "reached=no" >> "$GITHUB_OUTPUT"
+          if [ "$LAST" = 1 ]; then echo "::error::The server is unreachable from three machines: nothing was released, the live site is unchanged"; exit 1; fi
+          echo "::notice::This machine cannot reach the server, trying another one"
       - name: SSH key and pinned host key
+        if: steps.reach.outputs.reached == 'yes'
         run: |
           install -m 700 -d ~/.ssh
           install -m 600 /dev/null ~/.ssh/id
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id
           printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
       - name: Release
+        if: steps.reach.outputs.reached == 'yes'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          ACTION: ${{ inputs.action }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then CMD="$ACTION"; else CMD="release api $SHA"; fi
           printf '%s' "$TOKEN" | ssh -i ~/.ssh/id -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 "deploy@$HOST" "$CMD"
+
+  release2:
+    name: Release (second machine)
+    needs: release
+    if: "!cancelled() && needs.release.outputs.reached == 'no'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: *release_permissions
+    outputs: *outputs
+    steps: *release_steps
+
+  release3:
+    name: Release (third machine)
+    needs: release2
+    if: "!cancelled() && needs.release2.outputs.reached == 'no'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: *release_permissions
+    outputs: *outputs
+    env:
+      LAST: 1
+    steps: *release_steps
