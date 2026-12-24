@@ -3,6 +3,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Notifications;
 using Rawaq.Application.Abstractions.PublicSite;
 using Rawaq.Domain.MasterData;
+using Rawaq.Domain.Messaging;
 using Rawaq.Domain.Sales;
 
 namespace Rawaq.Application.Features.Sales.Tracking.Common;
@@ -10,17 +11,20 @@ namespace Rawaq.Application.Features.Sales.Tracking.Common;
 /// <summary>
 /// Part 27 R13 to R18: queues a tracking message of an order through <see cref="ICustomerMessenger"/> (subject <c>orders</c>, so the order page and <c>orders.edit</c> handle it), in the language of the settings, with the
 /// order number and the tracking link. A cancelled order and one whose link is off get nothing (null). The customer may be new in the same transaction (a converted quote), so the local view is read first.
-/// It only adds entities: the caller saves.
+/// By e-mail when the customer has one and SMTP is on, held for <see cref="EmailHold"/> so the office can cancel it. It only changes entities: the caller saves.
 /// </summary>
 internal sealed class TrackingMessenger(IApplicationDbContext db, ICustomerMessenger messenger, IPublicSiteLinks links)
 {
+    /// <summary>How long an automatic e-mail waits before it leaves: inspections and jobs move stages without asking anyone, so this is the office's chance to stop it.</summary>
+    public static readonly TimeSpan EmailHold = TimeSpan.FromMinutes(5);
+
     /// <summary>The switches of the settings and the message language.</summary>
     public async Task<(TrackingSettings Settings, string Lang)> SettingsAsync(CancellationToken cancellationToken)
     {
         var s = await db.AppSettings.AsNoTracking()
-            .Select(x => new { x.TrackingMsgCreated, x.TrackingMsgReady, x.TrackingMsgScheduled, x.TrackingMsgInstalled, x.TrackingShowBalance, x.CustomerMessageLang })
+            .Select(x => new { x.TrackingMsgCreated, x.TrackingMsgReady, x.TrackingMsgScheduled, x.TrackingMsgInstalled, x.TrackingShowBalance, x.TrackingMsgProduction, x.TrackingMsgQuality, x.TrackingMsgDelivered, x.CustomerMessageLang })
             .FirstAsync(cancellationToken);
-        return (new TrackingSettings(s.TrackingMsgCreated, s.TrackingMsgReady, s.TrackingMsgScheduled, s.TrackingMsgInstalled, s.TrackingShowBalance), s.CustomerMessageLang);
+        return (new TrackingSettings(s.TrackingMsgCreated, s.TrackingMsgReady, s.TrackingMsgScheduled, s.TrackingMsgInstalled, s.TrackingShowBalance, s.TrackingMsgProduction, s.TrackingMsgQuality, s.TrackingMsgDelivered), s.CustomerMessageLang);
     }
 
     /// <summary>
@@ -54,7 +58,30 @@ internal sealed class TrackingMessenger(IApplicationDbContext db, ICustomerMesse
     }
 
     public async Task<QueueResult?> QueueAsync(
-        TrackedOrder order, string templateCode, string dedupeKey, string lang, IReadOnlyDictionary<string, string>? extra, CancellationToken cancellationToken)
+        TrackedOrder order, string templateCode, string dedupeKey, string lang, IReadOnlyDictionary<string, string>? extra, CancellationToken cancellationToken, bool emailOnly = false) =>
+        await DraftAsync(order, templateCode, dedupeKey, lang, extra, emailOnly, cancellationToken) is { } draft ? await messenger.QueueAsync(draft, cancellationToken) : null;
+
+    /// <summary>What <see cref="QueueAsync"/> would send now; null for a cancelled order or a link that is off.</summary>
+    public async Task<MessagePreview?> PreviewAsync(TrackedOrder order, string templateCode, string dedupeKey, string lang, CancellationToken cancellationToken) =>
+        await DraftAsync(order, templateCode, dedupeKey, lang, null, false, cancellationToken) is { } draft ? await messenger.PreviewAsync(draft, cancellationToken) : null;
+
+    /// <summary>
+    /// Takes back the tracking e-mails of an order that have not left yet: those of the given templates (null: all), except the one with <paramref name="exceptKey"/>. Messages an employee sends by hand stay.
+    /// </summary>
+    public async Task WithdrawAsync(Guid orderId, IReadOnlyList<string>? templates, CancellationToken cancellationToken, string? exceptKey = null)
+    {
+        var waiting = await db.OutboundMessages
+            .Where(m => m.SubjectType == "orders" && m.SubjectId == orderId && m.Status == MessageStatus.Queued && m.Channel == MessageChannel.Email
+                && m.TemplateCode != null && m.TemplateCode.StartsWith(TrackingTemplates.Prefix))
+            .ToListAsync(cancellationToken);
+        foreach (var message in waiting.Where(m => (templates is null || templates.Contains(m.TemplateCode!)) && (exceptKey is null || m.DedupeKey != exceptKey)))
+        {
+            message.Withdraw();
+        }
+    }
+
+    private async Task<CustomerMessageDraft?> DraftAsync(
+        TrackedOrder order, string templateCode, string dedupeKey, string lang, IReadOnlyDictionary<string, string>? extra, bool emailOnly, CancellationToken cancellationToken)
     {
         if (order.Status == OrderStatus.Cancelled || order.Token is not { } token)
         {
@@ -78,8 +105,8 @@ internal sealed class TrackingMessenger(IApplicationDbContext db, ICustomerMesse
             vars[key] = value;
         }
 
-        return await messenger.QueueAsync(
-            new CustomerMessageDraft(templateCode, new MessageRecipient(customer.Name, customer.Phone, customer.Email, customer.Id), vars, lang, "orders", order.Id, dedupeKey),
-            cancellationToken);
+        return new CustomerMessageDraft(
+            templateCode, new MessageRecipient(customer.Name, customer.Phone, customer.Email, customer.Id), vars, lang, "orders", order.Id, dedupeKey,
+            PreferEmail: true, EmailOnly: emailOnly, EmailHold: EmailHold);
     }
 }

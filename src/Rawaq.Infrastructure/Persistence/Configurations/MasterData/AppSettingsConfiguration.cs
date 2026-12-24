@@ -95,6 +95,9 @@ internal sealed class AppSettingsConfiguration : IEntityTypeConfiguration<AppSet
         builder.Property(s => s.TrackingMsgReady).HasDefaultValue(true);
         builder.Property(s => s.TrackingMsgScheduled).HasDefaultValue(true);
         builder.Property(s => s.TrackingMsgInstalled).HasDefaultValue(true);
+        builder.Property(s => s.TrackingMsgProduction).HasDefaultValue(true);
+        builder.Property(s => s.TrackingMsgQuality).HasDefaultValue(true);
+        builder.Property(s => s.TrackingMsgDelivered).HasDefaultValue(true);
         builder.Property(s => s.TrackingShowBalance).HasDefaultValue(true);
         builder.Property(s => s.RequireDeliverySignature).HasDefaultValue(false);
         builder.Property(s => s.RequireInstallationSignature).HasDefaultValue(false);

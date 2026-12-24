@@ -26,8 +26,8 @@ internal sealed class MessageAccess(IUserContext user, IAccessService access)
     /// <summary>The permissions that cover a subject type (the keys of parts that are not built yet simply never match).</summary>
     public static IReadOnlyList<string> SubjectPermissions(string? subjectType) => subjectType switch
     {
-        "quote" => [Permissions.QuotesEdit],
-        "order" => [Permissions.OrdersEdit, "aftersales.create"],
+        "quote" or "quotes" => [Permissions.QuotesEdit],
+        "order" or "orders" => [Permissions.OrdersEdit, "aftersales.create"],
         "service_ticket" => ["aftersales.create"],
         _ => [],
     };

@@ -8,4 +8,7 @@ public interface ICustomerMessenger
     /// returns <see cref="QueueOutcome.Duplicate"/> with the old message. An unknown template code is a programming error and throws.
     /// </summary>
     Task<QueueResult> QueueAsync(CustomerMessageDraft draft, CancellationToken ct = default);
+
+    /// <summary>What <see cref="QueueAsync"/> would do now, with the rendered text; adds nothing.</summary>
+    Task<MessagePreview> PreviewAsync(CustomerMessageDraft draft, CancellationToken ct = default);
 }

@@ -58,4 +58,29 @@ public sealed class MessagingDomainTests
         Assert.Equal(MessageStatus.Failed, m.Status);
         Assert.True(m.Retry().IsSuccess);
     }
+
+    [Fact]
+    public void A_held_email_waits_and_withdrawing_it_frees_its_key()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var m = Email("track:1:ready", now, now.AddMinutes(5));
+        Assert.Equal(now.AddMinutes(5), m.NextAttemptAt);
+        Assert.True(m.Withdraw().IsSuccess);
+        Assert.Equal(MessageStatus.Cancelled, m.Status);
+        Assert.Null(m.DedupeKey);
+        Assert.Null(m.NextAttemptAt);
+        Assert.True(m.Withdraw().IsFailure);
+    }
+
+    [Fact]
+    public void A_person_cannot_mark_an_email_as_sent()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var m = Email(null, now, null);
+        Assert.True(m.MarkSent(now, null).IsFailure);
+        Assert.Equal(MessageStatus.Queued, m.Status);
+    }
+
+    private static OutboundMessage Email(string? key, DateTimeOffset now, DateTimeOffset? notBefore) =>
+        OutboundMessage.Queue("general", null, "A", null, null, "a@example.com", "ar", MessageChannel.Email, "b", "s", null, null, key, now, null, notBefore);
 }

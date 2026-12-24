@@ -92,7 +92,7 @@ public sealed class TeamPerformanceTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(0, edited.GetProperty("rescheduleCount").GetInt32());
         Assert.Equal(day, edited.GetProperty("firstJobDate").GetString());
 
-        var moved = await IdentityApi.SendAsync(owner, HttpMethod.Put, url, OperationsApi.Etag(edited), new { teamId = team, date = OperationsApi.WorkDay(3), window = "am", address = "فيلا القرين", notes = "ملاحظة جديدة" });
+        var moved = await IdentityApi.SendAsync(owner, HttpMethod.Put, url, OperationsApi.Etag(edited), new { teamId = team, date = OperationsApi.WorkDay(4), window = "am", address = "فيلا القرين", notes = "ملاحظة جديدة" });
         var movedJob = await moved.Content.ReadFromJsonAsync<JsonElement>();
 
         Assert.Equal(1, movedJob.GetProperty("rescheduleCount").GetInt32());
@@ -112,7 +112,7 @@ public sealed class TeamPerformanceTests(ApiFactory factory) : IAsyncLifetime
 
         var failed = await (await OperationsApi.StatusAsync(owner, job, "failed")).Content.ReadFromJsonAsync<JsonElement>();
         var failedJob = failed.GetProperty("job");
-        var moved = await IdentityApi.SendAsync(owner, HttpMethod.Put, url, OperationsApi.Etag(failedJob), new { teamId = team, date = OperationsApi.WorkDay(3), window = "pm", address = "فيلا القرين", notes = (string?)null });
+        var moved = await IdentityApi.SendAsync(owner, HttpMethod.Put, url, OperationsApi.Etag(failedJob), new { teamId = team, date = OperationsApi.WorkDay(4), window = "pm", address = "فيلا القرين", notes = (string?)null });
         var planned = await (await OperationsApi.StatusAsync(owner, await moved.Content.ReadFromJsonAsync<JsonElement>(), "planned")).Content.ReadFromJsonAsync<JsonElement>();
         var done = await OperationsApi.StatusAsync(owner, planned.GetProperty("job"), "done");
 
@@ -122,7 +122,7 @@ public sealed class TeamPerformanceTests(ApiFactory factory) : IAsyncLifetime
 
         var today = IdentityApi.KuwaitToday();
         // The job was first put on a day ahead, so the period must reach it (failed and rescheduled count by the first day); it was done today.
-        var row = TeamPerformanceApi.RowOf(await TeamPerformanceApi.ReportAsync(owner, today, OperationsApi.WorkDay(3)), team);
+        var row = TeamPerformanceApi.RowOf(await TeamPerformanceApi.ReportAsync(owner, today, OperationsApi.WorkDay(4)), team);
         Assert.Equal(1, row.GetProperty("jobsDone").GetInt32());
         Assert.Equal(1, row.GetProperty("failed").GetInt32());
         Assert.Equal(1, row.GetProperty("failEvents").GetInt32());

@@ -206,3 +206,10 @@ public interface IDigestSection { string Code { get; } int Order { get; } Task<D
 - **اختبارات SMTP:** المحول الحقيقي `SmtpEmailChannel` (System.Net.Mail) ما اتجرّب ضد خادم SMTP؛ الاختبارات بتستبدل القناة بقناة مسجِّلة وبتتحقق من الاختيار والإرسال والمحاولات.
 - **الأقسام:** ما في `IDigestSection` غير الخمسة؛ وقسم «عروض جديدة» لسا بيتبدّل بالجزء 22.
 - **بيئة البناء:** تحذير NuGet NU1903 على `Microsoft.Bcl.Cryptography` 10.0.2 (وارد من حزمة غير الجزء) بيكسر البناء لأنه التحذيرات أخطاء؛ التحقق تم بـ `-p:NuGetAudit=false` بدون تعديل ملفات الحزم.
+
+## إضافة: الإيميل اليدوي (2026-12-24)
+- `POST /messages`: `channel: "email"` صار معناه إيميل حصراً: بدون إيميل للعميل أو SMTP مطفي ← `Message.EmailUnavailable` (422)، وما بيتحوّل لواتساب بصمت. `emailSubject` اختياري (سطر واحد، حد 120) بيستبدل موضوع القالب.
+- **R13:** رسالة قناتها `email` ما بتتعلّم «تم الإرسال» باليد (`Message.InvalidTransition`)؛ العامل بس بيعلّمها.
+- **R14 / الصلاحيات:** موضوع الرسالة `quote`/`quotes` و`order`/`orders` صاروا نفس الشي بفحص الصلاحية.
+- تفاصيل الرسالة فيها `nextAttemptAt`.
+- **اختبارات SMTP:** `SmtpEmailTests` بتجرّب المحوّل الحقيقي ضد خادم SMTP محلي.

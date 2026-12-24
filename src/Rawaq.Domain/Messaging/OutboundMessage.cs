@@ -49,7 +49,7 @@ public sealed class OutboundMessage : Entity
 
     public string? LastError { get; private set; }
 
-    /// <summary>When the sender may try again (null: now).</summary>
+    /// <summary>When the sender may take it (null: now): the hold of a new e-mail, or the wait after a failed attempt.</summary>
     public DateTimeOffset? NextAttemptAt { get; private set; }
 
     public DateTimeOffset QueuedAt { get; private set; }
@@ -62,7 +62,7 @@ public sealed class OutboundMessage : Entity
 
     public static OutboundMessage Queue(
         string? templateCode, Guid? customerId, string toName, string? toPhone, string? toPhoneDigits, string? toEmail, string lang, MessageChannel channel,
-        string body, string? emailSubject, string? subjectType, Guid? subjectId, string? dedupeKey, DateTimeOffset now, Guid? by) =>
+        string body, string? emailSubject, string? subjectType, Guid? subjectId, string? dedupeKey, DateTimeOffset now, Guid? by, DateTimeOffset? notBefore = null) =>
         new()
         {
             TemplateCode = templateCode,
@@ -80,13 +80,14 @@ public sealed class OutboundMessage : Entity
             SubjectId = subjectId,
             DedupeKey = dedupeKey,
             QueuedAt = now,
+            NextAttemptAt = notBefore,
             QueuedBy = by,
         };
 
-    /// <summary>R13: <c>queued</c> or <c>failed</c> to <c>sent</c>.</summary>
+    /// <summary>R13: <c>queued</c> or <c>failed</c> to <c>sent</c>. An e-mail leaves only through the sender, so nobody marks it by hand (it would be recorded as sent and never go out).</summary>
     public Result MarkSent(DateTimeOffset now, Guid? by)
     {
-        if (Status is not (MessageStatus.Queued or MessageStatus.Failed))
+        if (Channel == MessageChannel.Email || Status is not (MessageStatus.Queued or MessageStatus.Failed))
         {
             return MessageErrors.InvalidTransition;
         }
@@ -108,6 +109,18 @@ public sealed class OutboundMessage : Entity
 
         Status = MessageStatus.Cancelled;
         NextAttemptAt = null;
+        return Result.Success();
+    }
+
+    /// <summary>The event the message tells about was undone before it left (the order went back a stage, the visit moved): it is cancelled and its key is freed, so the event can announce itself again.</summary>
+    public Result Withdraw()
+    {
+        if (Cancel() is { IsFailure: true } refused)
+        {
+            return refused;
+        }
+
+        DedupeKey = null;
         return Result.Success();
     }
 

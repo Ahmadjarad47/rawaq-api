@@ -14,7 +14,8 @@ internal sealed class BuiltInTemplates : IMessageTemplateSource
             General, 18,
             new LocalizedText("رسالة عامة للعميل", "General customer message"),
             new LocalizedText("مرحبا {customerName}، {text} — {companyName}", "Hello {customerName}, {text} — {companyName}"),
-            ["customerName", "text", "companyName"]),
+            ["customerName", "text", "companyName"],
+            new LocalizedText("رسالة من {companyName}", "A message from {companyName}")),
         new(
             DigestEmail, 18,
             new LocalizedText("إيميل ملخص الصبح", "Morning digest e-mail"),

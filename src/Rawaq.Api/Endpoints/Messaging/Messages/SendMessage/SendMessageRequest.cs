@@ -5,4 +5,4 @@ namespace Rawaq.Api.Endpoints.Messaging.Messages.SendMessage;
 /// <c>channel</c> (only <c>email</c> may be asked) and the optional subject (<c>subjectType</c>: quote, order, service_ticket, customer).
 /// </summary>
 public sealed record SendMessageRequest(
-    string TemplateCode, Guid? CustomerId, SendMessageRecipient? To, string? Lang, Dictionary<string, string>? Vars, string? Channel, string? SubjectType, Guid? SubjectId);
+    string TemplateCode, Guid? CustomerId, SendMessageRecipient? To, string? Lang, Dictionary<string, string>? Vars, string? Channel, string? SubjectType, Guid? SubjectId, string? EmailSubject = null);

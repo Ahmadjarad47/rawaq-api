@@ -10,6 +10,9 @@ public static class MessageErrors
     /// <summary>R10 (422).</summary>
     public static readonly Error InvalidPhone = Error.Failure("Message.InvalidPhone", "رقم الهاتف غير صالح: 8 إلى 15 رقماً (الرقم الكويتي من 8 أرقام).");
 
+    /// <summary>E-mail was asked for but cannot be used (422): SMTP is off, the recipient has no address, or the template has no subject.</summary>
+    public static readonly Error EmailUnavailable = Error.Failure("Message.EmailUnavailable", "تعذّر الإرسال بالإيميل: تأكد أن قناة الإيميل مفعّلة وأن للعميل بريداً إلكترونياً.");
+
     /// <summary>R9.</summary>
     public static readonly Error TemplateInactive = Error.Conflict("Message.TemplateInactive", "قالب الرسالة معطّل.");
 

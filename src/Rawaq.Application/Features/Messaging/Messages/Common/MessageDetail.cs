@@ -6,4 +6,4 @@ namespace Rawaq.Application.Features.Messaging.Messages.Common;
 public sealed record MessageDetail(
     Guid Id, string? TemplateCode, Guid? CustomerId, string ToName, string? ToPhone, string? ToEmail, MessageChannel Channel, MessageStatus Status, string Lang, string Body,
     string? EmailSubject, string? WaLink, string? SubjectType, Guid? SubjectId, int Attempts, string? LastError, DateTimeOffset QueuedAt, string? QueuedByName, DateTimeOffset? SentAt,
-    string? SentByName, uint Version);
+    string? SentByName, uint Version, DateTimeOffset? NextAttemptAt);

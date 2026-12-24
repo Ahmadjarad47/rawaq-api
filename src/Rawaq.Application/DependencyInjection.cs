@@ -141,6 +141,7 @@ public static class DependencyInjection
         // Messaging (part 18): the notifier, the customer messenger, the cached templates, the access rule of messages, the built-in templates, the digest and its sections, and the daily tasks.
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<ICustomerMessenger, CustomerMessenger>();
+        services.AddScoped<EmailBrandLoader>();
         services.AddScoped<TemplateStore>();
         services.AddScoped<MessageAccess>();
         services.AddScoped<MessageTransitions>();

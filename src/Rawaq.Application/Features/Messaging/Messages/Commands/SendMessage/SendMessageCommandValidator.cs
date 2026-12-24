@@ -1,4 +1,5 @@
 using FluentValidation;
+using Rawaq.Domain.Messaging;
 
 namespace Rawaq.Application.Features.Messaging.Messages.Commands.SendMessage;
 
@@ -15,5 +16,6 @@ internal sealed class SendMessageCommandValidator : AbstractValidator<SendMessag
         RuleFor(c => c.ToName).MaximumLength(150);
         RuleFor(c => c.ToPhone).MaximumLength(30);
         RuleFor(c => c.ToEmail).MaximumLength(254);
+        RuleFor(c => c.EmailSubject).Must(v => v is null || (v.Length <= MessageTemplate.SubjectMaxLength && !v.Any(char.IsControl))).WithMessage("عنوان الإيميل سطر واحد حتى 120 حرفاً.");
     }
 }

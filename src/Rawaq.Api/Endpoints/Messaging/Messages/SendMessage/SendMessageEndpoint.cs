@@ -9,7 +9,7 @@ internal sealed class SendMessageEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app) =>
         app.MapPost("messages", async (SendMessageRequest r, HttpContext http, ISender sender, CancellationToken ct) =>
-                (await sender.Send(new SendMessageCommand(r.TemplateCode, r.CustomerId, r.To?.Name, r.To?.Phone, r.To?.Email, r.Lang, r.Vars, r.Channel, r.SubjectType, r.SubjectId), ct))
+                (await sender.Send(new SendMessageCommand(r.TemplateCode, r.CustomerId, r.To?.Name, r.To?.Phone, r.To?.Email, r.Lang, r.Vars, r.Channel, r.SubjectType, r.SubjectId, r.EmailSubject), ct))
                 .ToCreatedETagResult(http.Response, m => m.Version, m => $"/api/v1/messages/{m.Id}"))
             .RequireAuthorization(Permissions.CustomersEdit)
             .WithTags(MessagingTags.Messages)

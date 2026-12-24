@@ -80,9 +80,13 @@ internal sealed class ConvertQuoteCommandHandler(
             db.Customers.Add(customer);
             activity.Write(ActivityKind.Customer, ActivityTexts.CustomerCreated(customer.Name), new ActivitySubject("customers", customer.Id));
         }
-        else if (customer.Status != CustomerStatus.Active)
+        else
         {
-            customer.Reactivate();
+            customer.FillEmail(quote.Email);
+            if (customer.Status != CustomerStatus.Active)
+            {
+                customer.Reactivate();
+            }
         }
 
         var items = quote.Lines.OrderBy(l => l.LineNo)

@@ -140,10 +140,20 @@ public sealed partial class AppSettings : AuditableEntity
     /// <summary>Part 27: the "installed" message with the warranty links (stage 5).</summary>
     public bool TrackingMsgInstalled { get; private set; } = true;
 
+    /// <summary>Part 27: the "production started" e-mail (stage 1).</summary>
+    public bool TrackingMsgProduction { get; private set; } = true;
+
+    /// <summary>Part 27: the "in quality check" e-mail (stage 2).</summary>
+    public bool TrackingMsgQuality { get; private set; } = true;
+
+    /// <summary>Part 27: the "doors delivered" e-mail (stage 4).</summary>
+    public bool TrackingMsgDelivered { get; private set; } = true;
+
     /// <summary>Part 27: whether the public tracking page shows the payment state and the remaining amount.</summary>
     public bool TrackingShowBalance { get; private set; } = true;
 
-    public TrackingSettings Tracking => new(TrackingMsgCreated, TrackingMsgReady, TrackingMsgScheduled, TrackingMsgInstalled, TrackingShowBalance);
+    public TrackingSettings Tracking => new(
+        TrackingMsgCreated, TrackingMsgReady, TrackingMsgScheduled, TrackingMsgInstalled, TrackingShowBalance, TrackingMsgProduction, TrackingMsgQuality, TrackingMsgDelivered);
 
     public SizeLimits Sizes => new(MinW, MaxW, MinH, MaxH);
 
@@ -588,6 +598,7 @@ public sealed partial class AppSettings : AuditableEntity
     {
         (TrackingMsgCreated, TrackingMsgReady, TrackingMsgScheduled, TrackingMsgInstalled, TrackingShowBalance) =
             (tracking.MsgCreated, tracking.MsgReady, tracking.MsgScheduled, tracking.MsgInstalled, tracking.ShowBalance);
+        (TrackingMsgProduction, TrackingMsgQuality, TrackingMsgDelivered) = (tracking.MsgProduction, tracking.MsgQuality, tracking.MsgDelivered);
         return Result.Success();
     }
 

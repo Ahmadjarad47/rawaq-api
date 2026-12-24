@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <!-- Infrastructure: PostgreSQL (EF Core + Npgsql), Redis cache and other external services. -->
   <ItemGroup>
     <ProjectReference Include="..\Rawaq.Application\Rawaq.Application.csproj" />
@@ -27,5 +27,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <EmbeddedResource Include="Documents/Resources/**/*" />
+    <EmbeddedResource Include="Messaging/Resources/**/*" />
   </ItemGroup>
 </Project>

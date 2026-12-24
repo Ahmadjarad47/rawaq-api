@@ -41,6 +41,9 @@ internal sealed class TrackingJobNotifier(IApplicationDbContext db, TrackingMess
             ["teamName"] = lang == "en" && !string.IsNullOrWhiteSpace(team.NameEn) ? team.NameEn : team.Name,
         };
         var template = job.Kind == TeamKind.Delivery ? TrackingTemplates.Delivery : TrackingTemplates.Installation;
-        await messenger.QueueAsync(order, template, TrackingKeys.Visit(orderId, job.Kind, job.JobDate, job.Window), lang, extra, cancellationToken);
+        var key = TrackingKeys.Visit(orderId, job.Kind, job.JobDate, job.Window);
+        // A visit moved while its e-mail is still held: the customer gets the new time only.
+        await messenger.WithdrawAsync(orderId, [template], cancellationToken, exceptKey: key);
+        await messenger.QueueAsync(order, template, key, lang, extra, cancellationToken);
     }
 }

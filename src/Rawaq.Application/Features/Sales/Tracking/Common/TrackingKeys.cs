@@ -8,9 +8,8 @@ internal static class TrackingKeys
 {
     public static string Created(Guid orderId) => $"track:{orderId}:created";
 
-    public static string Ready(Guid orderId) => $"track:{orderId}:ready";
-
-    public static string Installed(Guid orderId) => $"track:{orderId}:installed";
+    /// <summary>One message per stage and order (<c>track:{id}:ready</c>).</summary>
+    public static string Stage(Guid orderId, string part) => $"track:{orderId}:{part}";
 
     /// <summary>R15: a new day or half-day is a new message; a new team or address alone is not.</summary>
     public static string Visit(Guid orderId, TeamKind kind, DateOnly date, JobWindow window) =>
