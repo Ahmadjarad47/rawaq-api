@@ -13,8 +13,8 @@ internal sealed class QuoteTemplates : IMessageTemplateSource
             Reminder, 22,
             new LocalizedText("تذكير بعرض سعر", "Quote reminder"),
             new LocalizedText(
-                "مرحبا {customerName}، بنذكّرك بعرض السعر {quoteNo} من {companyName} لـ {doorCount} أبواب بقيمة {total} د.ك، صالح لتاريخ {validUntil}. لأي سؤال أو لتأكيد الطلب: {contactPhone}",
-                "Hello {customerName}, a reminder of quote {quoteNo} from {companyName} for {doorCount} doors worth KWD {total}, valid until {validUntil}. For questions or to confirm the order: {contactPhone}"),
+                "مرحبا {customerName}، بنذكّرك بعرض السعر {quoteNo} من {companyName} (عدد الأبواب: {doorCount}) بقيمة {total} د.ك، صالح لتاريخ {validUntil}. لأي سؤال أو لتأكيد الطلب: {contactPhone}",
+                "Hello {customerName}, a reminder of quote {quoteNo} from {companyName} (doors: {doorCount}) worth KWD {total}, valid until {validUntil}. For questions or to confirm the order: {contactPhone}"),
             ["customerName", "quoteNo", "total", "doorCount", "validUntil", "companyName", "contactPhone"]),
     ];
 }

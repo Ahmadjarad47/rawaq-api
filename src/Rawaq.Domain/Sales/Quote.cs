@@ -84,8 +84,11 @@ public sealed class Quote : AuditableEntity
     /// <summary>New or contacted: the quote is still being worked.</summary>
     public bool IsOpen => Status is QuoteStatus.New or QuoteStatus.Contacted;
 
-    /// <summary>Spec 22 section 2: an open quote whose last day has passed (derived, never stored).</summary>
-    public bool IsExpired(DateOnly today) => IsOpen && ValidUntil < today;
+    /// <summary>A message from the contact page: a question, not an offer. It has no doors and no price, so it never expires and there is nothing to remind about.</summary>
+    public bool IsInquiry => Source == QuoteSource.Contact;
+
+    /// <summary>Spec 22 section 2: an open quote whose last day has passed (derived, never stored). A contact message has no last day.</summary>
+    public bool IsExpired(DateOnly today) => IsOpen && !IsInquiry && ValidUntil < today;
 
     /// <summary>The human number for a counter value: at least four digits, more after 9999 (R10).</summary>
     public static string FormatNo(long number) => "Q-" + number.ToString("0000", CultureInfo.InvariantCulture);
@@ -136,7 +139,8 @@ public sealed class Quote : AuditableEntity
             SurveyId = surveyId,
             Eta = draft.Eta,
             StatusChangedAt = now,
-            TrackingToken = Order.NewTrackingToken(),
+            // A contact message is a question, not an order: there is nothing to follow.
+            TrackingToken = draft.Source == QuoteSource.Contact ? null : Order.NewTrackingToken(),
         };
         var plan = schedule ?? QuoteSchedule.Default(now);
         quote.ValidUntil = plan.ValidUntil;
@@ -302,9 +306,9 @@ public sealed class Quote : AuditableEntity
         return Result.Success();
     }
 
-    /// <summary>R9: whether one more reminder may go: the quote must be open and below <paramref name="max"/> reminders (<c>Quote.Closed</c>, <c>Quote.ReminderLimit</c>).</summary>
+    /// <summary>R9: whether one more reminder may go: the quote must be open and below <paramref name="max"/> reminders (<c>Quote.Closed</c>, <c>Quote.ReminderLimit</c>). A contact message is refused: it has no price to remind about (<c>Quote.InquiryReminder</c>).</summary>
     public Result CheckCanRemind(int max) =>
-        !IsOpen ? QuoteErrors.Closed : RemindersSent >= max ? QuoteErrors.ReminderLimit : Result.Success();
+        !IsOpen ? QuoteErrors.Closed : IsInquiry ? QuoteErrors.InquiryReminder : RemindersSent >= max ? QuoteErrors.ReminderLimit : Result.Success();
 
     /// <summary>R9: records a reminder that was queued. It counts as a contact (<c>last_contact_at</c>) but leaves the follow-up day alone.</summary>
     public void RecordReminder(DateTimeOffset now)

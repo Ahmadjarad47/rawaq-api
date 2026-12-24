@@ -10,7 +10,13 @@ public sealed class QuoteFollowUpTests
 
     private static QuoteDraft Contact() => new("زبون", "+965 9955 1234", null, "حولي", "أريد عرض سعر", QuoteSource.Contact, null);
 
-    private static Quote Open(QuoteSchedule? schedule = null) => Quote.Create("Q-0001", Contact(), [], Now, schedule: schedule ?? QuoteSchedule.For(Today, 14, 2)).Value;
+    private static QuoteDraft Designer() => new("زبون", "+965 9955 1234", null, "حولي", null, QuoteSource.Configurator, null);
+
+    private static QuoteLineDraft Line() => new(Guid.NewGuid(), "باب", "Door", "WPVC", "plain", "white", 100, 230, 2, 75m, []);
+
+    private static Quote Inquiry(QuoteSchedule? schedule = null) => Quote.Create("Q-0001", Contact(), [], Now, schedule: schedule ?? QuoteSchedule.For(Today, 14, 2)).Value;
+
+    private static Quote Open(QuoteSchedule? schedule = null) => Quote.Create("Q-0001", Designer(), [Line()], Now, schedule: schedule ?? QuoteSchedule.For(Today, 14, 2)).Value;
 
     private static QuoteStatusChange Change(string? reason = null, string? note = null) => new(Now, Today, 2, reason, note);
 
@@ -93,6 +99,16 @@ public sealed class QuoteFollowUpTests
         Assert.Equal(QuoteErrors.Closed, quote.LogContact(Now, Today, 2, null, null).Error);
         Assert.Equal(QuoteErrors.Closed, quote.UpdateFollowUp(Today, Today, true, null, false, null).Error);
         Assert.Equal(QuoteErrors.Closed, quote.CheckCanRemind(2).Error);
+    }
+
+    [Fact]
+    public void A_contact_message_is_not_an_offer_it_never_expires_and_has_no_reminder_but_can_be_followed_up()
+    {
+        var inquiry = Inquiry(QuoteSchedule.For(Today.AddDays(-20), 14, 2));
+
+        Assert.False(inquiry.IsExpired(Today));
+        Assert.Equal(QuoteErrors.InquiryReminder, inquiry.CheckCanRemind(2).Error);
+        Assert.True(inquiry.LogContact(Now, Today, 2, null, "رددنا على سؤاله").IsSuccess);
     }
 
     [Fact]

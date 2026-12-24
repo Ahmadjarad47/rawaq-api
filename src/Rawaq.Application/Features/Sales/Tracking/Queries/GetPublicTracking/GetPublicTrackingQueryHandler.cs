@@ -75,7 +75,8 @@ internal sealed class GetPublicTrackingQueryHandler(IApplicationDbContext db, IC
 
         var settings = await db.AppSettings.AsNoTracking()
             .Select(s => new { s.CompanyNameAr, s.CompanyNameEn, s.ContactPhone, s.ContactWhatsapp, s.TrackingShowBalance }).FirstAsync(cancellationToken);
-        var payment = settings.TrackingShowBalance ? new PublicTrackingPayment(OrderRules.PaymentState(order.Total, order.Paid), order.Total - order.Paid) : null;
+        // A cancelled order asks for no money: the page must not show a remaining amount for doors nobody will make.
+        var payment = settings.TrackingShowBalance && !cancelled ? new PublicTrackingPayment(OrderRules.PaymentState(order.Total, order.Paid), order.Total - order.Paid) : null;
         var state = cancelled ? PublicTrackingState.Cancelled : order.Status == OrderStatus.Completed ? PublicTrackingState.Completed : PublicTrackingState.Active;
 
         return new PublicTrackingResponse(

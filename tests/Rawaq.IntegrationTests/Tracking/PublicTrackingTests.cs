@@ -30,7 +30,9 @@ public sealed class PublicTrackingTests(ApiFactory factory) : IAsyncLifetime
         var fullName = await factory.ScalarAsync($"SELECT c.name FROM crm.customers c JOIN sales.orders o ON o.customer_id = c.id WHERE o.id = '{id}'");
 
         Assert.Equal(order.GetProperty("no").GetString(), page.GetProperty("orderNo").GetString());
-        Assert.Equal(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0], page.GetProperty("firstName").GetString());
+        // the order's customer is a company: neither "hello company" nor its full name (R3, R4)
+        Assert.StartsWith("شركة", fullName, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, page.GetProperty("firstName").GetString());
         Assert.Equal("active", page.GetProperty("state").GetString());
         Assert.Equal(6, page.GetProperty("timeline").GetArrayLength());
         Assert.Equal("current", TrackingApi.StepStatus(page, 0));

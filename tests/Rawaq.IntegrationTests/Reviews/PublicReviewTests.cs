@@ -142,7 +142,7 @@ public sealed class PublicReviewTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_display_name_defaults_to_the_first_name_of_the_customer_and_the_consent_is_not_assumed()
+    public async Task The_display_name_of_a_company_defaults_to_customer_not_to_the_word_company_and_the_consent_is_not_assumed()
     {
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var products = await OrdersApi.ProductsAsync(owner);
@@ -153,7 +153,8 @@ public sealed class PublicReviewTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await visitor.PostAsJsonAsync($"{ReviewsApi.PublicReviews}/{token}", new { rating = 4 })).StatusCode);
 
         var review = await ReviewsApi.ReviewAsync(owner, reviewId);
-        Assert.Equal(customerName.Split(' ')[0], review.GetProperty("displayName").GetString());
+        Assert.StartsWith("شركة", customerName, StringComparison.Ordinal);
+        Assert.Equal("عميل", review.GetProperty("displayName").GetString());
         Assert.False(review.GetProperty("consentPublish").GetBoolean());
         Assert.Equal("submitted", review.GetProperty("status").GetString());
     }

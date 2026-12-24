@@ -35,6 +35,9 @@ public static class ActivityTexts
 
     public static ActivityText ProjectClosed(string no, string name) => new($"تم إغلاق المشروع {no}: {name}", $"Project {no} closed: {name}");
 
+    public static ActivityText InquiryReceived(string no, string name) =>
+        new($"رسالة استفسار {no} من {name}", $"Contact message {no} from {name}");
+
     public static ActivityText QuoteReceived(string no, string name) =>
         new($"عرض سعر جديد {no} من {name}", $"New quote request {no} from {name}");
 

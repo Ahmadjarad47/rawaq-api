@@ -13,7 +13,7 @@ internal static class WinLossSql
                (count(*) FILTER (WHERE q.status = 'converted'))::int AS converted,
                (count(*) FILTER (WHERE q.status = 'lost'))::int AS lost,
                (count(*) FILTER (WHERE q.status IN ('new', 'contacted')))::int AS open,
-               (count(*) FILTER (WHERE q.status IN ('new', 'contacted') AND q.valid_until < {2}::date))::int AS expired,
+               (count(*) FILTER (WHERE q.status IN ('new', 'contacted') AND q.source <> 'contact' AND q.valid_until < {2}::date))::int AS expired,
                COALESCE(sum(q.total) FILTER (WHERE q.status = 'converted'), 0) AS converted_value,
                COALESCE(sum(q.total) FILTER (WHERE q.status = 'lost'), 0) AS lost_value,
                avg(extract(epoch FROM (q.status_changed_at - q.created_at)) / 86400.0) FILTER (WHERE q.status = 'converted') AS avg_days

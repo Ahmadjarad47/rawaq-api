@@ -24,8 +24,8 @@ internal sealed class GetQuoteCountsQueryHandler(IApplicationDbContext db) : IQu
             .Select(g => new
             {
                 Due = g.Count(q => q.FollowUpAt != null && q.FollowUpAt <= today),
-                Expiring = g.Count(q => q.ValidUntil >= today && q.ValidUntil <= last),
-                Expired = g.Count(q => q.ValidUntil < today),
+                Expiring = g.Count(q => q.Source != QuoteSource.Contact && q.ValidUntil >= today && q.ValidUntil <= last),
+                Expired = g.Count(q => q.Source != QuoteSource.Contact && q.ValidUntil < today),
             })
             .FirstOrDefaultAsync(cancellationToken);
 

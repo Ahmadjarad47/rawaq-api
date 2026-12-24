@@ -55,7 +55,7 @@ internal sealed partial class CreatePublicQuoteCommandHandler(
         }
 
         db.Quotes.Add(quote);
-        activity.Write(ActivityKind.Quote, ActivityTexts.QuoteReceived(quote.No, quote.CustomerName), new ActivitySubject("quotes", quote.Id, quote.No));
+        activity.Write(ActivityKind.Quote, source == QuoteSource.Contact ? ActivityTexts.InquiryReceived(quote.No, quote.CustomerName) : ActivityTexts.QuoteReceived(quote.No, quote.CustomerName), new ActivitySubject("quotes", quote.Id, quote.No));
 
         // Part 27 addendum: the customer gets the reference number and the tracking link (e-mail when possible), in the same save.
         await tracking.QueueQuoteReceivedAsync(quote, cancellationToken);

@@ -8,11 +8,30 @@ public static partial class TrackingRules
     public const int FirstNameMaxLength = 40;
     public const int MinPhoneDigits = 8;
 
-    /// <summary>Part 27 R4: the first word of the customer name (up to 40 characters).</summary>
+    /// <summary>First words that name a kind of customer, not a customer: "Hello company" says nothing and the full name must stay out of the public page (R3), so no name is shown.</summary>
+    private static readonly HashSet<string> EntityWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "شركة", "الشركة", "مؤسسة", "مجموعة", "مكتب", "معرض", "مصنع", "محل", "محلات", "مجمع", "برج", "عمارة", "فندق", "مدرسة", "مستشفى", "مطعم", "جمعية", "فيلا", "بيت", "ديوان",
+        "Company", "The", "Villa", "Hotel", "Tower", "Office",
+    };
+
+    /// <summary>First words that only mean something with the next one: عبد الله, أبو سلطان, م. هدى.</summary>
+    private static readonly HashSet<string> OpeningWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "عبد", "أبو", "ابو", "بو", "أم", "ام", "بنت", "ابن", "بن", "آل", "م.", "د.", "أ.", "م", "د", "أ", "السيد", "السيدة", "المهندس", "المهندسة", "الدكتور", "الدكتورة", "الشيخ", "الشيخة",
+        "Abu", "Umm", "Abd", "Abdul", "Mr", "Mr.", "Mrs", "Mrs.", "Ms", "Ms.", "Dr", "Dr.", "Eng", "Eng.",
+    };
+
+    /// <summary>
+    /// Part 27 R4: how the public pages call the customer (up to 40 characters): the first word of the name, with the next word when the first is only an opening (أبو سلطان). Empty for a company or a place
+    /// (شركة الخليج): the page then greets without a name.
+    /// </summary>
     public static string FirstName(string? name)
     {
-        var first = (name ?? string.Empty).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
-        return first.Length > FirstNameMaxLength ? first[..FirstNameMaxLength] : first;
+        var words = (name ?? string.Empty).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var take = words.Length == 0 || EntityWords.Contains(words[0]) ? 0 : OpeningWords.Contains(words[0]) ? 2 : 1;
+        var shown = string.Join(' ', words.Take(take));
+        return shown.Length > FirstNameMaxLength ? shown[..FirstNameMaxLength].TrimEnd() : shown;
     }
 
     /// <summary>Part 27 R10: the order number as typed, cleaned: spaces out, upper case, <c>ORD-</c> added when missing. Null when it is not <c>ORD-YYYY-NNNNN</c> (five digits or more).</summary>

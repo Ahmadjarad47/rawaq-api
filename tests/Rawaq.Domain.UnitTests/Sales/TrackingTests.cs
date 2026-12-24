@@ -92,9 +92,14 @@ public sealed class TrackingTests
 
     [Theory]
     [InlineData("أحمد محمد العلي", "أحمد")]
-    [InlineData("  شركة   الخليج ", "شركة")]
+    [InlineData("  شركة   الخليج ", "")]
+    [InlineData("مؤسسة الواحة للمقاولات", "")]
+    [InlineData("أبو سلطان العجمي", "أبو سلطان")]
+    [InlineData("عبد الله المطيري", "عبد الله")]
+    [InlineData("م. هدى الكندري", "م. هدى")]
+    [InlineData("أبو", "أبو")]
     [InlineData("", "")]
-    public void The_first_name_is_the_first_word(string name, string expected) => Assert.Equal(expected, TrackingRules.FirstName(name));
+    public void The_greeting_name_is_the_first_name_and_empty_for_a_company(string name, string expected) => Assert.Equal(expected, TrackingRules.FirstName(name));
 
     [Fact]
     public void A_lookup_phone_needs_eight_digits()

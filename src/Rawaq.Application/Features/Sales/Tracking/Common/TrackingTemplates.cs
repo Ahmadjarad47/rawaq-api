@@ -17,6 +17,9 @@ internal sealed class TrackingTemplates : IMessageTemplateSource
     /// <summary>Part 27 addendum: the message a customer gets when a quote request arrives from the site (the reference number and the tracking link); e-mail when possible.</summary>
     public const string QuoteReceived = "tracking-quote-received";
 
+    /// <summary>The answer to a message from the contact page: we have it and will reply. No order, no tracking link (so not under <see cref="Prefix"/>).</summary>
+    public const string InquiryReceived = "inquiry-received";
+
     /// <summary>Every tracking template starts with this (the order page lists the tracking messages by it).</summary>
     public const string Prefix = "tracking-";
 
@@ -26,10 +29,10 @@ internal sealed class TrackingTemplates : IMessageTemplateSource
             Link, 27,
             new LocalizedText("رابط تتبّع الطلب", "Order tracking link"),
             new LocalizedText(
-                "أهلاً {customerName}، استلمنا طلبك {orderNo} من {companyName}. تابع مراحل طلبك وموعد التسليم من هنا: {link}",
-                "Hello {customerName}, we received your order {orderNo} at {companyName}. Follow its progress and delivery date here: {link}"),
+                "أهلاً {customerName}، تمّ تأكيد طلبك {orderNo} لدى {companyName}. تابع مراحل طلبك وموعد التسليم من هنا: {link}",
+                "Hello {customerName}, your order {orderNo} at {companyName} is confirmed. Follow its progress and delivery date here: {link}"),
             ["customerName", "orderNo", "link", "companyName"],
-            new LocalizedText("استلمنا طلبك {orderNo} — {companyName}", "We received your order {orderNo} — {companyName}")),
+            new LocalizedText("تمّ تأكيد طلبك {orderNo} — {companyName}", "Your order {orderNo} is confirmed — {companyName}")),
         new(
             Production, 27,
             new LocalizedText("بدأ الإنتاج", "Production started"),
@@ -94,5 +97,13 @@ internal sealed class TrackingTemplates : IMessageTemplateSource
                 "Hello {customerName}, we received your request {quoteNo} at {companyName}. Our sales team will contact you to confirm the offer, and you can follow your order step by step here: {link}"),
             ["customerName", "quoteNo", "link", "companyName"],
             new LocalizedText("استلمنا طلبك {quoteNo} — {companyName}", "We received your request {quoteNo} — {companyName}")),
+        new(
+            InquiryReceived, 27,
+            new LocalizedText("استلام رسالة من الموقع", "Contact message received"),
+            new LocalizedText(
+                "أهلاً {customerName}، وصلتنا رسالتك. سيقرأها فريق {companyName} ويتواصل معك قريباً.",
+                "Hello {customerName}, we got your message. The {companyName} team will read it and get back to you soon."),
+            ["customerName", "companyName"],
+            new LocalizedText("وصلتنا رسالتك — {companyName}", "We got your message — {companyName}")),
     ];
 }

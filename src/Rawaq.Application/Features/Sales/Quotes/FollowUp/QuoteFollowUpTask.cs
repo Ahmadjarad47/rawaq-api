@@ -45,7 +45,7 @@ internal sealed class QuoteFollowUpTask(IApplicationDbContext db, INotifier noti
         }
 
         var last = day.AddDays(expiringDays);
-        var expiring = await open.CountAsync(q => q.ValidUntil >= day && q.ValidUntil <= last, ct);
+        var expiring = await open.CountAsync(q => q.Source != QuoteSource.Contact && q.ValidUntil >= day && q.ValidUntil <= last, ct);
         if (expiring > 0)
         {
             await notifier.NotifyAsync(

@@ -95,9 +95,11 @@ public sealed class QuoteFollowUpSeeder(ApplicationDbContext db, IDbLocks locks,
             var id = quote.Id;
             var valid = today.AddDays(row.ValidOffset);
             var follow = row.FollowOffset is { } offset ? today.AddDays(offset) : (DateOnly?)null;
+            // An open quote with an end date is an offer (a contact message never expires); the lost ones stay contact messages.
+            var source = row.Lost is null ? QuoteSource.Configurator : QuoteSource.Contact;
             var changedAt = row.Lost is null ? created : created.AddDays(3);
             await db.Quotes.Where(q => q.Id == id).ExecuteUpdateAsync(
-                s => s.SetProperty(q => q.CreatedAt, created).SetProperty(q => q.StatusChangedAt, changedAt)
+                s => s.SetProperty(q => q.Source, source).SetProperty(q => q.CreatedAt, created).SetProperty(q => q.StatusChangedAt, changedAt)
                     .SetProperty(q => q.ValidUntil, valid).SetProperty(q => q.FollowUpAt, follow),
                 cancellationToken);
         }

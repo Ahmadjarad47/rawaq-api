@@ -67,6 +67,28 @@ public sealed class QuoteTrackingTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_contact_message_is_not_an_order_no_tracking_key_no_page_no_lookup_and_its_message_has_no_link()
+    {
+        using var visitor = factory.CreateBareClient();
+        var response = await SalesApi.PostAsync(visitor, SalesApi.Contact("هل تعملون يوم السبت؟", Phone));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("id").GetGuid();
+        var no = created.GetProperty("no").GetString()!;
+
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("trackingToken").ValueKind);
+        Assert.Equal("inquiry-received", await factory.ScalarAsync($"SELECT string_agg(template_code, ',') FROM messaging.outbound_messages WHERE subject_id = '{id}'"));
+        Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM messaging.outbound_messages WHERE subject_id = '{id}' AND body NOT LIKE '%http%' AND body NOT LIKE '%{no}%' AND body NOT LIKE '%طلبك%'"));
+        Assert.Equal(HttpStatusCode.NotFound, (await TrackingApi.LookupAsync(visitor, no, Phone)).StatusCode);
+
+        // One sent before this rule still has a key: its page and its lookup are closed too.
+        var old = Guid.NewGuid().ToString("N");
+        await factory.ExecuteAsync($"UPDATE sales.quotes SET tracking_token = '{old}' WHERE id = '{id}'");
+        Assert.Equal(HttpStatusCode.NotFound, (await TrackingApi.PublicAsync(visitor, old)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await TrackingApi.LookupAsync(visitor, no, Phone)).StatusCode);
+    }
+
+    [Fact]
     public async Task The_order_made_from_the_quote_keeps_its_link_and_the_quote_number_still_finds_it()
     {
         var created = await SendQuoteAsync();

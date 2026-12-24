@@ -9,6 +9,9 @@ internal static class QuoteResponses
 {
     public const string MessageSubject = "quote";
 
+    /// <summary>The automatic "we received it" messages carry the area name instead (part 27); the detail shows both, or it says nothing was sent when something was.</summary>
+    private const string AutomaticSubject = "quotes";
+
     /// <summary>Needs the lines and their accessories loaded.</summary>
     public static async Task<QuoteResponse> BuildAsync(IApplicationDbContext db, Quote quote, DateOnly today, CancellationToken cancellationToken)
     {
@@ -19,7 +22,7 @@ internal static class QuoteResponses
             ? await db.Surveys.AsNoTracking().Where(s => s.Id == surveyId).Select(s => new QuoteSurveyRef(s.Id, s.No)).FirstOrDefaultAsync(cancellationToken)
             : null;
         var messages = await db.OutboundMessages.AsNoTracking()
-            .Where(m => m.SubjectType == MessageSubject && m.SubjectId == quote.Id)
+            .Where(m => (m.SubjectType == MessageSubject || m.SubjectType == AutomaticSubject) && m.SubjectId == quote.Id)
             .OrderByDescending(m => m.QueuedAt)
             .Select(m => new QuoteMessageRef(m.Id, m.Status, m.Channel, m.QueuedAt, m.SentAt))
             .ToListAsync(cancellationToken);

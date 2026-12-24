@@ -77,7 +77,7 @@ internal sealed class LookupTrackingCommandHandler(IApplicationDbContext db, IUn
     private async Task<string?> QuoteTokenAsync(string quoteNo, List<string> candidates, string? email, CancellationToken cancellationToken)
     {
         var quote = await db.Quotes.AsNoTracking()
-            .Where(q => q.No == quoteNo && candidates.Contains(EF.Property<string>(q, "PhoneDigits")))
+            .Where(q => q.No == quoteNo && q.Source != QuoteSource.Contact && candidates.Contains(EF.Property<string>(q, "PhoneDigits")))
             .Select(q => new { q.Id, q.Status, q.OrderId, q.TrackingToken, HasEmail = q.Email != null })
             .FirstOrDefaultAsync(cancellationToken);
         if (quote is null)

@@ -7,6 +7,7 @@ using Rawaq.Application.Features.Aftersales.Public.Common;
 using Rawaq.Domain.Aftersales;
 using Rawaq.Domain.Common;
 using Rawaq.Domain.Identity;
+using Rawaq.Domain.Sales;
 
 namespace Rawaq.Application.Features.Aftersales.Public.Commands.SubmitPublicReview;
 
@@ -41,7 +42,7 @@ internal sealed class SubmitPublicReviewCommandHandler(IApplicationDbContext db,
                               join c in db.Customers.AsNoTracking() on o.CustomerId equals c.Id
                               select new { OrderNo = o.No, c.Name }).FirstAsync(cancellationToken);
         var submission = new ReviewSubmission(command.Rating ?? 0, command.Comment, command.DisplayName, command.ConsentPublish);
-        if (review.Submit(submission, FirstName(customer.Name), clock.UtcNow, clock.Today) is { IsFailure: true } failed)
+        if (review.Submit(submission, TrackingRules.FirstName(customer.Name) is { Length: > 0 } first ? first : "عميل", clock.UtcNow, clock.Today) is { IsFailure: true } failed)
         {
             return failed.Error;
         }
@@ -66,12 +67,5 @@ internal sealed class SubmitPublicReviewCommandHandler(IApplicationDbContext db,
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var google = await db.AppSettings.AsNoTracking().Select(s => s.GoogleReviewUrl).FirstAsync(cancellationToken);
         return new PublicReviewSubmitResponse(google);
-    }
-
-    /// <summary>R5: the default display name is the first name of the customer (up to 60 characters).</summary>
-    private static string FirstName(string name)
-    {
-        var first = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
-        return first.Length > Review.MaxDisplayName ? first[..Review.MaxDisplayName] : first;
     }
 }

@@ -35,7 +35,8 @@ public sealed class QuoteFollowUpTests(ApiFactory factory) : IAsyncLifetime
         Assert.False(quote.GetProperty("expired").GetBoolean());
         Assert.Equal(0, quote.GetProperty("remindersSent").GetInt32());
         Assert.Equal(JsonValueKind.Null, quote.GetProperty("lastContactAt").ValueKind);
-        Assert.Empty(quote.GetProperty("messages").EnumerateArray());
+        // the "we have your message" text that went out by itself is part of the history
+        Assert.Single(quote.GetProperty("messages").EnumerateArray());
     }
 
     [Fact]
@@ -134,7 +135,7 @@ public sealed class QuoteFollowUpTests(ApiFactory factory) : IAsyncLifetime
     public async Task S22_6_the_follow_up_edit_checks_the_validity_extends_an_expired_quote_and_keeps_an_absent_field()
     {
         using var owner = await OwnerAsync();
-        var id = Id(await DetailAsync(owner, "Q-0001"));
+        var id = Id(await DetailAsync(owner, "Q-0002"));
         var follow = (await DetailAsync(owner, id)).GetProperty("followUpAt").GetString();
         await factory.ExecuteAsync($"UPDATE sales.quotes SET valid_until = '{Day(-5)}' WHERE id = '{id}'");
 
@@ -229,6 +230,29 @@ public sealed class QuoteFollowUpTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("Quote.Closed", await IdentityApi.CodeAsync(closed));
         Assert.Equal(2, (await DetailAsync(owner, id)).GetProperty("remindersSent").GetInt32());
         Assert.Equal(2, await factory.CountAsync("SELECT count(*) FROM messaging.outbound_messages WHERE subject_type = 'quote'"));
+    }
+
+    [Fact]
+    public async Task A_contact_message_is_not_an_offer_no_reminder_never_expired_and_the_received_mail_is_in_its_history()
+    {
+        using var owner = await OwnerAsync();
+        using var visitor = factory.CreateBareClient();
+        var posted = await SalesApi.PostAsync(visitor, SalesApi.Contact());
+        var id = (await posted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        await factory.ExecuteAsync($"UPDATE sales.quotes SET valid_until = '{Day(-1)}' WHERE id = '{id}'");
+        await factory.Services.InvalidateAsync("quotes");
+
+        var reminder = await RemindAsync(owner, id);
+        var detail = await DetailAsync(owner, id);
+        var counts = await owner.GetFromJsonAsync<JsonElement>("/api/v1/quotes/counts");
+        var expired = await owner.GetFromJsonAsync<JsonElement>("/api/v1/quotes?followUp=expired");
+
+        Assert.Equal(HttpStatusCode.Conflict, reminder.StatusCode);
+        Assert.Equal("Quote.InquiryReminder", await IdentityApi.CodeAsync(reminder));
+        Assert.False(detail.GetProperty("expired").GetBoolean());
+        Assert.Single(detail.GetProperty("messages").EnumerateArray());
+        Assert.Equal(0, counts.GetProperty("expired").GetInt32());
+        Assert.Equal(0, expired.GetProperty("total").GetInt32());
     }
 
     [Fact]

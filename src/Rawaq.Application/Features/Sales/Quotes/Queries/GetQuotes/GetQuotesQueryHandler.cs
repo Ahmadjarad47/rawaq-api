@@ -28,7 +28,7 @@ internal sealed class GetQuotesQueryHandler(IApplicationDbContext db, ICacheServ
                 q.Id, q.No, q.CustomerName, q.Phone, q.City, q.Source, q.DoorCount, q.Total, q.Eta, q.Status, q.CreatedAt, q.OrderId, q.SurveyId,
                 db.Surveys.Where(s => s.Id == q.SurveyId).Select(s => s.No).FirstOrDefault(),
                 q.ValidUntil, q.FollowUpAt, q.LastContactAt,
-                (q.Status == QuoteStatus.New || q.Status == QuoteStatus.Contacted) && q.ValidUntil < today,
+                (q.Status == QuoteStatus.New || q.Status == QuoteStatus.Contacted) && q.Source != QuoteSource.Contact && q.ValidUntil < today,
                 q.LostReason, q.RemindersSent, q.Version)),
             request,
             token);
@@ -88,8 +88,8 @@ internal sealed class GetQuotesQueryHandler(IApplicationDbContext db, ICacheServ
             quotes = filter.FollowUp switch
             {
                 "due" => quotes.Where(q => q.FollowUpAt != null && q.FollowUpAt <= today),
-                "expiring" => quotes.Where(q => q.ValidUntil >= today && q.ValidUntil <= last),
-                "expired" => quotes.Where(q => q.ValidUntil < today),
+                "expiring" => quotes.Where(q => q.Source != QuoteSource.Contact && q.ValidUntil >= today && q.ValidUntil <= last),
+                "expired" => quotes.Where(q => q.Source != QuoteSource.Contact && q.ValidUntil < today),
                 _ => quotes.Where(q => q.FollowUpAt == null),
             };
         }

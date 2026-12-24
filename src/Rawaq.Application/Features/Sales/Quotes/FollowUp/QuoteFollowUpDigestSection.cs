@@ -25,8 +25,8 @@ internal sealed class QuoteFollowUpDigestSection(IApplicationDbContext db) : IDi
             .Select(g => new
             {
                 Due = g.Count(q => q.FollowUpAt != null && q.FollowUpAt <= day),
-                Expiring = g.Count(q => q.ValidUntil >= day && q.ValidUntil <= last),
-                Expired = g.Count(q => q.ValidUntil < day),
+                Expiring = g.Count(q => q.Source != QuoteSource.Contact && q.ValidUntil >= day && q.ValidUntil <= last),
+                Expired = g.Count(q => q.Source != QuoteSource.Contact && q.ValidUntil < day),
             })
             .FirstOrDefaultAsync(ct);
         if (counts is null || (counts.Due == 0 && counts.Expiring == 0 && counts.Expired == 0))

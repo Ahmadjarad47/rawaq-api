@@ -10,7 +10,7 @@ public static class TrackingErrors
 
     /// <summary>R10. Rules: <c>orderNo</c> (ORD-YYYY-NNNNN), <c>phone</c> (8 digits or more), <c>email</c> (the shape, when one is given).</summary>
     public static Error LookupInvalid(IReadOnlyList<string> failedRules) =>
-        Error.Validation("Tracking.LookupInvalid", "أدخل رقم الطلب بالشكل ORD-2026-00042 ورقم الهاتف (8 أرقام على الأقل) وبريداً إلكترونياً صحيحاً.")
+        Error.Validation("Tracking.LookupInvalid", "أدخل رقم الطلب (ORD-2026-00042) أو المرجع (Q-0042) ورقم الهاتف (8 أرقام على الأقل) وبريداً إلكترونياً صحيحاً.")
             .WithExtension("failedRules", failedRules);
 
     /// <summary>R18: the link of the order is switched off.</summary>

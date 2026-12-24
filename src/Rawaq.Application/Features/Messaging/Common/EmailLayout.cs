@@ -25,6 +25,7 @@ public static partial class EmailLayout
     private static readonly Dictionary<string, Look> Looks = new(StringComparer.Ordinal)
     {
         [TrackingTemplates.QuoteReceived] = new("وصلنا طلبك", "We have your request", null),
+        [TrackingTemplates.InquiryReceived] = new("وصلتنا رسالتك", "We have your message", null),
         [TrackingTemplates.Link] = new("طلبك صار عندنا", "Your order is with us", OrderStages.Measure),
         [TrackingTemplates.Production] = new("أبوابك قيد التصنيع", "Your doors are being made", OrderStages.Production),
         [TrackingTemplates.Quality] = new("أبوابك في فحص الجودة", "Your doors are in quality check", OrderStages.Quality),

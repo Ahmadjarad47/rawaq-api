@@ -49,6 +49,9 @@ public static class QuoteErrors
     /// <summary>Spec 22 R9: the reminders of one quote reached the limit of the settings.</summary>
     public static readonly Error ReminderLimit = Error.Conflict("Quote.ReminderLimit", "وصل عرض السعر للحد الأقصى من التذكيرات.");
 
+    /// <summary>Spec 22 R9: a contact message has no offer to remind about.</summary>
+    public static readonly Error InquiryReminder = Error.Conflict("Quote.InquiryReminder", "هذه رسالة استفسار وليست عرض سعر، فلا يوجد عرض للتذكير به.");
+
     /// <summary>Spec 22 R5: a loss without a reason.</summary>
     public static readonly Error LostReasonRequired = Error.Validation("Quote.LostReasonRequired", "اختر سبب الخسارة.");
 
