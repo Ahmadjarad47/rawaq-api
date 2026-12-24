@@ -44,6 +44,7 @@ public static class SalesApi
     {
         ["customerName"] = "زبون التواصل",
         ["phone"] = phone,
+        ["email"] = "visitor@example.com",
         ["source"] = "contact",
         ["notes"] = notes,
         ["website"] = website,

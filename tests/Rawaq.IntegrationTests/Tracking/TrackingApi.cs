@@ -40,8 +40,8 @@ public static class TrackingApi
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    public static Task<HttpResponseMessage> LookupAsync(HttpClient client, string? orderNo, string? phone, string? website = null) =>
-        client.PostAsJsonAsync($"{PublicTrack}/lookup", new { orderNo, phone, website });
+    public static Task<HttpResponseMessage> LookupAsync(HttpClient client, string? orderNo, string? phone, string? website = null, string? email = null) =>
+        client.PostAsJsonAsync($"{PublicTrack}/lookup", new { orderNo, phone, website, email });
 
     public static Task<HttpResponseMessage> StateAsync(HttpClient client, Guid orderId) => client.GetAsync($"/api/v1/orders/{orderId}/tracking");
 

@@ -21,7 +21,7 @@ internal sealed class CreatePublicQuoteCommandValidator : AbstractValidator<Crea
         RuleFor(c => c.Phone)
             .Must(v => CrmRules.IsPhone(v, Quote.MinPhoneDigits)).WithMessage("رقم الهاتف مطلوب ويحتوي على 8 أرقام على الأقل (حتى 30 حرفاً).");
         RuleFor(c => c.Email)
-            .Must(v => string.IsNullOrWhiteSpace(v) || CrmRules.IsEmail(v)).WithMessage("صيغة البريد الإلكتروني غير صحيحة.");
+            .Must(v => CrmRules.IsEmail(v)).WithMessage("البريد الإلكتروني مطلوب بصيغة صحيحة، نرسل عليه تتبّع الطلب.");
         RuleFor(c => c.City)
             .Must(v => (v?.Trim().Length ?? 0) <= Quote.CityMaxLength).WithMessage("المدينة يجب ألا تتجاوز 80 حرفاً.");
         RuleFor(c => c.Notes)

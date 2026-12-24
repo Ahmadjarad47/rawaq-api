@@ -152,6 +152,18 @@ public sealed class Quote : AuditableEntity
         return quote;
     }
 
+    /// <summary>Keeps the e-mail the customer gives on the tracking page when the request has none; an existing one is never replaced.</summary>
+    public bool FillEmail(string? email)
+    {
+        if (Email is not null || CrmRules.Clean(email) is not { } given || !CrmRules.IsEmail(given))
+        {
+            return false;
+        }
+
+        Email = given;
+        return true;
+    }
+
     /// <summary>
     /// R13: the manual transitions <c>new → contacted</c>, <c>new → lost</c>, <c>contacted → lost</c> and <c>lost → contacted</c> (re-open).
     /// The same status changes nothing. <c>converted</c> is never set by hand (<c>Quote.UseConvert</c>) and never left (<c>Quote.InvalidTransition</c>).

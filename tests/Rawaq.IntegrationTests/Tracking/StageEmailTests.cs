@@ -232,6 +232,52 @@ public sealed class StageEmailTests(ApiFactory factory) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task The_email_typed_on_the_tracking_page_is_kept_when_there_is_none_gets_the_link_and_never_replaces_one()
+    {
+        var (host, owner, id) = await StartAsync(withEmail: false);
+        using var h = host;
+        using var o = owner;
+        using var visitor = factory.CreateBareClient(host);
+        var no = await factory.ScalarAsync($"SELECT order_no FROM sales.orders WHERE id = '{id}'");
+        var phone = await factory.ScalarAsync($"SELECT c.phone_digits FROM crm.customers c JOIN sales.orders o ON o.customer_id = c.id WHERE o.id = '{id}'");
+        Task<string> EmailAsync() => factory.ScalarAsync($"SELECT coalesce(c.email, '') FROM crm.customers c JOIN sales.orders o ON o.customer_id = c.id WHERE o.id = '{id}'");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await TrackingApi.LookupAsync(visitor, no, "+965 1111 2222", email: Address)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TrackingApi.LookupAsync(visitor, no, phone, email: "not-an-email")).StatusCode);
+        Assert.Equal("", await EmailAsync());
+
+        Assert.Equal(HttpStatusCode.OK, (await TrackingApi.LookupAsync(visitor, no, phone, email: $" {Address} ")).StatusCode);
+        Assert.Equal(Address, await EmailAsync());
+        Assert.Equal("queued:email", await StatusAsync(id, "tracking-link"));
+
+        Assert.Equal(HttpStatusCode.OK, (await TrackingApi.LookupAsync(visitor, no, phone, email: "someone-else@rawaq.test")).StatusCode);
+        Assert.Equal(Address, await EmailAsync());
+        Assert.Equal("queued:email", await StatusAsync(id, "tracking-link"));
+    }
+
+    [Fact]
+    public async Task The_email_typed_for_a_request_without_one_is_kept_on_it_and_gets_the_reference()
+    {
+        using var host = MessagingHosts.Host(factory, _clock, email: _email);
+        using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
+        using var visitor = factory.CreateBareClient(host);
+        var quoteId = SalesApi.IdOf(await SalesApi.QuoteByNoAsync(owner, "Q-0002"));
+        var phone = await factory.ScalarAsync($"SELECT phone FROM sales.quotes WHERE id = '{quoteId}'");
+        var before = await factory.ScalarAsync($"SELECT coalesce(email, '') FROM sales.quotes WHERE id = '{quoteId}'");
+        await factory.ExecuteAsync($"UPDATE sales.quotes SET email = NULL, tracking_token = coalesce(tracking_token, md5(random()::text)) WHERE id = '{quoteId}'");
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await TrackingApi.LookupAsync(visitor, "Q-0002", phone, email: Address)).StatusCode);
+            Assert.Equal(Address, await factory.ScalarAsync($"SELECT email FROM sales.quotes WHERE id = '{quoteId}'"));
+            Assert.Equal("queued:email", await StatusAsync(quoteId, "tracking-quote-received"));
+        }
+        finally
+        {
+            await factory.ExecuteAsync($"UPDATE sales.quotes SET email = nullif('{before}', '') WHERE id = '{quoteId}'");
+        }
+    }
+
     private static string PreviewUrl(Guid id, int stage) => $"/api/v1/orders/{id}/tracking/stage-message/{stage}";
 
     private static async Task<System.Text.Json.JsonElement> PreviewAsync(HttpClient client, Guid id, int stage)

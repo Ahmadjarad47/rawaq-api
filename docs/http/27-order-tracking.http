@@ -54,7 +54,7 @@ GET {{api}}/public/track/0123456789abcdef0123456789abcdef
 POST {{api}}/public/track/lookup
 Content-Type: application/json
 
-{ "orderNo": "{{orderNo}}", "phone": "+965 9912 3456", "website": "" }
+{ "orderNo": "{{orderNo}}", "phone": "+965 9912 3456", "email": "customer@example.com", "website": "" }
 
 ### 7) إعدادات تتبّع الطلب (setup.edit + If-Match بنسخة مستند الإعدادات)
 # @name settings

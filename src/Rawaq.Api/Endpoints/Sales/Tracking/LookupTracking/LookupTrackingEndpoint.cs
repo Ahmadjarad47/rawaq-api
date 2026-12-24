@@ -15,7 +15,7 @@ internal sealed class LookupTrackingEndpoint : IEndpoint
         app.MapPost("public/track/lookup", async (LookupTrackingRequest r, HttpContext http, ISender sender, CancellationToken ct) =>
             {
                 var started = Stopwatch.GetTimestamp();
-                var result = await sender.Send(new LookupTrackingCommand(r.OrderNo, r.Phone), ct);
+                var result = await sender.Send(new LookupTrackingCommand(r.OrderNo, r.Phone, r.Email), ct);
                 var left = MinAnswerTime - Stopwatch.GetElapsedTime(started);
                 if (left > TimeSpan.Zero)
                 {
@@ -32,5 +32,5 @@ internal sealed class LookupTrackingEndpoint : IEndpoint
             .RequireRateLimiting(RateLimitPolicies.PublicWrite)
             .WithTags(SalesTags.PublicTracking)
             .WithSummary("البحث العام عن طلب برقمه وهاتف العميل (مجهول، public-write، فخ، 32KB، زمن رد ثابت 600ms على الأقل)")
-            .WithDescription("{ orderNo, phone, website } ← 200 { token } عند التطابق (الرقم + هاتف العميل بأي صيغة + الرابط فعّال)؛ 404 Tracking.NotFound لغير ذلك بالرد نفسه؛ 400 Tracking.LookupInvalid مع failedRules (orderNo، phone)؛ 204 للفخ.");
+            .WithDescription("{ orderNo, phone, email, website } ← 200 { token } عند التطابق (الرقم + هاتف العميل بأي صيغة + الرابط فعّال)؛ 404 Tracking.NotFound لغير ذلك بالرد نفسه؛ 400 Tracking.LookupInvalid مع failedRules (orderNo، phone، email)؛ والبريد بينحفظ عند التطابق فقط إذا ما كان في بريد مسجّل؛ 204 للفخ.");
 }
