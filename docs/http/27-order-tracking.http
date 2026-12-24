@@ -67,4 +67,16 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 If-Match: {{settings.response.headers.ETag}}
 
-{ "msgCreated": true, "msgReady": true, "msgScheduled": true, "msgInstalled": true, "showBalance": true }
+{ "msgCreated": true, "msgProduction": true, "msgQuality": true, "msgReady": true, "msgScheduled": true, "msgDelivered": true, "msgInstalled": true, "showBalance": true }
+
+### What the customer would be told if the order moved to stage 1 now (sends nothing)
+GET {{api}}/orders/{{orderId}}/tracking/stage-message/1
+Authorization: Bearer {{token}}
+
+### Move without telling the customer (true = tell, left out = the settings decide)
+PATCH {{api}}/orders/{{orderId}}/stage
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: "1"
+
+{ "stage": 1, "notifyCustomer": false }

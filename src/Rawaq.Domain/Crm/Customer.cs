@@ -93,6 +93,15 @@ public sealed class Customer : AuditableEntity
     /// <summary>A customer who buys again comes back as active (spec 05, convert).</summary>
     public void Reactivate() => Status = CustomerStatus.Active;
 
+    /// <summary>Keeps the e-mail a returning customer wrote on a new request when the record has none; an existing one is never replaced.</summary>
+    public void FillEmail(string? email)
+    {
+        if (Email is null && CrmRules.Clean(email) is { } given && CrmRules.IsEmail(given))
+        {
+            Email = given;
+        }
+    }
+
     private void Assign(CustomerDraft d)
     {
         Name = d.Name.Trim();

@@ -20,7 +20,7 @@ public static class TrackingApi
         await AftersalesApi.ResetAsync(factory);
         await factory.ExecuteAsync(
             """
-            UPDATE masterdata.settings SET tracking_msg_created = true, tracking_msg_ready = true, tracking_msg_scheduled = true, tracking_msg_installed = true, tracking_show_balance = true,
+            UPDATE masterdata.settings SET tracking_msg_created = true, tracking_msg_ready = true, tracking_msg_scheduled = true, tracking_msg_installed = true, tracking_msg_production = true, tracking_msg_quality = true, tracking_msg_delivered = true, tracking_show_balance = true,
                 review_requests_enabled = true, review_request_delay_days = 1, review_link_valid_days = 60;
             """);
         await factory.Services.GetRequiredService<ICacheService>().RemoveByTagAsync(["settings", "master-data"]);

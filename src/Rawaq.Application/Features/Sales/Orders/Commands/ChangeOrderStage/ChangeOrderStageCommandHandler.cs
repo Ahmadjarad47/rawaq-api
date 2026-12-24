@@ -11,7 +11,7 @@ internal sealed class ChangeOrderStageCommandHandler(IApplicationDbContext db, I
 {
     public async ValueTask<Result<OrderResponse>> Handle(ChangeOrderStageCommand command, CancellationToken cancellationToken)
     {
-        var moved = await stages.MoveAsync(command.Id, command.Stage!.Value, command.ExpectedVersion, cancellationToken);
+        var moved = await stages.MoveAsync(command.Id, command.Stage!.Value, command.ExpectedVersion, command.NotifyCustomer, cancellationToken);
         if (moved.IsFailure)
         {
             return moved.Error;

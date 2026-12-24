@@ -171,7 +171,7 @@ public sealed class ProductionTests(ApiFactory factory) : IAsyncLifetime
             {
                 var p = Math.Floor((planned.GetValueOrDefault(days[i]) * 10) + 0.5) / 10;
                 Assert.Equal(days[i].ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), cells[i].GetProperty("date").GetString());
-                Assert.Equal((decimal)p, cells[i].GetProperty("planned").GetDecimal());
+                Assert.Equal(Math.Round((decimal)p, 1), cells[i].GetProperty("planned").GetDecimal());
                 Assert.Equal(capacity, cells[i].GetProperty("capacity").GetInt32());
                 Assert.Equal(p > capacity, cells[i].GetProperty("over").GetBoolean());
                 Assert.Equal(Math.Min(100, (int)Math.Floor((p / capacity * 100) + 0.5)), cells[i].GetProperty("pct").GetInt32());

@@ -19,9 +19,9 @@ namespace Rawaq.Application.Features.Sales.Orders.Common;
 internal sealed class OrderStageService(IApplicationDbContext db, IDbLocks locks, IActivityLog activity, IClock clock, IEnumerable<IOrderStageObserver> observers) : IOrderStageService
 {
     public Task<Result<StageMove>> MoveAsync(Guid orderId, int targetStage, CancellationToken cancellationToken) =>
-        MoveAsync(orderId, targetStage, null, cancellationToken);
+        MoveAsync(orderId, targetStage, null, null, cancellationToken);
 
-    public async Task<Result<StageMove>> MoveAsync(Guid orderId, int targetStage, uint? expectedVersion, CancellationToken cancellationToken)
+    public async Task<Result<StageMove>> MoveAsync(Guid orderId, int targetStage, uint? expectedVersion, bool? notifyCustomer, CancellationToken cancellationToken)
     {
         await locks.AcquireAsync(OrderLocks.For(orderId), cancellationToken);
         var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
@@ -41,7 +41,7 @@ internal sealed class OrderStageService(IApplicationDbContext db, IDbLocks locks
             return refused.Error;
         }
 
-        var move = new StageMove(order.No, fromStage, order.Stage, fromStatus, order.Status);
+        var move = new StageMove(order.No, fromStage, order.Stage, fromStatus, order.Status, notifyCustomer);
         if (changed)
         {
             var (ar, en) = OrderStages.Name(order.Stage);

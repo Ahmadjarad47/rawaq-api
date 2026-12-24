@@ -46,7 +46,7 @@ public sealed class TrackingAdminTests(ApiFactory factory) : IAsyncLifetime
         using var owner = await factory.SignedInClientAsync(IdentityApi.OwnerEmail);
         var settings = await IdentityApi.JsonAsync(await owner.GetAsync("/api/v1/settings"));
         var etag = $"\"{settings.GetProperty("version").GetUInt32()}\"";
-        var body = new { msgCreated = false, msgReady = true, msgScheduled = false, msgInstalled = true, showBalance = false };
+        var body = new { msgCreated = false, msgReady = true, msgScheduled = false, msgInstalled = true, showBalance = false, msgQuality = false };
         using var viewer = AftersalesApi.ClientWith(factory, "setup.view");
 
         Assert.True(settings.GetProperty("tracking").GetProperty("msgCreated").GetBoolean());
@@ -58,6 +58,8 @@ public sealed class TrackingAdminTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.False(tracking.GetProperty("msgCreated").GetBoolean());
         Assert.False(tracking.GetProperty("msgScheduled").GetBoolean());
+        Assert.False(tracking.GetProperty("msgQuality").GetBoolean());
+        Assert.True(tracking.GetProperty("msgProduction").GetBoolean());
         Assert.False(tracking.GetProperty("showBalance").GetBoolean());
         Assert.Equal("0", await factory.ScalarAsync("SELECT tracking_show_balance::int FROM masterdata.settings"));
         Assert.Equal(HttpStatusCode.PreconditionFailed, (await IdentityApi.SendAsync(owner, HttpMethod.Put, "/api/v1/settings/tracking", etag, body)).StatusCode);

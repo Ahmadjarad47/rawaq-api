@@ -20,6 +20,6 @@ internal static class MessageMapping
         string? NameOf(Guid? id) => id is { } key && names.TryGetValue(key, out var name) ? name : null;
         return new MessageDetail(
             m.Id, m.TemplateCode, m.CustomerId, m.ToName, m.ToPhone, m.ToEmail, m.Channel, m.Status, m.Lang, m.Body, m.EmailSubject, CustomerMessenger.WaLink(m), m.SubjectType, m.SubjectId,
-            m.Attempts, m.LastError, m.QueuedAt, NameOf(m.QueuedBy), m.SentAt, NameOf(m.SentBy), m.Version);
+            m.Attempts, m.LastError, m.QueuedAt, NameOf(m.QueuedBy), m.SentAt, NameOf(m.SentBy), m.Version, m.NextAttemptAt);
     }
 }

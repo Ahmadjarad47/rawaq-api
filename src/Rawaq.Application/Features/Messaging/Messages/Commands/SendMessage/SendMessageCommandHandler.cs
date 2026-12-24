@@ -38,8 +38,10 @@ internal sealed class SendMessageCommandHandler(IApplicationDbContext db, IUnitO
             return MessageErrors.RecipientRequired;
         }
 
+        var byEmail = command.Channel == "email";
         var result = await messenger.QueueAsync(
-            new CustomerMessageDraft(command.TemplateCode, recipient, command.Vars ?? new Dictionary<string, string>(), command.Lang, command.SubjectType, command.SubjectId, PreferEmail: command.Channel == "email"),
+            new CustomerMessageDraft(command.TemplateCode, recipient, command.Vars ?? new Dictionary<string, string>(), command.Lang, command.SubjectType, command.SubjectId, PreferEmail: byEmail, EmailOnly: byEmail,
+                EmailSubject: command.EmailSubject),
             cancellationToken);
         switch (result.Outcome)
         {
@@ -48,7 +50,7 @@ internal sealed class SendMessageCommandHandler(IApplicationDbContext db, IUnitO
             case QueueOutcome.TooLong:
                 return MessageErrors.TooLong;
             case QueueOutcome.NoRecipient:
-                return MessageErrors.InvalidPhone;
+                return byEmail ? MessageErrors.EmailUnavailable : MessageErrors.InvalidPhone;
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

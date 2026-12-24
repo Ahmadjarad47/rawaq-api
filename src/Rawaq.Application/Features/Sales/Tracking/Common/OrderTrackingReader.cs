@@ -19,7 +19,7 @@ internal static class OrderTrackingReader
             .Where(m => m.SubjectType == "orders" && m.SubjectId == orderId && m.TemplateCode != null && m.TemplateCode.StartsWith(TrackingTemplates.Prefix))
             .OrderByDescending(m => m.QueuedAt).ThenByDescending(m => m.Id)
             .Take(50)
-            .Select(m => new TrackingMessageItem(m.Id, m.TemplateCode!, m.Status, m.Channel, m.QueuedAt, m.SentAt))
+            .Select(m => new TrackingMessageItem(m.Id, m.TemplateCode!, m.Status, m.Channel, m.QueuedAt, m.SentAt, m.NextAttemptAt, m.Version))
             .ToListAsync(cancellationToken);
         return new OrderTrackingResponse(order.TrackingToken is not null, order.TrackingToken is { } token ? links.Track(token) : null, messages, order.Version);
     }
