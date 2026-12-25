@@ -22,7 +22,8 @@ internal sealed class RefreshSessionCommandHandler(
     ITokenService tokens,
     IEventPublisher events,
     IAuditTrail audit,
-    IClock clock) : ICommandHandler<RefreshSessionCommand, SessionResult>
+    IClock clock,
+    IMfaPolicy mfaPolicy) : ICommandHandler<RefreshSessionCommand, SessionResult>
 {
     public async ValueTask<Result<SessionResult>> Handle(RefreshSessionCommand command, CancellationToken cancellationToken)
     {
@@ -81,6 +82,6 @@ internal sealed class RefreshSessionCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var access = tokens.IssueAccessToken(user.Id, session.Id, user.Name, now);
-        return (new SessionResult(access.Token, access.ExpiresIn, user.ToMe(session.Id), next, issued.ExpiresAt), null);
+        return (new SessionResult(access.Token, access.ExpiresIn, user.ToMe(session.Id, mfaPolicy), next, issued.ExpiresAt), null);
     }
 }

@@ -91,7 +91,7 @@ public sealed partial class AccessService(
             .Include(u => u.Role).ThenInclude(r => r.Permissions)
             .Include(u => u.Overrides)
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-        return user is null ? null : new UserAccess(user.Mask, user.Status, user.MustChangePassword, user.DeletedAt is not null);
+        return user is null ? null : new UserAccess(user.Mask, user.Status, user.MustChangePassword, user.DeletedAt is not null, user.MfaMandatory && !user.MfaEnabled);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The permission generation counter is unavailable; using generation 0")]

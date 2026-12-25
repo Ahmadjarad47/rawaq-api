@@ -27,6 +27,8 @@ public sealed class User : AuditableEntity
 
     public const string TooManyFailures = "too-many-failures";
 
+    private const string ManagerRoleCode = "manager";
+
     private readonly List<UserPermissionOverride> _overrides = [];
 
     private User()
@@ -57,7 +59,23 @@ public sealed class User : AuditableEntity
 
     public string? Notes { get; private set; }
 
+    /// <summary>R23: the person linked an authenticator app; every sign-in asks for its code.</summary>
     public bool MfaEnabled { get; private set; }
+
+    /// <summary>R23: an administrator asked this person to link one (some roles have to anyway, see <see cref="MfaMandatory"/>).</summary>
+    public bool MfaRequired { get; private set; }
+
+    /// <summary>The TOTP secret, encrypted.</summary>
+    public byte[]? MfaSecret { get; private set; }
+
+    /// <summary>A secret shown as a QR code but not proven with a code yet, encrypted.</summary>
+    public byte[]? MfaPendingSecret { get; private set; }
+
+    /// <summary>The time step of the last code used: a code works once.</summary>
+    public long MfaLastStep { get; private set; }
+
+    /// <summary>SHA-256 of the unused recovery codes.</summary>
+    public string[] MfaRecoveryHashes { get; private set; } = [];
 
     public short FailedLogins { get; private set; }
 
@@ -103,6 +121,13 @@ public sealed class User : AuditableEntity
             return (Role.Mask | allow) & ~deny;
         }
     }
+
+    /// <summary>
+    /// R23: owners, managers, anyone who can change user accounts, and whoever an administrator asked. Needs the role, its
+    /// permissions and the exceptions loaded.
+    /// </summary>
+    public bool MfaMandatory =>
+        MfaRequired || Role.IsSystem || Role.Code == ManagerRoleCode || PermissionMask.Has(Mask, Permissions.UsersEdit);
 
     /// <summary>The stored exceptions as <c>permission to allow</c>.</summary>
     public IReadOnlyDictionary<string, bool> OverrideMap => _overrides.ToDictionary(o => o.Permission, o => o.Allow, StringComparer.Ordinal);
@@ -277,8 +302,46 @@ public sealed class User : AuditableEntity
 
     public void SetMustChangePassword(bool value) => MustChangePassword = value;
 
-    /// <summary>R23: a flag only, no TOTP check in this part.</summary>
-    public void SetMfa(bool enabled) => MfaEnabled = enabled;
+    /// <summary>R23: an administrator asks for two-step sign-in.</summary>
+    public void RequireMfa() => MfaRequired = true;
+
+    /// <summary>R23: an administrator's reset (a lost phone): the link is removed; a mandatory account links again at its next request.</summary>
+    public void ResetMfa()
+    {
+        MfaRequired = false;
+        ClearMfa();
+    }
+
+    /// <summary>The first half of linking: nothing changes for the sign-in until <see cref="EnableMfa"/>.</summary>
+    public void StartMfaSetup(byte[] protectedSecret) => MfaPendingSecret = protectedSecret;
+
+    /// <summary>The pending secret was proven with a code: it becomes the one in use (also when moving to a new phone).</summary>
+    public void EnableMfa(long usedStep, IEnumerable<string> recoveryHashes)
+    {
+        MfaSecret = MfaPendingSecret ?? throw new InvalidOperationException("No two-step setup was started.");
+        MfaPendingSecret = null;
+        MfaEnabled = true;
+        MfaLastStep = usedStep;
+        MfaRecoveryHashes = [.. recoveryHashes];
+    }
+
+    public void DisableMfa() => ClearMfa();
+
+    public void UseMfaStep(long step) => MfaLastStep = step;
+
+    /// <summary>Spends a recovery code; false when it is not one of the unused ones.</summary>
+    public bool UseRecoveryCode(string hash)
+    {
+        if (!MfaRecoveryHashes.Contains(hash))
+        {
+            return false;
+        }
+
+        MfaRecoveryHashes = [.. MfaRecoveryHashes.Where(h => h != hash)];
+        return true;
+    }
+
+    public void ReplaceRecoveryCodes(IEnumerable<string> hashes) => MfaRecoveryHashes = [.. hashes];
 
     /// <summary>Archive instead of delete: hidden from lists, cannot sign in, the e-mail becomes free again.</summary>
     public void Archive(DateTimeOffset now) => DeletedAt = now;
@@ -340,6 +403,14 @@ public sealed class User : AuditableEntity
         {
             _overrides.Clear();
         }
+    }
+
+    private void ClearMfa()
+    {
+        MfaEnabled = false;
+        MfaSecret = null;
+        MfaPendingSecret = null;
+        MfaRecoveryHashes = [];
     }
 
     private void ClearLock()

@@ -137,6 +137,9 @@ public static class DependencyInjection
     {
         services.AddSingleton<Application.Abstractions.Authentication.IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddSingleton<IMfaPolicy, MfaPolicy>();
+        services.AddSingleton<IMfaSecretProtector, MfaSecretProtector>();
+        services.AddSingleton<Rawaq.Application.Abstractions.Documents.IQrCodeRenderer, Rawaq.Infrastructure.Documents.QrCodeRenderer>();
         services.AddSingleton<IAccessService, AccessService>();
         services.AddSingleton<IPermissionResolver, AccessPermissionResolver>();
         services.AddSingleton<SessionValidator>();

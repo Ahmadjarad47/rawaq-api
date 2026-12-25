@@ -333,9 +333,9 @@ public sealed class UserManagementTests(ApiFactory factory) : IAsyncLifetime
         var forced = await IdentityApi.SendAsync(owner, HttpMethod.Put, $"{url}/force-password-change", await IdentityApi.EtagAsync(owner, url), new { value = true });
         Assert.True((await IdentityApi.JsonAsync(forced)).GetProperty("mustChangePassword").GetBoolean());
         var mfa = await IdentityApi.SendAsync(owner, HttpMethod.Put, $"{url}/mfa", await IdentityApi.EtagAsync(owner, url), new { enabled = true });
-        Assert.True((await IdentityApi.JsonAsync(mfa)).GetProperty("mfaEnabled").GetBoolean());
+        Assert.True((await IdentityApi.JsonAsync(mfa)).GetProperty("mfaRequired").GetBoolean());
 
-        foreach (var action in new[] { "user.suspend", "user.activate", "password.force", "mfa.enable" })
+        foreach (var action in new[] { "user.suspend", "user.activate", "password.force", "mfa.require" })
         {
             Assert.Equal(1, await factory.CountAsync($"SELECT count(*) FROM public.audit_log WHERE action = '{action}' AND category = 'security'"));
         }

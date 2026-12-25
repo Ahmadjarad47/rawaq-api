@@ -18,6 +18,7 @@ public record UserListItem(
     string JobTitle,
     string? Notes,
     bool MfaEnabled,
+    bool MfaRequired,
     short FailedLogins,
     bool MustChangePassword,
     DateTimeOffset? LastLoginAt,

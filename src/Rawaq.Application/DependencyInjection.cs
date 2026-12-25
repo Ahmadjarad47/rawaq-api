@@ -31,6 +31,7 @@ using Rawaq.Domain.Catalog;
 using Rawaq.Domain.Crm;
 using Rawaq.Application.Features.MasterData.Lookups.Common;
 using Rawaq.Application.Features.MasterData.Public.Common;
+using Rawaq.Application.Features.Identity.Auth.Common;
 using Rawaq.Application.Features.Identity.Sessions.Common;
 using Rawaq.Application.Features.Identity.Users.Common;
 
@@ -69,6 +70,8 @@ public static class DependencyInjection
         // Identity (part 01): shared guards and the session revoker used by several commands.
         services.AddScoped<UserGuards>();
         services.AddScoped<SessionRevoker>();
+        services.AddScoped<MfaVerifier>();
+        services.AddScoped<Reauthentication>();
 
         // Master data (part 02): the cached reader and the usage counters that guard lookup deletes. Later parts add their own counters.
         services.AddScoped<IMasterDataReader, MasterDataReader>();

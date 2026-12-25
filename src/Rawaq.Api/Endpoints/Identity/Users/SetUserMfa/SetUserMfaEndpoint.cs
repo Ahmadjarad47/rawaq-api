@@ -14,5 +14,5 @@ internal sealed class SetUserMfaEndpoint : IEndpoint
                     : (await sender.Send(new SetUserMfaCommand(id, r.Enabled, version), ct)).ToETagResult(http.Response, u => u.Version))
             .RequireAuthorization(Permissions.UsersEdit)
             .WithTags(IdentityTags.Users)
-            .WithSummary("تفعيل أو إيقاف علم التحقق بخطوتين (If-Match). علم فقط، بدون تحقق TOTP");
+            .WithSummary("إلزام المستخدم بالتحقق بخطوتين (enabled: true) أو إعادة ضبطه بعد ضياع الهاتف (false) (If-Match)");
 }

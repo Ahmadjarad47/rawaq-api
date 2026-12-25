@@ -8,7 +8,7 @@ using Rawaq.Domain.Identity;
 
 namespace Rawaq.Application.Features.Identity.Auth.Queries.GetMe;
 
-internal sealed class GetMeQueryHandler(IApplicationDbContext db, IUserContext userContext) : IQueryHandler<GetMeQuery, MeResponse>
+internal sealed class GetMeQueryHandler(IApplicationDbContext db, IUserContext userContext, IMfaPolicy mfaPolicy) : IQueryHandler<GetMeQuery, MeResponse>
 {
     public async ValueTask<Result<MeResponse>> Handle(GetMeQuery query, CancellationToken cancellationToken)
     {
@@ -21,6 +21,6 @@ internal sealed class GetMeQueryHandler(IApplicationDbContext db, IUserContext u
             .Include(u => u.Role).ThenInclude(r => r.Permissions)
             .Include(u => u.Overrides)
             .FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null, cancellationToken);
-        return user is null ? UserErrors.NotFound : user.ToMe(userContext.SessionId);
+        return user is null ? UserErrors.NotFound : user.ToMe(userContext.SessionId, mfaPolicy);
     }
 }

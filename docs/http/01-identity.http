@@ -53,6 +53,40 @@ Content-Type: application/json
 
 { "currentPassword": "Rawaq#Dev2026", "newPassword": "N3w!Passw0rd2026" }
 
+### 5ب) التحقق بخطوتين: ابدأ الربط (صورة QR ومفتاح يدوي)، بعدها أول رمز من التطبيق بيفعّله وبيرجّع 10 رموز احتياطية مرة وحدة
+POST {{api}}/auth/mfa/setup
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "password": "Rawaq#Dev2026" }
+
+###
+POST {{api}}/auth/mfa/confirm
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "123456" }
+
+### الدخول بعد الربط: بلا code بيرجع 401 Auth.MfaRequired
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@rawaq.example", "password": "Rawaq#Dev2026", "code": "123456" }
+
+### رموز احتياطية جديدة (القديمة بتبطل)
+POST {{api}}/auth/mfa/recovery-codes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "password": "Rawaq#Dev2026", "code": "123456" }
+
+### إيقافه: 204، أو 422 Auth.MfaMandatory إذا إجباري
+POST {{api}}/auth/mfa/disable
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "password": "Rawaq#Dev2026", "code": "123456" }
+
 ### 6) تسجيل الخروج: 204 وبيمسح الـ cookie. رمز الوصول بيتوقف فوراً (مش بعد 15 دقيقة)
 POST {{api}}/auth/logout
 Authorization: Bearer {{token}}

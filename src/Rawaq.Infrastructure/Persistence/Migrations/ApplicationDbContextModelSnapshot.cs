@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224110837_ClearerCustomerMessages";
+    public override string LastMigrationId => "20261225110027_TwoStepSignIn";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2042,7 +2042,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("sessions", "identity", t =>
                     {
-                        t.HasCheckConstraint("ck_sessions_revoke_reason", "revoke_reason IS NULL OR revoke_reason IN ('logout','admin','password-change','password-reset','user-suspended','user-deleted','reuse-detected')");
+                        t.HasCheckConstraint("ck_sessions_revoke_reason", "revoke_reason IS NULL OR revoke_reason IN ('logout','admin','password-change','password-reset','user-suspended','user-deleted','reuse-detected','mfa-change')");
                     });
             });
 
@@ -2110,6 +2110,33 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("MfaEnabled")
                     .HasColumnType("boolean")
                     .HasColumnName("mfa_enabled");
+
+                b.Property<long>("MfaLastStep")
+                    .HasColumnType("bigint")
+                    .HasColumnName("mfa_last_step")
+                    .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                b.Property<byte[]>("MfaPendingSecret")
+                    .HasColumnType("bytea")
+                    .HasColumnName("mfa_pending_secret")
+                    .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                b.Property<string[]>("MfaRecoveryHashes")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasColumnName("mfa_recovery_hashes")
+                    .HasDefaultValueSql("'{}'")
+                    .HasAnnotation("Rawaq:ExcludeFromAudit", true);
+
+                b.Property<bool>("MfaRequired")
+                    .HasColumnType("boolean")
+                    .HasColumnName("mfa_required");
+
+                b.Property<byte[]>("MfaSecret")
+                    .HasColumnType("bytea")
+                    .HasColumnName("mfa_secret")
+                    .HasAnnotation("Rawaq:ExcludeFromAudit", true);
 
                 b.Property<bool>("MustChangePassword")
                     .HasColumnType("boolean")
@@ -2210,6 +2237,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_users_email_lower", "email = lower(email)");
 
                         t.HasCheckConstraint("ck_users_failed_logins", "failed_logins BETWEEN 0 AND 5");
+
+                        t.HasCheckConstraint("ck_users_mfa_secret", "NOT mfa_enabled OR mfa_secret IS NOT NULL");
 
                         t.HasCheckConstraint("ck_users_name_length", "char_length(name) BETWEEN 1 AND 100");
 

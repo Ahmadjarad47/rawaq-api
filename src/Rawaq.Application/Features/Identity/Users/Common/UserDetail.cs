@@ -18,6 +18,7 @@ public sealed record UserDetail(
     string JobTitle,
     string? Notes,
     bool MfaEnabled,
+    bool MfaRequired,
     short FailedLogins,
     bool MustChangePassword,
     DateTimeOffset? LastLoginAt,
@@ -27,4 +28,4 @@ public sealed record UserDetail(
     IReadOnlyList<string> EffectivePermissions)
     : UserListItem(
         Id, Name, NameEn, Email, Phone, AvatarColor, RoleId, RoleCode, Status, StatusReason, Department, JobTitle, Notes,
-        MfaEnabled, FailedLogins, MustChangePassword, LastLoginAt, CreatedAt, Version);
+        MfaEnabled, MfaRequired, FailedLogins, MustChangePassword, LastLoginAt, CreatedAt, Version);

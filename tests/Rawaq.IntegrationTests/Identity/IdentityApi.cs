@@ -18,9 +18,9 @@ public static class IdentityApi
     public const string OwnerEmail = "owner@rawaq.example";
     public const string StrongPassword = "Str0ng!Passw0rd";
 
-    public static async Task<LoginResult> LoginAsync(HttpClient client, string email, string password = ApiFactory.DemoPassword, string? userAgent = null)
+    public static async Task<LoginResult> LoginAsync(HttpClient client, string email, string password = ApiFactory.DemoPassword, string? userAgent = null, string? code = null)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login") { Content = JsonContent.Create(new { email, password }) };
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login") { Content = JsonContent.Create(new { email, password, code }) };
         if (userAgent is not null)
         {
             request.Headers.TryAddWithoutValidation("User-Agent", userAgent);

@@ -117,7 +117,11 @@ public sealed partial class IdentitySeeder(
                     break;
             }
 
-            user.SetMfa(seed.Mfa);
+            if (seed.Mfa)
+            {
+                user.RequireMfa();
+            }
+
             foreach (var (permission, allow) in seed.Overrides ?? new Dictionary<string, bool>())
             {
                 user.SeedOverride(permission, allow);

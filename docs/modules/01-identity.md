@@ -14,9 +14,9 @@
 |---|---|---|
 | `roles` | `id` uuid، `code` text، `name` (ar)، `name_en`، `description`، `color` char(7)، `is_system` bool + الأختام + xmin | `code` فريد `^[a-z0-9][a-z0-9-]{1,39}$`، ثابت بعد الإنشاء؛ `lower(name)` فريد، 1–60؛ `color ~ '^#[0-9A-Fa-f]{6}$'`؛ **دور نظام واحد** (فريد جزئي `WHERE is_system`) |
 | `role_permissions` | `role_id` FK (CASCADE)، `perm` text | PK (`role_id`,`perm`)؛ CHECK `perm ~ '^(dashboard\|quotes\|…\|setup)\.(view\|create\|edit\|delete\|approve\|export)$'` (الـ 17×6 بالضبط) |
-| `users` | `id`، `email`، `name`، `name_en`، `phone`، `phone_digits` (generated: أرقام بس)، `avatar_color` char(7)، `role_id` FK RESTRICT، `status`، `status_reason`، `department`، `job_title`، `notes`، `mfa_enabled`، `failed_logins` smallint، `must_change_password`، `password_hash`، `password_changed_at`، `security_stamp`، `last_login_at`، `deleted_at` + الأختام + xmin | `status` CHECK (`active`,`invited`,`suspended`,`locked`)؛ `lower(email)` فريد `WHERE deleted_at IS NULL`؛ `failed_logins BETWEEN 0 AND 5`؛ الاسم 1–100؛ `password_hash`/`security_stamp` مستثناة من التدقيق |
+| `users` | `id`، `email`، `name`، `name_en`، `phone`، `phone_digits` (generated: أرقام بس)، `avatar_color` char(7)، `role_id` FK RESTRICT، `status`، `status_reason`، `department`، `job_title`، `notes`، `mfa_enabled`، `mfa_required`، `mfa_secret` (مشفّر AES-256-GCM)، `mfa_pending_secret`، `mfa_last_step`، `mfa_recovery_hashes` (SHA-256)، `failed_logins` smallint، `must_change_password`، `password_hash`، `password_changed_at`، `security_stamp`، `last_login_at`، `deleted_at` + الأختام + xmin | `status` CHECK (`active`,`invited`,`suspended`,`locked`)؛ `lower(email)` فريد `WHERE deleted_at IS NULL`؛ `failed_logins BETWEEN 0 AND 5`؛ الاسم 1–100؛ `password_hash`/`security_stamp` مستثناة من التدقيق |
 | `user_permission_overrides` | `user_id` FK (CASCADE)، `perm` text، `allow` bool | PK (`user_id`,`perm`)؛ نفس CHECK الصلاحية |
-| `sessions` | `id` uuid، `user_id` FK، `device`، `browser`، `user_agent`، `ip` inet، `location` NULL، `started_at`، `last_seen_at`، `expires_at`، `revoked_at`، `revoked_by`، `revoke_reason` | `revoke_reason` CHECK (`logout`,`admin`,`password-change`,`password-reset`,`user-suspended`,`user-deleted`,`reuse-detected`) |
+| `sessions` | `id` uuid، `user_id` FK، `device`، `browser`، `user_agent`، `ip` inet، `location` NULL، `started_at`، `last_seen_at`، `expires_at`، `revoked_at`، `revoked_by`، `revoke_reason` | `revoke_reason` CHECK (`logout`,`admin`,`password-change`,`password-reset`,`user-suspended`,`user-deleted`,`reuse-detected`,`mfa-change`) |
 | `refresh_tokens` | `id`، `session_id` FK (CASCADE)، `token_hash` bytea (SHA-256)، `created_at`، `expires_at`، `used_at` | `token_hash` فريد |
 | `public.audit_log` | معرّف بالجزء 00 | هالجزء بيكتب فئة `security` |
 
@@ -72,7 +72,7 @@
 | R20 | ما بتقدر تلغي **جلستك الحالية** من إدارة الجلسات (استعمل الخروج) | `Session.CannotRevokeCurrent` 422 |
 | R21 | refresh token مستعمل: ضمن 10 ث من أول استعمال = سباق تبويبات (بيتدوّر عادي)؛ بعدها = سرقة → إلغاء الجلسة `reuse-detected` + تدقيق | `Auth.RefreshInvalid` 401 |
 | R22 | الاستثناء بيتخزّن بس إذا خالف الدور (`inherit` بيمسح الصف) | — |
-| R23 | MFA علم بس (`mfa_enabled`)؛ ما في تحقق TOTP بهالجزء | — |
+| R23 | تحقق بخطوتين فعلي (TOTP، RFC 6238: 6 أرقام / 30 ثانية / ±1 خطوة). كلمة سر صحيحة بلا رمز = 401 `Auth.MfaRequired` (مش محاولة فاشلة)؛ رمز غلط أو مستعمل = `Auth.MfaInvalid` وبينحسب بعدّاد القفل. إجباري لدور النظام و`manager` وكل من معه `users.edit` ومن طلبه له المدير (`mfa_required`)؛ لحد ما يربط: 403 `Auth.MfaSetupRequired`. 10 رموز احتياطية، كل واحد مرة | `Auth.Mfa*` |
 
 ## 5. الدخول والجلسات
 - `POST /auth/login` → `{accessToken, expiresIn: 900, user: Me}` + cookie `rawaq_rt` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=7d`).
@@ -88,7 +88,7 @@
 ## 6. سجل التدقيق
 - `IAuditTrail.Record(action, target, details, entity?, entityId?)` بنفس معاملة الأمر، فئة `security`، مع `actor_name` و`ip`. ما في رابط كتابة للعميل.
 - الأفعال (من `users.i18n.ts`): `login`، `login.failed`، `logout`، `user.create`، `user.invite`، `user.update`، `user.delete`، `user.suspend`، `user.activate`، `user.unlock`،
-  `perm.override`، `password.reset`، `password.force`، `password.change` (جديد)، `mfa.enable`، `mfa.disable`، `session.revoke`، `role.create`، `role.update`، `role.delete`.
+  `perm.override`، `password.reset`، `password.force`، `password.change` (جديد)، `mfa.enable`، `mfa.disable`، `mfa.require`، `mfa.reset`، `mfa.recovery-codes`، `mfa.change.failed`، `session.revoke`، `role.create`، `role.update`، `role.delete`.
   `user.switch` **ملغى** (ما في انتحال بالخادم).
 - `login.failed` لبريد مجهول: `actor_id=NULL`، `target`=البريد. **ما في كلمة سر بأي تفصيل أبداً.**
 - القراءة بالمؤشر (`CursorPage`) مع فلاتر: `actorId`، `action`، `category` (التبويب بيبعت `security`)، `entity`+`entityId`، `from`/`to` (أيام الكويت، شاملة)، `q` (ILIKE على `target`/`details` ضمن النطاق).
@@ -99,7 +99,11 @@
 | `POST /auth/login` | مجهول، `login` | `{email, password}` | 200 `{accessToken, expiresIn, user}` + cookie؛ R1/R2/R4/R5 |
 | `POST /auth/refresh` | cookie، `public-read` | — | 200 `{accessToken, expiresIn, user}` + cookie جديد؛ R21 |
 | `POST /auth/logout` | مسجّل | — | 204 |
-| `GET /auth/me` | مسجّل | — | `Me {id,name,nameEn,email,phone,avatarColor,status,role{id,code,name,nameEn,color,system},permissions[],mustChangePassword,mfaEnabled,sessionId}` |
+| `GET /auth/me` | مسجّل | — | `Me {id,name,nameEn,email,phone,avatarColor,status,role{id,code,name,nameEn,color,system},permissions[],mustChangePassword,mfaEnabled,mfaMandatory,sessionId}` |
+| `POST /auth/mfa/setup` | مسجّل | `{password, code?}` | `{secret, otpauthUri, qrSvg}`؛ `code` لازم إذا في تطبيق مربوط (نقل لهاتف ثاني) |
+| `POST /auth/mfa/confirm` | مسجّل | `{code}` | `{recoveryCodes[10]}` مرة وحدة؛ بيلغي باقي الجلسات |
+| `POST /auth/mfa/recovery-codes` | مسجّل | `{password, code}` | `{recoveryCodes[10]}` |
+| `POST /auth/mfa/disable` | مسجّل | `{password, code}` | 204؛ 422 `Auth.MfaMandatory` إذا إجباري |
 | `POST /auth/change-password` | مسجّل، `login` | `{currentPassword, newPassword}` | 204؛ R13/R14 |
 | `GET /auth/sessions` | مسجّل | — | جلساتي النشطة مع `current: true` |
 | `GET /permissions` | مسجّل | — | `{modules[], actions[]}` (ترتيب الواجهة) |
@@ -114,7 +118,7 @@
 | `POST /users/{id}/unlock` | `users.edit` | — | If-Match؛ R17 |
 | `POST /users/{id}/reset-password` | `users.edit` | — | If-Match؛ 200 `{tempPassword}`؛ R15 |
 | `PUT /users/{id}/force-password-change` | `users.edit` | `{value}` | If-Match |
-| `PUT /users/{id}/mfa` | `users.edit` | `{enabled}` | If-Match؛ R23 |
+| `PUT /users/{id}/mfa` | `users.edit` | `{enabled}` | If-Match؛ R23. true = إلزام، false = إعادة ضبط (هاتف ضائع)؛ لنفسه 422 `Auth.MfaOwnReset` |
 | `PUT /users/{id}/permission-overrides` | `users.approve` | `{perm, state: inherit\|allow\|deny}` | If-Match؛ R11/R12/R22 |
 | `GET /users/export` | `users.export` | نفس فلاتر القائمة | `text/csv` UTF-8 BOM بأعمدة `usersCsv` |
 | `GET /sessions` | `users.view` | `userId?` | جلسات نشطة (مع اسم المستخدم) |
@@ -147,7 +151,7 @@
 
 **تطوير فقط (`Seed:Demo=true`):** المستخدمين الـ 12 من `seedUsers()` بنفس الأسماء والبريد (`*@rawaq.example`) والأدوار والأقسام والوظائف والألوان والحالات:
 `u-turki` مقفول (`failed_logins=5`)، `u-hamad` موقوف مع الملاحظة كسبب، `u-lulwa` مدعو مع `must_change_password`؛ الاستثناءات `yousef: orders.delete=allow`،
-`salem: stock.delete=deny`؛ `mfa_enabled` لـ owner/fahad/mariam؛ `last_login_at`/`created_at` نسبية لليوم.
+`salem: stock.delete=deny`؛ `mfa_required` لـ owner/fahad/mariam؛ `last_login_at`/`created_at` نسبية لليوم.
 كلمة السر من `Seed:DemoPassword`؛ القيمة الافتراضية للتطوير موثّقة بـ `appsettings.Development.json` (**`Rawaq#Dev2026`**، بتطابق السياسة). ما في جلسات ولا تدقيق وهمي.
 
 ## 10. سيناريوهات القبول
@@ -185,7 +189,7 @@
 - **حذف المستخدم = أرشفة** لأن التدقيق والأختام بتأشّر عليه.
 - **`must_change_password` بيقفل باقي الروابط** (R16)؛ الواجهة بدها شاشة تغيير كلمة سر بعد الدخول.
 - **R11 (ما حدا بيعطي أكتر من اللي معه)** منقول من مراجعة erp101 الأمنية. تغيير دور مستخدم بيحتاج `users.approve`.
-- **`user.switch` (الانتحال) ما إله رابط بالخادم.** **MFA علم بس.** `location` فاضي (ما في geo-IP).
+- **`user.switch` (الانتحال) ما إله رابط بالخادم.** `location` فاضي (ما في geo-IP).
 - كلمة سر الديمو `rawaq123` بالواجهة **ما بتطابق السياسة**؛ زر "اختيار حساب تجريبي" بنسخة الديمو بس، وبنسخة الـ API بيستعمل `Rawaq#Dev2026` بالتطوير.
 
 
@@ -194,7 +198,9 @@
 - **مفتاح عدّاد الصلاحيات:** الـ `INCR` على المفتاح الخام `rawaq:v1:counter:perm-generation` (ما ينفع نفس `rawaq:v1:perm:gen` لأنه FusionCache بيكتب تحت نفس البادئة)، والقيمة بتنكاش بالمفتاح `perm:gen` (L1 + backplane، دقيقة) وبتنمسح عند كل `INCR`. مفتاح المستخدم `perm:g{gen}:{userId}` بالـ tags `users:{id}` و`perm`، فأي تعديل على المستخدم (دور، استثناء، حالة، دخول) بيمسحه تلقائياً بالـ ChangeMap. Redis واقف: الـ gen = 0 مع تحذير.
 - **قراءة الأمان صارمة:** `ICacheService.GetOrSetStrictAsync` (جديدة بالجزء 00) بدون fail-safe ولا soft-timeout ولا eager refresh، لمفاتيح الصلاحيات والجلسة والـ gen، حتى ما ينرجع قيمة قديمة بعد الإبطال (سحب الصلاحية/الإلغاء فوري). باقي الكاش (قوائم، تفاصيل) بيضل بإعدادات الجزء 00.
 - **`AccessService` و`SessionValidator` singleton** بيقراوا من DB عبر scope خاص (فبيخدموا كمان broker الـ SSE). `AccessPermissionResolver` بيحلّ محل `DenyAllPermissionResolver` (انحذف). سياسات الصلاحية بالاسم (`.RequireAuthorization("users.view")`) عبر `PermissionPolicyProvider`.
-- **R16 كـ middleware** (`PasswordChangeGate`) بعد المصادقة وقبل التفويض: 403 `Auth.PasswordChangeRequired` على كل `/api/v1` ما عدا `auth/me|change-password|logout|refresh|sessions`.
+- **R16 وR23 كـ middleware** (`AccountSetupGate`) بعد المصادقة وقبل التفويض: 403 `Auth.PasswordChangeRequired` على كل `/api/v1` ما عدا `auth/me|change-password|mfa/*|logout|refresh|sessions`. نفس البوابة بترجع `Auth.MfaSetupRequired` لمن عليه تحقق بخطوتين وما ربط (`Mfa:Enforce`، مطفي بالتطوير والاختبارات).
+- **مفتاح تشفير أسرار TOTP:** `Mfa:EncryptionKey`، وإذا فاضي بينشتق من `Jwt:SigningKey`. قبل تغيير مفتاح الـ JWT حط القديم بـ `Mfa__EncryptionKey`، وإلا كل التطبيقات المربوطة بتتوقف.
+- **طوارئ (المالك ضيّع الهاتف والرموز وما في مدير ثاني):** `UPDATE identity.users SET mfa_enabled=false, mfa_secret=NULL, mfa_pending_secret=NULL, mfa_recovery_hashes='{}' WHERE lower(email)=lower('...');`
 - **الدخول والتجديد مش `ITransactionalCommand`:** الرفض لازم ينحفظ (عدّاد الفشل، القفل، `login.failed`، إلغاء `reuse-detected`). كل محاولة بمعاملتها تحت قفل استشاري (`login:{email}` و`session:{id}`) وبتعمل commit دايماً، والنتيجة بتتحوّل لـ Result بعدها. صف التجديد بيتقرا بعد القفل (سباق تبويبين على نفس الرمز بينجحوا الاتنين).
 - **JWT فيه كمان المطالبة `name`** (للتدقيق، بتقراها `IUserContext`) غير `sub`/`sid`/`jti`/`iat`/`exp`؛ مفتاح بـ HS256 فقط (`ValidAlgorithms`).
 - **التدقيق:** `failed_logins` و`last_login_at` بالإضافة لـ `password_hash`/`security_stamp` مستثناة من صفوف `data` (الدخول بيتدقق صراحة بـ `login`/`login.failed`، وهيك دخول ناجح ما بيكتب صف `user.update`). صفوف `security` بتكتب `actor_id` الفعلي، و`login.failed` لبريد مجهول `actor_id=NULL` و`target`=البريد (لمعروف: `target`=الاسم).
@@ -210,4 +216,4 @@
 - **الاختبارات:** `TestTokens`/`FakePermissionResolver` انحذفوا. `ApiFactory.SignedInClientAsync(email)` بيدخل مستخدم مزروع بالـ API الحقيقي؛ `ClientFor(Guid)` بيكتب مستخدماً وجلسة (ودوراً بحسب `Permissions.Grant`) مباشرة بـ SQL ويصدر رمزاً حقيقياً لاختبارات الأساس. `ResetIdentityAsync` بيفرّغ ويعيد البذر ويمسح الكاش. المضيف المشترك سقف الدخول فيه 100000/د؛ اختبارات 429 (S00.21 و S01.21) على مضيف خاص بالحد 10. الكيان التجريبي `ProbeOrder` (topic `orders`) ورابط `GET /probe/quotes` (`quotes.view`) لاختبار البث والصلاحية.
 
 ## 12. خارج النطاق
-TOTP/MFA فعلي، إرسال بريد الدعوة، تسجيل ذاتي، استرجاع كلمة السر بالبريد، OAuth/SSO، geo-IP، تقسيم `audit_log`.
+إرسال بريد الدعوة، تسجيل ذاتي، استرجاع كلمة السر بالبريد، OAuth/SSO، geo-IP، تقسيم `audit_log`.

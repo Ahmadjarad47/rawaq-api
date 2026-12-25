@@ -19,8 +19,8 @@ public interface IAccessService
     Task<long> GetGenerationAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>What the cache holds for a user. Permissions are never in the token: every request reads this.</summary>
-public sealed record UserAccess(UInt128 Mask, UserStatus Status, bool MustChangePassword, bool Deleted)
+/// <summary>What the cache holds for a user. Permissions are never in the token: every request reads this. <c>MfaMissing</c>: two-step sign-in is mandatory for them and not linked yet.</summary>
+public sealed record UserAccess(UInt128 Mask, UserStatus Status, bool MustChangePassword, bool Deleted, bool MfaMissing = false)
 {
     /// <summary>R4: only an active, not archived account may use the API.</summary>
     public bool CanSignIn => !Deleted && Status == UserStatus.Active;

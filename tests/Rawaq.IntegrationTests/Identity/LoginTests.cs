@@ -64,7 +64,8 @@ public sealed class LoginTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("active", me.GetProperty("status").GetString());
         Assert.Equal("owner", me.GetProperty("role").GetProperty("code").GetString());
         Assert.Equal(108, me.GetProperty("permissions").GetArrayLength());
-        Assert.True(me.GetProperty("mfaEnabled").GetBoolean());
+        Assert.False(me.GetProperty("mfaEnabled").GetBoolean());
+        Assert.False(me.GetProperty("mfaMandatory").GetBoolean()); // Mfa:Enforce is off in the tests; MfaTests covers it on
         Assert.False(me.GetProperty("mustChangePassword").GetBoolean());
         Assert.NotEqual(Guid.Empty, me.GetProperty("sessionId").GetGuid());
     }

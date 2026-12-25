@@ -9,5 +9,6 @@ internal sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
     {
         RuleFor(c => c.Email).NotEmpty().MaximumLength(EmailRules.MaxLength).WithMessage("البريد الإلكتروني مطلوب.");
         RuleFor(c => c.Password).NotEmpty().MaximumLength(PasswordPolicy.MaxLength).WithMessage("كلمة السر مطلوبة.");
+        RuleFor(c => c.Code).MaximumLength(RecoveryCodes.MaxInputLength).WithMessage("رمز التحقق غير صحيح.");
     }
 }

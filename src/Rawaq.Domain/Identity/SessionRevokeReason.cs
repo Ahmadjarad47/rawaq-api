@@ -10,4 +10,5 @@ public enum SessionRevokeReason
     UserSuspended = 4,
     UserDeleted = 5,
     ReuseDetected = 6,
+    MfaChange = 7,
 }

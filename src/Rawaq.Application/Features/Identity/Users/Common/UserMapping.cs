@@ -11,12 +11,12 @@ internal static class UserMapping
     /// <summary>SQL projection for lists (needs no includes).</summary>
     public static readonly Expression<Func<User, UserListItem>> ListItem = u => new UserListItem(
         u.Id, u.Name, u.NameEn, u.Email, u.Phone, u.AvatarColor, u.RoleId, u.Role.Code, u.Status, u.StatusReason, u.Department,
-        u.JobTitle, u.Notes, u.MfaEnabled, u.FailedLogins, u.MustChangePassword, u.LastLoginAt, u.CreatedAt, u.Version);
+        u.JobTitle, u.Notes, u.MfaEnabled, u.MfaRequired, u.FailedLogins, u.MustChangePassword, u.LastLoginAt, u.CreatedAt, u.Version);
 
     /// <summary>Needs the role with its permissions and the exceptions loaded.</summary>
     public static UserDetail ToDetail(this User u) => new(
         u.Id, u.Name, u.NameEn, u.Email, u.Phone, u.AvatarColor, u.RoleId, u.Role.Code, u.Status, u.StatusReason, u.Department,
-        u.JobTitle, u.Notes, u.MfaEnabled, u.FailedLogins, u.MustChangePassword, u.LastLoginAt, u.CreatedAt, u.Version,
+        u.JobTitle, u.Notes, u.MfaEnabled, u.MfaRequired, u.FailedLogins, u.MustChangePassword, u.LastLoginAt, u.CreatedAt, u.Version,
         u.OverrideMap,
         PermissionMask.Keys(u.Mask));
 

@@ -120,7 +120,7 @@ app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
 app.UseRawaqCompression();
 app.UseAuthentication();
-app.UsePasswordChangeGate();
+app.UseAccountSetupGate();
 app.UseAuthorization();
 app.UseRateLimiter();
 

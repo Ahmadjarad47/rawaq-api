@@ -53,8 +53,8 @@ public sealed class SeedTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal("invited", await factory.ScalarAsync("SELECT status FROM identity.users WHERE email = 'lulwa@rawaq.example'"));
         Assert.Equal("True", await factory.ScalarAsync("SELECT must_change_password FROM identity.users WHERE email = 'lulwa@rawaq.example'"));
         Assert.Equal(1, await factory.CountAsync("SELECT count(*) FROM identity.users WHERE must_change_password"));
-        Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM identity.users WHERE mfa_enabled AND email IN ('owner@rawaq.example', 'fahad@rawaq.example', 'mariam@rawaq.example')"));
-        Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM identity.users WHERE mfa_enabled"));
+        Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM identity.users WHERE mfa_required AND email IN ('owner@rawaq.example', 'fahad@rawaq.example', 'mariam@rawaq.example')"));
+        Assert.Equal(3, await factory.CountAsync("SELECT count(*) FROM identity.users WHERE mfa_required"));
         Assert.Equal("True", await factory.ScalarAsync("SELECT o.allow FROM identity.user_permission_overrides o JOIN identity.users u ON u.id = o.user_id WHERE u.email = 'yousef@rawaq.example' AND o.perm = 'orders.delete'"));
         Assert.Equal("False", await factory.ScalarAsync("SELECT o.allow FROM identity.user_permission_overrides o JOIN identity.users u ON u.id = o.user_id WHERE u.email = 'salem@rawaq.example' AND o.perm = 'stock.delete'"));
         Assert.Equal(0, await factory.CountAsync("SELECT count(*) FROM identity.sessions"));

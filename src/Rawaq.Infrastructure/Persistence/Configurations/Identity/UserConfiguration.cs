@@ -15,6 +15,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         {
             t.HasCheckConstraint("ck_users_status", $"status IN ({statuses})");
             t.HasCheckConstraint("ck_users_failed_logins", "failed_logins BETWEEN 0 AND 5");
+            t.HasCheckConstraint("ck_users_mfa_secret", "NOT mfa_enabled OR mfa_secret IS NOT NULL");
             t.HasCheckConstraint("ck_users_name_length", "char_length(name) BETWEEN 1 AND 100");
             t.HasCheckConstraint("ck_users_email_lower", "email = lower(email)");
             t.HasCheckConstraint("ck_users_avatar_color", "avatar_color ~ '^#[0-9A-Fa-f]{6}$'");
@@ -48,6 +49,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.LockCount).ExcludeFromAudit();
         builder.Property(u => u.LockedUntil).ExcludeFromAudit();
         builder.Property(u => u.LastLoginAt).ExcludeFromAudit();
+
+        builder.Property(u => u.MfaSecret).ExcludeFromAudit();
+        builder.Property(u => u.MfaPendingSecret).ExcludeFromAudit();
+        builder.Property(u => u.MfaLastStep).ExcludeFromAudit();
+        builder.Property(u => u.MfaRecoveryHashes).HasColumnType("text[]").HasDefaultValueSql("'{}'").ExcludeFromAudit();
 
         builder.HasOne(u => u.Role).WithMany().HasForeignKey(u => u.RoleId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(u => u.Overrides).WithOne().HasForeignKey(o => o.UserId).OnDelete(DeleteBehavior.Cascade);

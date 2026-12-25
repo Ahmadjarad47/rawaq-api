@@ -3,6 +3,7 @@ using Rawaq.Application.Abstractions.Data;
 using Rawaq.Application.Abstractions.Messaging;
 using Rawaq.Application.Features.Identity.Users.Common;
 using Rawaq.Domain.Common;
+using Rawaq.Domain.Identity;
 
 namespace Rawaq.Application.Features.Identity.Users.Commands.SetUserMfa;
 
@@ -23,8 +24,22 @@ internal sealed class SetUserMfaCommandHandler(IApplicationDbContext db, IUnitOf
             return cannotManage.Error;
         }
 
-        user.SetMfa(command.Enabled);
-        audit.Security(command.Enabled ? "mfa.enable" : "mfa.disable", user.Name, command.Enabled ? "تفعيل التحقق بخطوتين" : "إيقاف التحقق بخطوتين");
+        if (command.Enabled)
+        {
+            user.RequireMfa();
+            audit.Security("mfa.require", user.Name, "إلزام بالتحقق بخطوتين");
+        }
+        else
+        {
+            if (!guards.EnsureNotSelf(user.Id).IsSuccess)
+            {
+                return AuthErrors.MfaOwnReset;
+            }
+
+            user.ResetMfa();
+            audit.Security("mfa.reset", user.Name, "إعادة ضبط التحقق بخطوتين");
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return user.ToDetail();
     }

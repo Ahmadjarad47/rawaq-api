@@ -25,7 +25,9 @@ internal sealed class LoginCommandHandler(
     ITokenService tokens,
     IAuditTrail audit,
     IClock clock,
-    IUserContext userContext) : ICommandHandler<LoginCommand, SessionResult>
+    IUserContext userContext,
+    MfaVerifier mfa,
+    IMfaPolicy mfaPolicy) : ICommandHandler<LoginCommand, SessionResult>
 {
     private const string FailedAction = "login.failed";
 
@@ -90,6 +92,24 @@ internal sealed class LoginCommandHandler(
             return LoginAttempt.Fail(blocked.Error);
         }
 
+        // R23: the second step. Asking for it is not a failure; a wrong code counts exactly like a wrong password.
+        var usedRecoveryCode = false;
+        if (user.MfaEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(command.Code))
+            {
+                return LoginAttempt.Fail(AuthErrors.MfaRequired);
+            }
+
+            if (!mfa.Verify(user, command.Code, now, out usedRecoveryCode))
+            {
+                var locked = user.RegisterFailedLogin(now);
+                audit.Security(FailedAction, user.Name, "رمز التحقق بخطوتين خاطئ" + (locked ? " - تم قفل الحساب مؤقتاً" : string.Empty), user.Id, user.Name);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return LoginAttempt.Fail(AuthErrors.MfaInvalid);
+            }
+        }
+
         user.RegisterSuccessfulLogin(now);
         var (device, browser) = UserAgentParser.Parse(command.UserAgent);
         var session = Session.Start(
@@ -98,11 +118,11 @@ internal sealed class LoginCommandHandler(
         var stored = RefreshToken.Issue(session.Id, tokens.HashRefreshToken(refreshToken), now);
         db.Sessions.Add(session);
         db.RefreshTokens.Add(stored);
-        audit.Security("login", user.Name, "تسجيل دخول ناجح", user.Id, user.Name);
+        audit.Security("login", user.Name, usedRecoveryCode ? $"تسجيل دخول ناجح برمز احتياطي (بقي {user.MfaRecoveryHashes.Length})" : "تسجيل دخول ناجح", user.Id, user.Name);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var access = tokens.IssueAccessToken(user.Id, session.Id, user.Name, now);
-        return LoginAttempt.Ok(new SessionResult(access.Token, access.ExpiresIn, user.ToMe(session.Id), refreshToken, stored.ExpiresAt));
+        return LoginAttempt.Ok(new SessionResult(access.Token, access.ExpiresIn, user.ToMe(session.Id, mfaPolicy), refreshToken, stored.ExpiresAt));
     }
 
     /// <summary>

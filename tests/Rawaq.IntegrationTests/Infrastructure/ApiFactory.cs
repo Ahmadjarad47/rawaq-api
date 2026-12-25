@@ -347,6 +347,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("OpenApi:Enabled", "true");
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("Jwt:SigningKey", SigningKey);
+        // The demo owner signs in everywhere without an app; the two-step scenarios (MfaTests) use a host that enforces it.
+        builder.UseSetting("Mfa:Enforce", "false");
         builder.UseSetting("Seed:Demo", "true");
         builder.UseSetting("Seed:DemoPassword", DemoPassword);
 
